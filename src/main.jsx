@@ -257,6 +257,7 @@ function Shell({ route, navigate }) {
 
 function PublicLayout({ children, navigate, path }) {
   const [theme, setTheme] = useState(readStoredPublicTheme);
+  const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
     try {
@@ -266,31 +267,44 @@ function PublicLayout({ children, navigate, path }) {
     }
   }, [theme]);
 
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 16);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   return (
     <div className="public-shell" data-theme={theme}>
-      <header className="site-header">
+      <div className="ambient-canvas" aria-hidden="true">
+        <div className="ambient-orb ambient-orb-1" />
+        <div className="ambient-orb ambient-orb-2" />
+        <div className="ambient-orb ambient-orb-3" />
+        <div className="ambient-grid" />
+      </div>
+      <header className={`site-header ${scrolled ? 'is-scrolled' : ''}`}>
         <button className="brand" onClick={() => navigate('/')}>
           <span className="brand-mark">PV</span>
           <span>PrinceVlog</span>
+          <span className="brand-sub">Journal</span>
         </button>
         <div className="header-actions">
           <nav aria-label="前台导航">
             <button className={path === '/' ? 'active' : ''} aria-label="首页" onClick={() => navigate('/')}>
-              <Home size={17} /><span>首页</span>
+              <Home size={16} /><span>首页</span>
             </button>
             <button className={path === '/articles' || path.startsWith('/article/') ? 'active' : ''} aria-label="文章" onClick={() => navigate('/articles')}>
-              <FileText size={17} /><span>文章</span>
+              <FileText size={16} /><span>文章</span>
             </button>
             <button className={path === '/timeline' || path === '/years' || path.startsWith('/year/') ? 'active' : ''} aria-label="年度档案" onClick={() => navigate('/years')}>
-              <Clock3 size={17} /><span>年度</span>
+              <Clock3 size={16} /><span>年度</span>
             </button>
             <button className={path === '/gallery' ? 'active' : ''} aria-label="相册" onClick={() => navigate('/gallery')}>
-              <Camera size={17} /><span>相册</span>
+              <Camera size={16} /><span>相册</span>
             </button>
             <button className={path === '/about' ? 'active' : ''} aria-label="关于我" onClick={() => navigate('/about')}>
-              <UserRound size={17} /><span>关于我</span>
+              <UserRound size={16} /><span>关于我</span>
             </button>
-
           </nav>
           <StyleSwitcher theme={theme} onChange={setTheme} />
         </div>

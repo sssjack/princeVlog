@@ -54,28 +54,37 @@ function Status({ state }) {
     </p>
   ) : null;
 }
-export function SiteLink({ to, children, className = '' }) {
+export function SiteLink({ to, children, className = '', ...rest }) {
   return (
-    <a className={className} href={`${BASE}${to}`}>
+    <a className={className} href={`${BASE}${to}`} {...rest}>
       {children}
     </a>
   );
 }
 const date = (value) => (value ? String(value).slice(0, 10) : '');
-function SectionTitle({ title, description, to, linkText = '查看全部' }) {
+function SectionTitle({ index, title, description, to, linkText = '查看全部' }) {
   return (
     <div className="feature-heading">
       <div>
+        {index && <span className="section-index">{index}</span>}
         <h2>{title}</h2>
         {description && <p>{description}</p>}
       </div>
       {to && (
         <SiteLink to={to}>
-          {linkText} <ArrowRight size={16} />
+          {linkText} <ArrowRight size={15} />
         </SiteLink>
       )}
     </div>
   );
+}
+
+function getTimeGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 6) return '夜深了 · 安静读会儿字';
+  if (hour < 12) return '早安 · 把今天留下来';
+  if (hour < 18) return '午后 · 慢慢翻几页';
+  return '夜色温柔 · 适合阅读';
 }
 
 export function Cover({ article, detail = false }) {
@@ -132,6 +141,7 @@ export function StoryCard({ article }) {
 export function HomeExperience({ children }) {
   const state = useLoad('/public/library');
   const bootstrap = useLoad('/public/bootstrap');
+  const [mottoIndex, setMottoIndex] = useState(0);
   if (!state.data || !bootstrap.data)
     return (
       <Status
@@ -149,11 +159,21 @@ export function HomeExperience({ children }) {
   const { moments, years, albums, stats } = state.data;
   const { settings, recommendedArticles, latestArticles } = bootstrap.data;
   const latest = moments[0];
+  const mottoes = settings.mottoes?.length
+    ? settings.mottoes
+    : ['把时间花在热爱的事情上。'];
+  const activeMotto = mottoes[mottoIndex % mottoes.length];
   return (
     <div className="home feature-home">
       <section className="feature-hero feature-width">
         <div>
-          <span className="feature-eyebrow">PRINCE / 生活手记</span>
+          <div className="hero-masthead">
+            <span className="feature-eyebrow">
+              <i className="live-pulse" aria-hidden="true" />
+              PRINCE / 生活手记
+            </span>
+            <span className="hero-greeting-pill">{getTimeGreeting()}</span>
+          </div>
           <h1>写代码，也记录生活。</h1>
           <p>
             我是 Prince。从年度总结到沿途风景，
@@ -164,37 +184,56 @@ export function HomeExperience({ children }) {
             <SiteLink className="solid-link" to="/articles">
               开始阅读 <ArrowRight size={17} />
             </SiteLink>
-            <SiteLink to="/about">认识一下我</SiteLink>
+            <SiteLink className="hero-ghost-link" to="/about">
+              认识一下我
+            </SiteLink>
           </div>
           <p className="real-stats">
             {stats.years} 年记录 · {stats.articles} 篇文章 · {stats.albums}{' '}
             本相册
           </p>
         </div>
-        <aside className="now-note">
-          <span>{latest ? '此刻' : '一句话'}</span>
-          <p>
-            {latest?.content ||
-              settings.mottoes?.[0] ||
-              '把时间花在热爱的事情上。'}
-          </p>
-          {latest?.imageUrl && (
-            <img src={latest.imageUrl} alt="最新短记配图" loading="lazy" />
-          )}
-          <div>
-            {latest ? (
-              <time>{latest.date}</time>
-            ) : (
-              <small>{settings.ownerName || 'Prince'}</small>
+        <div className="now-note-stage">
+          <aside className="now-note">
+            <div className="now-note-top">
+              <span className="now-note-badge">{latest ? '此刻' : '一句话'}</span>
+              <span className="now-note-stamp">
+                {latest ? 'MOMENT' : 'NOTE'}
+              </span>
+            </div>
+            <p>{latest?.content || activeMotto}</p>
+            {!latest && mottoes.length > 1 && (
+              <div className="motto-dots" aria-label="切换人生格言">
+                {mottoes.map((m, idx) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`motto-dot ${idx === mottoIndex % mottoes.length ? 'active' : ''}`}
+                    aria-label={`第 ${idx + 1} 句格言`}
+                    onClick={() => setMottoIndex(idx)}
+                  />
+                ))}
+              </div>
             )}
-            <SiteLink to="/moments">
-              所有短记 <ArrowRight size={14} />
-            </SiteLink>
-          </div>
-        </aside>
+            {latest?.imageUrl && (
+              <img src={latest.imageUrl} alt="最新短记配图" loading="lazy" />
+            )}
+            <div className="now-note-footer">
+              {latest ? (
+                <time>{latest.date}</time>
+              ) : (
+                <small>{settings.ownerName || 'Prince'}</small>
+              )}
+              <SiteLink to="/moments">
+                所有短记 <ArrowRight size={14} />
+              </SiteLink>
+            </div>
+          </aside>
+        </div>
       </section>
       <section className="feature-width feature-section">
         <SectionTitle
+          index="01 / FEATURED"
           title="精选故事"
           description="第一次来，可以从这里读起。"
           to="/articles"
@@ -210,6 +249,7 @@ export function HomeExperience({ children }) {
       </section>
       <section className="feature-width feature-section">
         <SectionTitle
+          index="02 / RECENT"
           title="最近更新"
           description="日子继续往前，记录也在慢慢生长。"
           to="/articles"
@@ -233,13 +273,14 @@ export function HomeExperience({ children }) {
       </section>
       <section className="feature-width feature-section">
         <SectionTitle
+          index="03 / YEARBOOK"
           title="一年，一页"
           description="当时怎么想，今天怎么看。"
           to="/years"
         />
         <div className="year-previews">
           {years.slice(0, 3).map((y) => (
-            <SiteLink key={y.year} to={`/year/${y.year}`}>
+            <SiteLink key={y.year} to={`/year/${y.year}`} data-year={y.year}>
               <strong>{y.year}</strong>
               <p>{y.theme}</p>
               <span>
@@ -249,11 +290,16 @@ export function HomeExperience({ children }) {
           ))}
         </div>
         <SiteLink className="quiet-link" to="/timeline">
-          查看完整时间轴与年度复盘
+          查看完整时间轴与年度复盘 <ArrowRight size={15} />
         </SiteLink>
       </section>
       <section className="feature-width feature-section">
-        <SectionTitle title="沿途风景" to="/gallery" />
+        <SectionTitle
+          index="04 / GALLERY"
+          title="沿途风景"
+          description="把光影与远方，收进一本本相册。"
+          to="/gallery"
+        />
         <div className="album-covers">
           {albums.slice(0, 3).map((album) => (
             <SiteLink
@@ -271,7 +317,7 @@ export function HomeExperience({ children }) {
           ))}
         </div>
         <SiteLink className="quiet-link" to="/trips">
-          把照片串成旅行故事
+          把照片串成旅行故事 <ArrowRight size={15} />
         </SiteLink>
       </section>
       <div className="feature-width home-extras">{children}</div>
@@ -665,7 +711,7 @@ export function LibraryPage({ path, Markdown }) {
         <SiteLink to="/timeline">完整时间轴与 AI 复盘 →</SiteLink>
         <div className="year-previews">
           {data.years.map((y) => (
-            <SiteLink key={y.year} to={`/year/${y.year}`}>
+            <SiteLink key={y.year} to={`/year/${y.year}`} data-year={y.year}>
               <strong>{y.year}</strong>
               <p>{y.theme}</p>
               <span>
