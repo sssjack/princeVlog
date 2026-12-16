@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import {
+  ArrowUp,
   ArrowUpRight,
   BarChart3,
   Calendar,
@@ -39,6 +40,7 @@ import {
 import './styles.css';
 import './public.css';
 import { discardWorkingCopy, HomeExperience, SearchArticles, GalleryExperience, LibraryPage, Cover, ProjectsPreview, ReadingTools, RelatedReading, SiteLink, AdminLibrary, BackupPanel, DraftKeeper, RevisionHistory, ArticleOptions, VisibilitySelect } from './features.jsx';
+import { createTiltHandlers, useCursorGlow } from './motion.js';
 import aboutAvatarUrl from './assets/about-avatar.jpg';
 
 const BASE_PATH = (import.meta.env.BASE_URL || '/princevlog/').replace(/\/$/, '');
@@ -258,6 +260,13 @@ function Shell({ route, navigate }) {
 function PublicLayout({ children, navigate, path }) {
   const [theme, setTheme] = useState(readStoredPublicTheme);
   const [scrolled, setScrolled] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [showTop, setShowTop] = useState(false);
+  const [themeBurst, setThemeBurst] = useState(0);
+  const [pillStyle, setPillStyle] = useState({ left: 0, width: 0, ready: false });
+  const navRef = useRef(null);
+  const cursorGlowRef = useRef(null);
+  useCursorGlow(cursorGlowRef);
 
   useEffect(() => {
     try {
@@ -268,11 +277,63 @@ function PublicLayout({ children, navigate, path }) {
   }, [theme]);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 16);
-    onScroll();
+    let rafId = 0;
+    const syncScroll = () => {
+      rafId = 0;
+      const y = window.scrollY || 0;
+      const doc = document.documentElement;
+      const maxScroll = Math.max(1, (doc?.scrollHeight || 0) - (window.innerHeight || 0));
+      setScrolled(y > 20);
+      setShowTop(y > 340);
+      setScrollProgress(Math.min(1, Math.max(0, y / maxScroll)));
+    };
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(syncScroll);
+    };
+    syncScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+    window.addEventListener('resize', onScroll);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [path]);
+
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return undefined;
+    const measure = () => {
+      const active = nav.querySelector('button.active');
+      if (!active) {
+        setPillStyle((prev) => (prev.ready ? { ...prev, ready: false } : prev));
+        return;
+      }
+      setPillStyle({
+        left: active.offsetLeft,
+        width: active.offsetWidth,
+        ready: active.offsetWidth > 0,
+      });
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [path]);
+
+  function handleThemeChange(nextTheme) {
+    setTheme(nextTheme);
+    setThemeBurst((count) => count + 1);
+  }
+
+  const ringCircumference = 2 * Math.PI * 19;
+  const ringOffset = ringCircumference * (1 - scrollProgress);
+  const isArticle = path.startsWith('/article/');
 
   return (
     <div className="public-shell" data-theme={theme}>
@@ -280,37 +341,77 @@ function PublicLayout({ children, navigate, path }) {
         <div className="ambient-orb ambient-orb-1" />
         <div className="ambient-orb ambient-orb-2" />
         <div className="ambient-orb ambient-orb-3" />
+        <div className="ambient-orb ambient-orb-4" />
         <div className="ambient-grid" />
+        <div className="ambient-sparkles">
+          <span /><span /><span /><span /><span /><span />
+        </div>
       </div>
+      <div className="cursor-glow" ref={cursorGlowRef} aria-hidden="true" />
+      {themeBurst > 0 ? <div key={themeBurst} className="theme-burst-wave" aria-hidden="true" /> : null}
+      {!isArticle ? (
+        <div className="site-scroll-bar" aria-hidden="true">
+          <i style={{ transform: `scaleX(${scrollProgress})` }} />
+        </div>
+      ) : null}
       <header className={`site-header ${scrolled ? 'is-scrolled' : ''}`}>
-        <button className="brand" onClick={() => navigate('/')}>
-          <span className="brand-mark">PV</span>
-          <span>PrinceVlog</span>
-          <span className="brand-sub">Journal</span>
-        </button>
-        <div className="header-actions">
-          <nav aria-label="前台导航">
-            <button className={path === '/' ? 'active' : ''} aria-label="首页" onClick={() => navigate('/')}>
-              <Home size={16} /><span>首页</span>
-            </button>
-            <button className={path === '/articles' || path.startsWith('/article/') ? 'active' : ''} aria-label="文章" onClick={() => navigate('/articles')}>
-              <FileText size={16} /><span>文章</span>
-            </button>
-            <button className={path === '/timeline' || path === '/years' || path.startsWith('/year/') ? 'active' : ''} aria-label="年度档案" onClick={() => navigate('/years')}>
-              <Clock3 size={16} /><span>年度</span>
-            </button>
-            <button className={path === '/gallery' ? 'active' : ''} aria-label="相册" onClick={() => navigate('/gallery')}>
-              <Camera size={16} /><span>相册</span>
-            </button>
-            <button className={path === '/about' ? 'active' : ''} aria-label="关于我" onClick={() => navigate('/about')}>
-              <UserRound size={16} /><span>关于我</span>
-            </button>
-          </nav>
-          <StyleSwitcher theme={theme} onChange={setTheme} />
+        <div className="header-bar">
+          <button className="brand" onClick={() => navigate('/')}>
+            <span className="brand-mark">PV</span>
+            <span className="brand-name">PrinceVlog</span>
+            <span className="brand-sub">Journal</span>
+          </button>
+          <div className="header-actions">
+            <nav aria-label="前台导航" ref={navRef}>
+              <span
+                className={`nav-pill-indicator ${pillStyle.ready ? 'is-ready' : ''}`}
+                aria-hidden="true"
+                style={{
+                  transform: `translate3d(${pillStyle.left}px, 0, 0)`,
+                  width: `${pillStyle.width}px`,
+                }}
+              />
+              <button className={path === '/' ? 'active' : ''} aria-label="首页" onClick={() => navigate('/')}>
+                <Home size={16} /><span>首页</span>
+              </button>
+              <button className={path === '/articles' || path.startsWith('/article/') ? 'active' : ''} aria-label="文章" onClick={() => navigate('/articles')}>
+                <FileText size={16} /><span>文章</span>
+              </button>
+              <button className={path === '/timeline' || path === '/years' || path.startsWith('/year/') ? 'active' : ''} aria-label="年度档案" onClick={() => navigate('/years')}>
+                <Clock3 size={16} /><span>年度</span>
+              </button>
+              <button className={path === '/gallery' ? 'active' : ''} aria-label="相册" onClick={() => navigate('/gallery')}>
+                <Camera size={16} /><span>相册</span>
+              </button>
+              <button className={path === '/about' ? 'active' : ''} aria-label="关于我" onClick={() => navigate('/about')}>
+                <UserRound size={16} /><span>关于我</span>
+              </button>
+            </nav>
+            <StyleSwitcher theme={theme} onChange={handleThemeChange} />
+          </div>
         </div>
       </header>
-      <main>{children}</main>
+      <main key={path} className="route-stage">{children}</main>
       <Footer />
+      <button
+        type="button"
+        className={`back-to-top ${showTop ? 'is-visible' : ''}`}
+        aria-label="回到顶部"
+        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+      >
+        <svg viewBox="0 0 44 44" aria-hidden="true">
+          <circle className="ring-track" cx="22" cy="22" r="19" />
+          <circle
+            className="ring-fill"
+            cx="22"
+            cy="22"
+            r="19"
+            strokeDasharray={ringCircumference}
+            strokeDashoffset={ringOffset}
+          />
+        </svg>
+        <ArrowUp size={17} />
+      </button>
     </div>
   );
 }
@@ -390,11 +491,15 @@ function AboutPage() {
 }
 
 function AboutMeSection() {
+  const avatarTilt = useMemo(() => createTiltHandlers(8), []);
   return (
     <section className="about-me-section" id="about-me">
-      <div className="about-avatar-card">
-        <img src={aboutAvatarUrl} alt="PrinceVlog 个人头像" />
-        <span>正在加载阳光能量</span>
+      <div className="about-avatar-card tilt-card" {...avatarTilt}>
+        <span className="tilt-glare" aria-hidden="true" />
+        <div className="about-avatar-frame">
+          <img src={aboutAvatarUrl} alt="PrinceVlog 个人头像" />
+        </div>
+        <span><Sun size={14} className="solar-spin" aria-hidden="true" />正在加载阳光能量</span>
       </div>
       <div className="about-copy">
         <span className="about-kicker"><Sparkles size={16} />About me</span>
@@ -409,17 +514,17 @@ function AboutMeSection() {
           人生进度条偶尔卡顿，但我会笑着继续加载；如果今天还没变厉害，那就先变可爱一点。
         </p>
         <div className="about-tags" aria-label="我的关键词">
-          <span>年终总结收藏家</span>
-          <span>考试副本挑战中</span>
-          <span>会爬山也会重启</span>
-          <span>太阳能补电型选手</span>
+          <span style={{ '--tag-index': 0 }}>年终总结收藏家</span>
+          <span style={{ '--tag-index': 1 }}>考试副本挑战中</span>
+          <span style={{ '--tag-index': 2 }}>会爬山也会重启</span>
+          <span style={{ '--tag-index': 3 }}>太阳能补电型选手</span>
         </div>
         <div className="about-social-links" aria-label="社交帐号">
           <a href="https://github.com/sssjack" target="_blank" rel="noreferrer">
-            <Github size={18} /><span>GitHub</span>
+            <Github size={18} /><span>GitHub</span><ArrowUpRight size={15} aria-hidden="true" />
           </a>
           <a href="https://www.zhihu.com/people/68505a0583a497cb4f7dc67fe37869d7" target="_blank" rel="noreferrer">
-            <MessageCircle size={18} /><span>知乎</span>
+            <MessageCircle size={18} /><span>知乎</span><ArrowUpRight size={15} aria-hidden="true" />
           </a>
         </div>
       </div>
@@ -429,8 +534,26 @@ function AboutMeSection() {
 
 function HomePage({ navigate }) {
   return <HomeExperience>
-    <details className="home-extra"><summary>问问文章里的我</summary><ProfileAiChat navigate={navigate} /></details>
-    <details className="home-extra"><summary>留一句话给我</summary><HomeMessages /></details>
+    <details className="home-extra">
+      <summary>
+        <span className="drawer-summary-left">
+          <i className="drawer-icon" aria-hidden="true"><Sparkles size={18} /></i>
+          <span>问问文章里的我</span>
+          <em className="drawer-badge">AI · 实时检索</em>
+        </span>
+      </summary>
+      <div className="home-extra-body"><ProfileAiChat navigate={navigate} /></div>
+    </details>
+    <details className="home-extra">
+      <summary>
+        <span className="drawer-summary-left">
+          <i className="drawer-icon" aria-hidden="true"><MessageSquare size={18} /></i>
+          <span>留一句话给我</span>
+          <em className="drawer-badge">Guestbook</em>
+        </span>
+      </summary>
+      <div className="home-extra-body"><HomeMessages /></div>
+    </details>
   </HomeExperience>;
 }
 
@@ -652,7 +775,7 @@ function YearTimelineExperience({ navigate, compact = false }) {
           <aside className="timeline-event-detail-shell" aria-live="polite">
             <div className="timeline-event-detail">
               {activeEvent ? (
-                <>
+                <div className="timeline-detail-body" key={activeEvent.id}>
                   <div className="timeline-detail-kicker">
                     <Calendar size={16} />
                     <span>{activeEvent.dateLabel} / {activeEvent.year}</span>
@@ -674,7 +797,7 @@ function YearTimelineExperience({ navigate, compact = false }) {
                       </button>
                     ) : null}
                   </div>
-                </>
+                </div>
               ) : null}
             </div>
           </aside>
@@ -833,12 +956,15 @@ function ArticleDetailPage({ identifier }) {
 
   return (
     <article className="article-detail">
-      <header>
+      <div className="article-top-crumb">
+        <SiteLink className="article-back-link" to="/articles">← 返回文字档案</SiteLink>
+      </div>
+      <header className="article-hero-card">
         <Cover article={article} detail />
-        <div>
+        <div className="article-hero-meta">
           <span className="pill">{article.categoryName}</span>
           <h1>{article.title}</h1>
-          <p>{article.subtitle}</p>
+          {article.subtitle ? <p>{article.subtitle}</p> : null}
           <small>{formatDate(article.updatedAt)} · {article.viewCount || 0} 次阅读</small>
         </div>
       </header>

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,8 +9,10 @@ import {
   Save,
   Download,
   Clock3,
+  Sparkles,
 } from 'lucide-react';
 import './features.css';
+import { createSpotlightHandlers, createTiltHandlers, useReveal } from './motion.js';
 
 const BASE = (import.meta.env.BASE_URL || '/princevlog/').replace(/\/$/, '');
 export async function request(endpoint, options = {}) {
@@ -54,9 +56,41 @@ function Status({ state }) {
     </p>
   ) : null;
 }
-export function SiteLink({ to, children, className = '', ...rest }) {
+function Reveal({ as: Tag = 'div', delay = 0, className = '', children, ...rest }) {
+  const ref = useReveal(delay);
   return (
-    <a className={className} href={`${BASE}${to}`} {...rest}>
+    <Tag ref={ref} className={`reveal ${className}`} {...rest}>
+      {children}
+    </Tag>
+  );
+}
+
+export function SiteLink({ to, children, className = '', onClick, ...rest }) {
+  const href = `${BASE}${to}`;
+  function handleClick(event) {
+    if (onClick) onClick(event);
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      rest.target === '_blank' ||
+      typeof to !== 'string' ||
+      !to.startsWith('/') ||
+      to.startsWith('//')
+    ) {
+      return;
+    }
+    event.preventDefault();
+    window.history.pushState(null, '', href);
+    const popEvent = typeof PopStateEvent === 'function' ? new PopStateEvent('popstate') : new Event('popstate');
+    window.dispatchEvent(popEvent);
+    window.scrollTo?.({ top: 0, behavior: 'smooth' });
+  }
+  return (
+    <a className={className} href={href} onClick={handleClick} {...rest}>
       {children}
     </a>
   );
@@ -96,21 +130,25 @@ export function Cover({ article, detail = false }) {
   const technical = /技术|编程|开发|Java/i.test(article.categoryName || '');
   if (article.coverUrl && !failed && !annual && !technical)
     return (
-      <img
-        className="story-cover"
-        src={article.coverUrl}
-        alt={article.title}
-        loading={detail ? 'eager' : 'lazy'}
-        decoding="async"
-        onError={() => setFailed(true)}
-      />
+      <div className={`cover-frame ${detail ? 'is-detail' : ''}`}>
+        <img
+          className="story-cover"
+          src={article.coverUrl}
+          alt={article.title}
+          loading={detail ? 'eager' : 'lazy'}
+          decoding="async"
+          onError={() => setFailed(true)}
+        />
+      </div>
     );
   return (
     <div
-      className={`type-cover ${annual ? 'annual' : 'textual'}`}
+      className={`type-cover ${annual ? 'annual' : 'textual'} ${detail ? 'is-detail' : ''}`}
       aria-hidden="true"
     >
-      <span>{annual ? '年度手记' : article.categoryName || '生活与思考'}</span>
+      <span className="cover-orbit" />
+      <span className="cover-shine" />
+      <span className="cover-tag">{annual ? '年度手记' : article.categoryName || '生活与思考'}</span>
       <strong>
         {annual
           ? article.year || article.title.match(/20\d{2}/)?.[0]
@@ -120,28 +158,62 @@ export function Cover({ article, detail = false }) {
     </div>
   );
 }
-export function StoryCard({ article }) {
+export function StoryCard({ article, index = 0 }) {
+  const tilt = useMemo(() => createTiltHandlers(4), []);
   return (
-    <article className="story-card">
+    <article
+      className="story-card tilt-card spotlight-card"
+      style={{ '--stagger': `${Math.min(index, 6) * 70}ms` }}
+      {...tilt}
+    >
+      <span className="tilt-glare" aria-hidden="true" />
       <SiteLink to={`/article/${article.slug}`}>
         <Cover article={article} />
-        <div>
+        <div className="story-card-body">
           <small>
             {article.categoryName} · {article.year}
           </small>
           <h3>{article.title}</h3>
           <p>{article.excerpt || article.subtitle}</p>
-          <span>{article.readingMinutes || 1} 分钟阅读</span>
+          <span>
+            {article.readingMinutes || 1} 分钟阅读
+            <ArrowRight size={14} className="story-card-arrow" aria-hidden="true" />
+          </span>
         </div>
       </SiteLink>
     </article>
   );
 }
 
+const MARQUEE_ITEMS = [
+  'CODE & LIFE',
+  '写代码，也记录生活',
+  'PHOTOGRAPHY',
+  'YEARBOOK ARCHIVE',
+  '沿途风景',
+  'ASK PRINCE AI',
+  'TRAVEL STORIES',
+  'STAY CURIOUS',
+];
+
 export function HomeExperience({ children }) {
   const state = useLoad('/public/library');
   const bootstrap = useLoad('/public/bootstrap');
   const [mottoIndex, setMottoIndex] = useState(0);
+  const [notePaused, setNotePaused] = useState(false);
+  const noteTilt = useMemo(() => createTiltHandlers(6.5), []);
+  const spotlight = useMemo(() => createSpotlightHandlers(), []);
+  const mottoCount = bootstrap.data?.settings?.mottoes?.length || 0;
+  const hasLatestMoment = Boolean(state.data?.moments?.[0]);
+
+  useEffect(() => {
+    if (hasLatestMoment || mottoCount <= 1 || notePaused) return undefined;
+    const timer = window.setInterval(() => {
+      setMottoIndex((current) => (current + 1) % mottoCount);
+    }, 6200);
+    return () => window.clearInterval(timer);
+  }, [hasLatestMoment, mottoCount, notePaused]);
+
   if (!state.data || !bootstrap.data)
     return (
       <Status
@@ -166,21 +238,21 @@ export function HomeExperience({ children }) {
   return (
     <div className="home feature-home">
       <section className="feature-hero feature-width">
-        <div>
-          <div className="hero-masthead">
+        <div className="hero-copy">
+          <div className="hero-masthead hero-stagger-1">
             <span className="feature-eyebrow">
               <i className="live-pulse" aria-hidden="true" />
               PRINCE / 生活手记
             </span>
             <span className="hero-greeting-pill">{getTimeGreeting()}</span>
           </div>
-          <h1>写代码，也记录生活。</h1>
-          <p>
+          <h1 className="hero-title-shine hero-stagger-2">写代码，也记录生活。</h1>
+          <p className="hero-stagger-3">
             我是 Prince。从年度总结到沿途风景，
             <br />
             把经历慢慢存下来。
           </p>
-          <div className="feature-actions">
+          <div className="feature-actions hero-stagger-4">
             <SiteLink className="solid-link" to="/articles">
               开始阅读 <ArrowRight size={17} />
             </SiteLink>
@@ -188,20 +260,31 @@ export function HomeExperience({ children }) {
               认识一下我
             </SiteLink>
           </div>
-          <p className="real-stats">
+          <p className="real-stats hero-stagger-5">
             {stats.years} 年记录 · {stats.articles} 篇文章 · {stats.albums}{' '}
             本相册
           </p>
         </div>
-        <div className="now-note-stage">
-          <aside className="now-note">
+        <div
+          className="now-note-stage hero-stagger-3"
+          onMouseEnter={() => setNotePaused(true)}
+          onMouseLeave={() => setNotePaused(false)}
+        >
+          <span className="float-badge float-badge-a" aria-hidden="true">
+            <Sparkles size={15} />
+          </span>
+          <span className="float-badge float-badge-b" aria-hidden="true" />
+          <aside className="now-note tilt-card" {...noteTilt}>
+            <span className="tilt-glare" aria-hidden="true" />
             <div className="now-note-top">
               <span className="now-note-badge">{latest ? '此刻' : '一句话'}</span>
               <span className="now-note-stamp">
                 {latest ? 'MOMENT' : 'NOTE'}
               </span>
             </div>
-            <p>{latest?.content || activeMotto}</p>
+            <p className="motto-text" key={latest ? latest.id : activeMotto}>
+              {latest?.content || activeMotto}
+            </p>
             {!latest && mottoes.length > 1 && (
               <div className="motto-dots" aria-label="切换人生格言">
                 {mottoes.map((m, idx) => (
@@ -216,7 +299,9 @@ export function HomeExperience({ children }) {
               </div>
             )}
             {latest?.imageUrl && (
-              <img src={latest.imageUrl} alt="最新短记配图" loading="lazy" />
+              <div className="now-note-media">
+                <img src={latest.imageUrl} alt="最新短记配图" loading="lazy" />
+              </div>
             )}
             <div className="now-note-footer">
               {latest ? (
@@ -231,7 +316,21 @@ export function HomeExperience({ children }) {
           </aside>
         </div>
       </section>
-      <section className="feature-width feature-section">
+      <div className="hero-marquee" aria-hidden="true">
+        <div className="hero-marquee-track">
+          {[0, 1].map((dup) => (
+            <div className="hero-marquee-group" key={dup}>
+              {MARQUEE_ITEMS.map((item) => (
+                <span key={`${dup}-${item}`}>
+                  {item}
+                  <i className="marquee-dot" />
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+      <Reveal as="section" className="feature-width feature-section">
         <SectionTitle
           index="01 / FEATURED"
           title="精选故事"
@@ -241,13 +340,13 @@ export function HomeExperience({ children }) {
         <div className="story-grid">
           {(recommendedArticles.length ? recommendedArticles : latestArticles)
             .slice(0, 3)
-            .map((a) => (
-              <StoryCard key={a.id} article={a} />
+            .map((a, idx) => (
+              <StoryCard key={a.id} article={a} index={idx} />
             ))}
         </div>
         {!latestArticles.length && <p>故事正在整理中。</p>}
-      </section>
-      <section className="feature-width feature-section">
+      </Reveal>
+      <Reveal as="section" className="feature-width feature-section" delay={60}>
         <SectionTitle
           index="02 / RECENT"
           title="最近更新"
@@ -259,8 +358,12 @@ export function HomeExperience({ children }) {
             .slice()
             .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
             .slice(0, 4)
-            .map((a) => (
-              <SiteLink key={a.id} to={`/article/${a.slug}`}>
+            .map((a, idx) => (
+              <SiteLink
+                key={a.id}
+                to={`/article/${a.slug}`}
+                style={{ '--stagger': `${idx * 65}ms` }}
+              >
                 <time>{date(a.updatedAt)}</time>
                 <strong>{a.title}</strong>
                 <span>
@@ -270,8 +373,8 @@ export function HomeExperience({ children }) {
               </SiteLink>
             ))}
         </div>
-      </section>
-      <section className="feature-width feature-section">
+      </Reveal>
+      <Reveal as="section" className="feature-width feature-section" delay={80}>
         <SectionTitle
           index="03 / YEARBOOK"
           title="一年，一页"
@@ -279,8 +382,15 @@ export function HomeExperience({ children }) {
           to="/years"
         />
         <div className="year-previews">
-          {years.slice(0, 3).map((y) => (
-            <SiteLink key={y.year} to={`/year/${y.year}`} data-year={y.year}>
+          {years.slice(0, 3).map((y, idx) => (
+            <SiteLink
+              key={y.year}
+              to={`/year/${y.year}`}
+              data-year={y.year}
+              className="spotlight-card"
+              style={{ '--stagger': `${idx * 75}ms` }}
+              {...spotlight}
+            >
               <strong>{y.year}</strong>
               <p>{y.theme}</p>
               <span>
@@ -292,8 +402,8 @@ export function HomeExperience({ children }) {
         <SiteLink className="quiet-link" to="/timeline">
           查看完整时间轴与年度复盘 <ArrowRight size={15} />
         </SiteLink>
-      </section>
-      <section className="feature-width feature-section">
+      </Reveal>
+      <Reveal as="section" className="feature-width feature-section" delay={100}>
         <SectionTitle
           index="04 / GALLERY"
           title="沿途风景"
@@ -301,16 +411,19 @@ export function HomeExperience({ children }) {
           to="/gallery"
         />
         <div className="album-covers">
-          {albums.slice(0, 3).map((album) => (
+          {albums.slice(0, 3).map((album, idx) => (
             <SiteLink
               key={album.id}
               to={`/gallery?album=${encodeURIComponent(album.id)}`}
+              style={{ '--stagger': `${idx * 75}ms` }}
             >
-              <img
-                src={album.coverUrl || album.photos[0]?.imageUrl}
-                alt={album.title}
-                loading="lazy"
-              />
+              <span className="album-frame">
+                <img
+                  src={album.coverUrl || album.photos[0]?.imageUrl}
+                  alt={album.title}
+                  loading="lazy"
+                />
+              </span>
               <h3>{album.title}</h3>
               <span>{album.photos.length} 张照片</span>
             </SiteLink>
@@ -319,8 +432,8 @@ export function HomeExperience({ children }) {
         <SiteLink className="quiet-link" to="/trips">
           把照片串成旅行故事 <ArrowRight size={15} />
         </SiteLink>
-      </section>
-      <div className="feature-width home-extras">{children}</div>
+      </Reveal>
+      <Reveal className="feature-width home-extras" delay={80}>{children}</Reveal>
     </div>
   );
 }
@@ -411,8 +524,8 @@ export function SearchArticles() {
         <>
           <p aria-live="polite">找到 {state.data.articles.length} 篇文章</p>
           <div className="story-grid">
-            {state.data.articles.map((a) => (
-              <StoryCard key={a.id} article={a} />
+            {state.data.articles.map((a, idx) => (
+              <StoryCard key={a.id} article={a} index={idx} />
             ))}
           </div>
           {!state.data.articles.length && (
@@ -473,6 +586,7 @@ export function Lightbox({ photos, index, onClose, onIndex }) {
         <X />
       </button>
       <figure
+        key={photo.id || index}
         onTouchStart={(e) => {
           touch.current = [e.touches[0].clientX, e.touches[0].clientY];
         }}
@@ -515,15 +629,18 @@ export function PhotoGrid({ photos }) {
         {photos.map((p, i) => (
           <button
             key={p.id}
+            style={{ '--stagger': `${Math.min(i, 8) * 55}ms` }}
             onClick={() => setSelected(i)}
             aria-label={`查看大图：${p.title}`}
           >
-            <img
-              src={p.imageUrl}
-              alt={p.title}
-              loading="lazy"
-              decoding="async"
-            />
+            <span className="photo-frame">
+              <img
+                src={p.imageUrl}
+                alt={p.title}
+                loading="lazy"
+                decoding="async"
+              />
+            </span>
             <span>{p.title}</span>
           </button>
         ))}
@@ -569,7 +686,7 @@ export function GalleryExperience() {
       </div>
       {selected ? (
         <>
-          <SiteLink to="/gallery">← 全部相册</SiteLink>
+          <SiteLink className="back-pill-link" to="/gallery">← 全部相册</SiteLink>
           <PhotoGrid photos={photos} />
           {!photos.length && <p>这个相册暂时没有照片。</p>}
           <TripLinks
@@ -596,16 +713,19 @@ export function GalleryExperience() {
           </div>
           {mode === 'folder' ? (
             <div className="album-covers">
-              {albums.map((a) => (
+              {albums.map((a, idx) => (
                 <SiteLink
                   key={a.id}
                   to={`/gallery?album=${encodeURIComponent(a.id)}`}
+                  style={{ '--stagger': `${Math.min(idx, 6) * 70}ms` }}
                 >
-                  <img
-                    src={a.coverUrl || a.photos[0]?.imageUrl}
-                    alt={a.title}
-                    loading="lazy"
-                  />
+                  <span className="album-frame">
+                    <img
+                      src={a.coverUrl || a.photos[0]?.imageUrl}
+                      alt={a.title}
+                      loading="lazy"
+                    />
+                  </span>
                   <h2>{a.title}</h2>
                   <p>{a.description}</p>
                   <small>{a.photos.length} 张照片</small>
@@ -708,10 +828,16 @@ export function LibraryPage({ path, Markdown }) {
           <h1>年度档案</h1>
           <p>留住当时的自己，也写下今天的新理解。</p>
         </div>
-        <SiteLink to="/timeline">完整时间轴与 AI 复盘 →</SiteLink>
+        <SiteLink className="quiet-link" to="/timeline">完整时间轴与 AI 复盘 →</SiteLink>
         <div className="year-previews">
-          {data.years.map((y) => (
-            <SiteLink key={y.year} to={`/year/${y.year}`} data-year={y.year}>
+          {data.years.map((y, idx) => (
+            <SiteLink
+              key={y.year}
+              to={`/year/${y.year}`}
+              data-year={y.year}
+              className="spotlight-card"
+              style={{ '--stagger': `${Math.min(idx, 6) * 70}ms` }}
+            >
               <strong>{y.year}</strong>
               <p>{y.theme}</p>
               <span>
@@ -734,7 +860,7 @@ export function LibraryPage({ path, Markdown }) {
       );
     return (
       <section className="page-shell year-detail">
-        <SiteLink to="/years">← 年度档案</SiteLink>
+        <SiteLink className="back-pill-link" to="/years">← 年度档案</SiteLink>
         <div className="year-title">
           <span>{year.year}</span>
           <h1>{year.title}</h1>
@@ -758,8 +884,8 @@ export function LibraryPage({ path, Markdown }) {
         <section className="feature-section">
           <h2>当时的记录</h2>
           <div className="story-grid">
-            {year.articles.map((a) => (
-              <StoryCard key={a.id} article={a} />
+            {year.articles.map((a, idx) => (
+              <StoryCard key={a.id} article={a} index={idx} />
             ))}
           </div>
         </section>
@@ -804,9 +930,11 @@ export function LibraryPage({ path, Markdown }) {
             <article className="story-card" key={t.id}>
               <SiteLink to={`/trip/${t.id}`}>
                 {t.imageUrl && (
-                  <img src={t.imageUrl} alt={t.title} loading="lazy" />
+                  <div className="cover-frame">
+                    <img src={t.imageUrl} alt={t.title} loading="lazy" />
+                  </div>
                 )}
-                <div>
+                <div className="story-card-body">
                   <small>
                     {t.date} · {t.place}
                   </small>
@@ -832,7 +960,7 @@ export function LibraryPage({ path, Markdown }) {
     );
   return (
     <section className="page-shell">
-      <SiteLink to="/trips">← 旅行故事</SiteLink>
+      <SiteLink className="back-pill-link" to="/trips">← 旅行故事</SiteLink>
       <div className="page-title">
         <h1>{trip.title}</h1>
         <p>
@@ -881,11 +1009,21 @@ export function LibraryPage({ path, Markdown }) {
   );
 }
 function ProjectCards({ projects }) {
+  const spotlight = useMemo(() => createSpotlightHandlers(), []);
   return (
     <div className="project-grid">
-      {projects.map((p) => (
-        <article className="project-card" key={p.id}>
-          {p.imageUrl && <img src={p.imageUrl} alt={p.title} loading="lazy" />}
+      {projects.map((p, idx) => (
+        <article
+          className="project-card spotlight-card"
+          key={p.id}
+          style={{ '--stagger': `${Math.min(idx, 6) * 80}ms` }}
+          {...spotlight}
+        >
+          {p.imageUrl && (
+            <div className="project-frame">
+              <img src={p.imageUrl} alt={p.title} loading="lazy" />
+            </div>
+          )}
           <h2>{p.title}</h2>
           <dl>
             <dt>为什么做</dt>
