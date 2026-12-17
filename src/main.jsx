@@ -174,23 +174,47 @@ function extractArticleHeadings(content) {
   }
 }
 
-function Markdown({ content, headings = [] }) {
+function escapeHtmlAttr(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+const Markdown = React.memo(function Markdown({ content, headings = [] }) {
   const ref = useRef(null);
-  const html = useMemo(() => DOMPurify.sanitize(marked.parse(content || '')), [content]);
+  const html = useMemo(() => {
+    const clean = DOMPurify.sanitize(marked.parse(content || ''));
+    if (!headings || headings.length === 0) return clean;
+    let index = 0;
+    return clean.replace(/<h([1-6])(\s[^>]*)?>/gi, (match, level, attrs = '') => {
+      const heading = headings[index++];
+      if (!heading?.id) return match;
+      const safeId = escapeHtmlAttr(heading.id);
+      const cleanedAttrs = String(attrs || '').replace(/\s+(?:id|tabindex)=["'][^"']*["']/gi, '');
+      const hasClass = /\sclass=["']([^"']*)["']/i.test(cleanedAttrs);
+      const nextAttrs = hasClass
+        ? cleanedAttrs.replace(/\sclass=["']([^"']*)["']/i, (_, cls) => ` class="${cls} markdown-heading"`)
+        : `${cleanedAttrs} class="markdown-heading"`;
+      return `<h${level}${nextAttrs} id="${safeId}" tabindex="-1">`;
+    });
+  }, [content, headings]);
+  const markup = useMemo(() => ({ __html: html }), [html]);
 
   useEffect(() => {
     const headingNodes = ref.current?.querySelectorAll('h1, h2, h3, h4, h5, h6') || [];
     headingNodes.forEach((node, index) => {
       const heading = headings[index];
       if (!heading?.id) return;
-      node.id = heading.id;
+      if (node.id !== heading.id) node.id = heading.id;
       node.tabIndex = -1;
       node.classList.add('markdown-heading');
     });
   }, [headings, html]);
 
-  return <div ref={ref} className="markdown" dangerouslySetInnerHTML={{ __html: html }} />;
-}
+  return <div ref={ref} className="markdown" dangerouslySetInnerHTML={markup} />;
+});
 
 function IconButton({ icon: Icon, children, className = '', ...props }) {
   return (
@@ -1193,6 +1217,17 @@ function ArticleTableOfContents({ headings }) {
     let frame = 0;
     const narrowScreen = window.matchMedia('(max-width: 980px)');
 
+    const syncStickyTop = () => {
+      const header = document.querySelector('.site-header');
+      const toc = document.querySelector('.article-toc-shell');
+      if (!toc) return;
+      if (narrowScreen.matches) {
+        toc.style.setProperty('--article-toc-sticky-top', `${Math.round((header?.offsetHeight || 88) + 6)}px`);
+      } else {
+        toc.style.removeProperty('--article-toc-sticky-top');
+      }
+    };
+
     const stickyOffset = () => {
       const header = document.querySelector('.site-header');
       const toc = document.querySelector('.article-toc-shell');
@@ -1217,27 +1252,33 @@ function ArticleTableOfContents({ headings }) {
       });
     };
 
+    const onResize = () => {
+      syncStickyTop();
+      updateActiveHeading();
+    };
+
+    syncStickyTop();
     updateActiveHeading();
     window.addEventListener('scroll', updateActiveHeading, { passive: true });
-    window.addEventListener('resize', updateActiveHeading);
+    window.addEventListener('resize', onResize);
 
     return () => {
       window.cancelAnimationFrame(frame);
       window.removeEventListener('scroll', updateActiveHeading);
-      window.removeEventListener('resize', updateActiveHeading);
+      window.removeEventListener('resize', onResize);
     };
   }, [headings]);
 
   function jumpToHeading(id) {
-    const target = document.getElementById(id);
-    if (!target) return;
     const isNarrow = window.matchMedia('(max-width: 980px)').matches;
     const disclosure = isNarrow ? document.querySelector('.toc-disclosure') : null;
     if (disclosure && disclosure.open) disclosure.open = false;
+    const target = document.getElementById(id);
+    if (!target) return;
     const header = document.querySelector('.site-header');
     const toc = document.querySelector('.article-toc-shell');
     const tocHeight = isNarrow ? (toc?.offsetHeight || 0) : 0;
-    const offset = (header?.offsetHeight || 0) + tocHeight + 24;
+    const offset = (header?.offsetHeight || 0) + tocHeight + 20;
     const top = target.getBoundingClientRect().top + window.scrollY - offset;
     window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
     target.focus({ preventScroll: true });

@@ -2486,11 +2486,28 @@
   background: var(--accent);
 }
 
+.museum-shell .toc-disclosure:not([open]) .article-toc-toolbar {
+  display: none;
+}
+
 @media (max-width: 980px) {
+  .museum-shell .article-toc-shell {
+    --article-toc-sticky-top: 90px;
+  }
+
   .museum-shell .article-toc {
     max-height: none;
     overflow: visible;
-    padding: 12px 14px;
+    padding: 5px 14px;
+  }
+
+  .museum-shell .article-toc summary {
+    padding-block: 6px;
+    min-height: 36px;
+  }
+
+  .museum-shell .article-toc[open] {
+    padding-bottom: 12px;
   }
 
   .article-toc-current {
