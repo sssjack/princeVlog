@@ -13,6 +13,10 @@ import {
 } from 'lucide-react';
 import './features.css';
 import { createSpotlightHandlers, createTiltHandlers, useReveal } from './motion.js';
+import { getCuratedArticle, getCuratedYear } from './island/yearChronicle.js';
+import { ISLAND_ZONES } from './island/config.js';
+import { HiddenRelicButton } from './island/HiddenRelicButton.jsx';
+import { useTreasureGame } from './island/treasure.js';
 
 const BASE = (import.meta.env.BASE_URL || '/princevlog/').replace(/\/$/, '');
 export async function request(endpoint, options = {}) {
@@ -128,6 +132,7 @@ export function Cover({ article, detail = false }) {
     `${article.title} ${article.slug}`,
   );
   const technical = /技术|编程|开发|Java/i.test(article.categoryName || '');
+  const meta = getCuratedArticle(article);
   if (article.coverUrl && !failed && !annual && !technical)
     return (
       <div className={`cover-frame ${detail ? 'is-detail' : ''}`}>
@@ -141,41 +146,81 @@ export function Cover({ article, detail = false }) {
         />
       </div>
     );
+  const eraStyle = meta.palette
+    ? {
+        '--era-bg': meta.palette.bg,
+        '--era-bg2': meta.palette.bg2,
+        '--era-ink': meta.palette.ink,
+        '--era-accent': meta.palette.accent,
+        '--era-tag-bg': meta.palette.tagBg,
+      }
+    : undefined;
   return (
     <div
       className={`type-cover ${annual ? 'annual' : 'textual'} ${detail ? 'is-detail' : ''}`}
+      data-motif={meta.motif || 'grid'}
+      style={eraStyle}
       aria-hidden="true"
     >
       <span className="cover-orbit" />
       <span className="cover-shine" />
-      <span className="cover-tag">{annual ? '年度手记' : article.categoryName || '生活与思考'}</span>
+      <div className="cover-head-row">
+        <span className="cover-tag">
+          {annual ? `${meta.code} · ${meta.era}` : article.categoryName || '生活与思考'}
+        </span>
+        {meta.city ? <span className="cover-city">{meta.city}</span> : null}
+      </div>
       <strong>
         {annual
           ? article.year || article.title.match(/20\d{2}/)?.[0]
           : article.title}
       </strong>
-      <small>PRINCE · {annual ? 'A YEAR IN LIFE' : 'NOTES & IDEAS'}</small>
+      <small>
+        {annual ? `MUSEUM OF MY LIFE · ${meta.yearKey || 'ARCHIVE'}` : 'PRINCE · NOTES & IDEAS'}
+      </small>
     </div>
   );
 }
 export function StoryCard({ article, index = 0 }) {
-  const tilt = useMemo(() => createTiltHandlers(4), []);
+  const tilt = useMemo(() => createTiltHandlers(3.2), []);
+  const meta = getCuratedArticle(article, index);
+  const accentStyle = meta.palette
+    ? { '--card-accent': meta.palette.accent, '--card-tag-bg': meta.palette.tagBg }
+    : undefined;
   return (
     <article
       className="story-card tilt-card spotlight-card"
-      style={{ '--stagger': `${Math.min(index, 6) * 70}ms` }}
+      style={{ '--stagger': `${Math.min(index, 6) * 60}ms`, ...accentStyle }}
       {...tilt}
     >
       <span className="tilt-glare" aria-hidden="true" />
       <SiteLink to={`/article/${article.slug}`}>
         <Cover article={article} />
         <div className="story-card-body">
-          <small>
-            {article.categoryName} · {article.year}
+          <small className="story-card-kicker">
+            <span>{meta.code}</span>
+            <i>·</i>
+            <span>{article.categoryName}</span>
+            {article.year ? (
+              <>
+                <i>·</i>
+                <span>{article.year}</span>
+              </>
+            ) : null}
           </small>
           <h3>{article.title}</h3>
-          <p>{article.excerpt || article.subtitle}</p>
-          <span>
+          {meta.subtitle && meta.isAnnual ? (
+            <div className="story-card-subtitle">{meta.subtitle}</div>
+          ) : null}
+          <p>{meta.hook}</p>
+          {meta.isAnnual && meta.tags.length > 0 ? (
+            <div className="story-card-tags" aria-label="年度标志事件">
+              {meta.tags.slice(0, 3).map((tag) => (
+                <em key={tag}>{tag}</em>
+              ))}
+            </div>
+          ) : null}
+          <span className="story-card-foot">
             {article.readingMinutes || 1} 分钟阅读
             <ArrowRight size={14} className="story-card-arrow" aria-hidden="true" />
           </span>
@@ -186,23 +231,25 @@ export function StoryCard({ article, index = 0 }) {
 }
 
 const MARQUEE_ITEMS = [
-  'CODE & LIFE',
-  '写代码，也记录生活',
-  'PHOTOGRAPHY',
-  'YEARBOOK ARCHIVE',
-  '沿途风景',
-  'ASK PRINCE AI',
-  'TRAVEL STORIES',
-  'STAY CURIOUS',
+  'MUSEUM OF MY LIFE',
+  '人生群岛',
+  '2018—2026',
+  '时间灯塔',
+  '思想森林',
+  '记忆海湾',
+  '不正经集市',
+  '迷雾收藏岛',
+  'CURATOR · 岛岛',
 ];
 
-export function HomeExperience({ children }) {
+export function HomeExperience({ children, heroSlot = null, onOpenCodex }) {
   const state = useLoad('/public/library');
   const bootstrap = useLoad('/public/bootstrap');
   const [mottoIndex, setMottoIndex] = useState(0);
   const [notePaused, setNotePaused] = useState(false);
-  const noteTilt = useMemo(() => createTiltHandlers(6.5), []);
+  const noteTilt = useMemo(() => createTiltHandlers(4.5), []);
   const spotlight = useMemo(() => createSpotlightHandlers(), []);
+  const treasure = useTreasureGame();
   const mottoCount = bootstrap.data?.settings?.mottoes?.length || 0;
   const hasLatestMoment = Boolean(state.data?.moments?.[0]);
 
@@ -216,106 +263,50 @@ export function HomeExperience({ children }) {
 
   if (!state.data || !bootstrap.data)
     return (
-      <Status
-        state={
-          state.error
-            ? state
-            : bootstrap.error
-              ? bootstrap
-              : state.loading
-                ? state
-                : bootstrap
-        }
-      />
+      <div className="home feature-home">
+        {heroSlot}
+        <Status
+          state={
+            state.error
+              ? state
+              : bootstrap.error
+                ? bootstrap
+                : state.loading
+                  ? state
+                  : bootstrap
+          }
+        />
+      </div>
     );
-  const { moments, years, albums, stats } = state.data;
+  const { moments, years, albums, stats, articles = [], timeline } = state.data;
   const { settings, recommendedArticles, latestArticles } = bootstrap.data;
   const latest = moments[0];
   const mottoes = settings.mottoes?.length
     ? settings.mottoes
     : ['把时间花在热爱的事情上。'];
   const activeMotto = mottoes[mottoIndex % mottoes.length];
+  const featuredList = (recommendedArticles.length ? recommendedArticles : latestArticles).slice(0, 3);
+  const recentList = latestArticles
+    .slice()
+    .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
+    .slice(0, 5);
+  const totalEvents = (timeline?.years || []).reduce((sum, g) => sum + (g.events?.length || 0), 0);
+  const totalPhotos = albums.reduce((sum, al) => sum + (al.photos?.length || 0), 0);
+
+  function zoneCountLabel(zoneId) {
+    if (zoneId === 'dock') return '馆长接待处';
+    if (zoneId === 'lighthouse') return `${years.length} 个年度 · ${totalEvents} 节点`;
+    if (zoneId === 'forest') return `${articles.length || stats.articles} 篇藏品`;
+    if (zoneId === 'bay') return `${albums.length} 本相册 · ${totalPhotos} 张`;
+    if (zoneId === 'bazaar') return '5 件弯路展品';
+    if (zoneId === 'mist') return treasure.unlocked ? '已解锁' : `${treasure.count}/${treasure.total} 展品`;
+    return '';
+  }
+
   return (
     <div className="home feature-home">
-      <section className="feature-hero feature-width">
-        <div className="hero-copy">
-          <div className="hero-masthead hero-stagger-1">
-            <span className="feature-eyebrow">
-              <i className="live-pulse" aria-hidden="true" />
-              PRINCE / 生活手记
-            </span>
-            <span className="hero-greeting-pill">{getTimeGreeting()}</span>
-          </div>
-          <h1 className="hero-title-shine hero-stagger-2">写代码，也记录生活。</h1>
-          <p className="hero-stagger-3">
-            我是 Prince。从年度总结到沿途风景，
-            <br />
-            把经历慢慢存下来。
-          </p>
-          <div className="feature-actions hero-stagger-4">
-            <SiteLink className="solid-link" to="/articles">
-              开始阅读 <ArrowRight size={17} />
-            </SiteLink>
-            <SiteLink className="hero-ghost-link" to="/about">
-              认识一下我
-            </SiteLink>
-          </div>
-          <p className="real-stats hero-stagger-5">
-            {stats.years} 年记录 · {stats.articles} 篇文章 · {stats.albums}{' '}
-            本相册
-          </p>
-        </div>
-        <div
-          className="now-note-stage hero-stagger-3"
-          onMouseEnter={() => setNotePaused(true)}
-          onMouseLeave={() => setNotePaused(false)}
-        >
-          <span className="float-badge float-badge-a" aria-hidden="true">
-            <Sparkles size={15} />
-          </span>
-          <span className="float-badge float-badge-b" aria-hidden="true" />
-          <aside className="now-note tilt-card" {...noteTilt}>
-            <span className="tilt-glare" aria-hidden="true" />
-            <div className="now-note-top">
-              <span className="now-note-badge">{latest ? '此刻' : '一句话'}</span>
-              <span className="now-note-stamp">
-                {latest ? 'MOMENT' : 'NOTE'}
-              </span>
-            </div>
-            <p className="motto-text" key={latest ? latest.id : activeMotto}>
-              {latest?.content || activeMotto}
-            </p>
-            {!latest && mottoes.length > 1 && (
-              <div className="motto-dots" aria-label="切换人生格言">
-                {mottoes.map((m, idx) => (
-                  <button
-                    key={m}
-                    type="button"
-                    className={`motto-dot ${idx === mottoIndex % mottoes.length ? 'active' : ''}`}
-                    aria-label={`第 ${idx + 1} 句格言`}
-                    onClick={() => setMottoIndex(idx)}
-                  />
-                ))}
-              </div>
-            )}
-            {latest?.imageUrl && (
-              <div className="now-note-media">
-                <img src={latest.imageUrl} alt="最新短记配图" loading="lazy" />
-              </div>
-            )}
-            <div className="now-note-footer">
-              {latest ? (
-                <time>{latest.date}</time>
-              ) : (
-                <small>{settings.ownerName || 'Prince'}</small>
-              )}
-              <SiteLink to="/moments">
-                所有短记 <ArrowRight size={14} />
-              </SiteLink>
-            </div>
-          </aside>
-        </div>
-      </section>
+      {heroSlot}
+
       <div className="hero-marquee" aria-hidden="true">
         <div className="hero-marquee-track">
           {[0, 1].map((dup) => (
@@ -330,115 +321,267 @@ export function HomeExperience({ children }) {
           ))}
         </div>
       </div>
-      <Reveal as="section" className="feature-width feature-section">
-        <SectionTitle
-          index="01 / FEATURED"
-          title="精选故事"
-          description="第一次来，可以从这里读起。"
-          to="/articles"
-        />
-        <div className="story-grid">
-          {(recommendedArticles.length ? recommendedArticles : latestArticles)
-            .slice(0, 3)
-            .map((a, idx) => (
+
+      <div id="museum-hall" className="museum-hall">
+        <section className="feature-hero feature-width">
+          <div className="hero-copy">
+            <div className="hero-masthead hero-stagger-1">
+              <span className="feature-eyebrow">
+                <i className="live-pulse" aria-hidden="true" />
+                MUSEUM OF MY LIFE · 中央大厅
+              </span>
+              <span className="hero-greeting-pill">{getTimeGreeting()}</span>
+            </div>
+            <h1 className="hero-stagger-2">写代码，也记录生活。</h1>
+            <p className="hero-stagger-3">
+              我是 Prince。把 2018 到 2026 的十万字年终总结、沿途照片与奇怪想法，
+              <br />
+              搬进一座持续扩建的私人数字岛屿。
+            </p>
+            <div className="feature-actions hero-stagger-4">
+              <SiteLink className="solid-link" to="/articles">
+                走进思想森林 <ArrowRight size={17} />
+              </SiteLink>
+              <SiteLink className="hero-ghost-link" to="/about">
+                认识一下我
+              </SiteLink>
+              {onOpenCodex ? (
+                <button type="button" className="hero-ghost-link" onClick={onOpenCodex}>
+                  <Sparkles size={15} /> 寻宝图鉴 {treasure.count}/{treasure.total}
+                </button>
+              ) : null}
+            </div>
+            <p className="real-stats hero-stagger-5">
+              {stats.years} 年记录 · {stats.articles} 篇文章 · {stats.albums}{' '}
+              本相册
+            </p>
+          </div>
+          <div
+            className="now-note-stage hero-stagger-3"
+            onMouseEnter={() => setNotePaused(true)}
+            onMouseLeave={() => setNotePaused(false)}
+          >
+            <aside className="now-note tilt-card" {...noteTilt}>
+              <span className="tilt-glare" aria-hidden="true" />
+              <div className="now-note-top">
+                <span className="now-note-badge">{latest ? '此刻' : '一句话'}</span>
+                <span className="now-note-stamp">
+                  {latest ? 'DOCK BOARD' : 'NOTICE'}
+                </span>
+              </div>
+              <p className="motto-text" key={latest ? latest.id : activeMotto}>
+                {latest?.content || activeMotto}
+              </p>
+              {!latest && mottoes.length > 1 && (
+                <div className="motto-dots" aria-label="切换人生格言">
+                  {mottoes.map((m, idx) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className={`motto-dot ${idx === mottoIndex % mottoes.length ? 'active' : ''}`}
+                      aria-label={`第 ${idx + 1} 句格言`}
+                      onClick={() => setMottoIndex(idx)}
+                    />
+                  ))}
+                </div>
+              )}
+              {latest?.imageUrl && (
+                <div className="now-note-media">
+                  <img src={latest.imageUrl} alt="最新短记配图" loading="lazy" />
+                </div>
+              )}
+              <div className="now-note-footer">
+                {latest ? (
+                  <time>{latest.date}</time>
+                ) : (
+                  <small>{settings.ownerName || 'Prince'}</small>
+                )}
+                <SiteLink to="/moments">
+                  所有短记 <ArrowRight size={14} />
+                </SiteLink>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        {/* Six-Zone Exhibition Directory */}
+        <Reveal as="section" className="feature-width feature-section zone-directory-section">
+          <SectionTitle
+            index="00 / DIRECTORY"
+            title="六大展区导览"
+            description="既可以直接点击上方 3D 岛屿登门，也可以从这里的馆藏名录直达。"
+          />
+          <div className="zone-directory">
+            {ISLAND_ZONES.map((z) => {
+              const locked = z.id === 'mist' && !treasure.unlocked;
+              return (
+                <SiteLink
+                  key={z.id}
+                  to={z.route}
+                  className={`zone-dir-item ${locked ? 'is-locked' : ''}`}
+                  style={{ '--dir-accent': z.accent }}
+                >
+                  <span className="zone-dir-code">{z.code}</span>
+                  <div className="zone-dir-body">
+                    <strong>{z.name}</strong>
+                    <small>{z.enName}</small>
+                    <p>{locked ? '集齐 5 件失踪展品即可解锁这片西侧迷雾岛屿。' : z.shortDesc}</p>
+                  </div>
+                  <span className="zone-dir-count">
+                    {zoneCountLabel(z.id)}
+                    <ArrowRight size={15} />
+                  </span>
+                </SiteLink>
+              );
+            })}
+          </div>
+        </Reveal>
+
+        <Reveal as="section" className="feature-width feature-section">
+          <SectionTitle
+            index="01 / THOUGHT FOREST"
+            title="精选故事"
+            description="每一年都有自己的底色与关键词；第一次来，可以从这里读起。"
+            to="/articles"
+          />
+          <div className="story-grid">
+            {featuredList.map((a, idx) => (
               <StoryCard key={a.id} article={a} index={idx} />
             ))}
-        </div>
-        {!latestArticles.length && <p>故事正在整理中。</p>}
-      </Reveal>
-      <Reveal as="section" className="feature-width feature-section" delay={60}>
-        <SectionTitle
-          index="02 / RECENT"
-          title="最近更新"
-          description="日子继续往前，记录也在慢慢生长。"
-          to="/articles"
-        />
-        <div className="recent-stories">
-          {latestArticles
-            .slice()
-            .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-            .slice(0, 4)
-            .map((a, idx) => (
+          </div>
+          {!latestArticles.length && <p>故事正在整理中。</p>}
+        </Reveal>
+
+        <Reveal as="section" className="feature-width feature-section" delay={50}>
+          <SectionTitle
+            index="02 / CATALOG LEDGER"
+            title="最近更新"
+            description="把每篇年度长信最关键的转折，直接写在目录里。"
+            to="/articles"
+          />
+          <div className="recent-stories">
+            {recentList.map((a, idx) => {
+              const meta = getCuratedArticle(a, idx);
+              return (
+                <SiteLink
+                  key={a.id}
+                  to={`/article/${a.slug}`}
+                  style={{
+                    '--stagger': `${idx * 55}ms`,
+                    '--row-accent': meta.palette?.accent || 'var(--accent)',
+                  }}
+                >
+                  <div className="recent-date-col">
+                    <span className="recent-vol">{meta.isAnnual ? meta.yearKey : meta.code}</span>
+                    <time>{date(a.updatedAt)}</time>
+                  </div>
+                  <div className="recent-main-col">
+                    <strong>{a.title}</strong>
+                    {meta.subtitle ? <p className="recent-sub">{meta.subtitle}</p> : null}
+                    {meta.isAnnual && meta.tags.length > 0 ? (
+                      <div className="recent-tags">
+                        {meta.tags.slice(0, 3).map((t) => (
+                          <em key={t}>{t}</em>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                  <span className="recent-cat-col">
+                    {a.categoryName}
+                    <ArrowRight size={16} />
+                  </span>
+                </SiteLink>
+              );
+            })}
+          </div>
+        </Reveal>
+
+        <Reveal as="section" className="feature-width feature-section" delay={70}>
+          <SectionTitle
+            index="03 / TIME LIGHTHOUSE"
+            title="一年，一页"
+            description="2018 到 2026，当时怎么想，今天怎么看。"
+            to="/years"
+          />
+          <div className="year-previews">
+            {years.slice(0, 4).map((y, idx) => {
+              const meta = getCuratedYear(y);
+              return (
+                <SiteLink
+                  key={y.year}
+                  to={`/year/${y.year}`}
+                  data-year={y.year}
+                  className="spotlight-card year-plate"
+                  style={{
+                    '--stagger': `${idx * 65}ms`,
+                    '--plate-accent': meta.palette?.accent || 'var(--accent)',
+                    '--plate-bg': meta.palette?.tagBg || 'var(--panel-solid)',
+                  }}
+                  {...spotlight}
+                >
+                  <div className="year-plate-top">
+                    <small>{meta.code || y.year}</small>
+                    {meta.city ? <small>{meta.city}</small> : null}
+                  </div>
+                  <strong>{y.year}</strong>
+                  <p>{meta.subtitle}</p>
+                  {meta.tags?.length > 0 ? (
+                    <div className="year-plate-tags">
+                      {meta.tags.slice(0, 2).map((t) => (
+                        <em key={t}>{t}</em>
+                      ))}
+                    </div>
+                  ) : null}
+                  <span className="year-plate-foot">
+                    {y.events.length} 个时间节点 <ArrowRight size={16} />
+                  </span>
+                </SiteLink>
+              );
+            })}
+          </div>
+          <SiteLink className="quiet-link" to="/timeline">
+            登上时间灯塔 · 查看完整时间轴与 AI 复盘 <ArrowRight size={15} />
+          </SiteLink>
+        </Reveal>
+
+        <Reveal as="section" className="feature-width feature-section" delay={80}>
+          <SectionTitle
+            index="04 / MEMORY BAY"
+            title="沿途风景"
+            description="把光影、海风与远方，收进记忆海湾的相册。"
+            to="/gallery"
+          />
+          <div className="album-covers">
+            {albums.slice(0, 3).map((album, idx) => (
               <SiteLink
-                key={a.id}
-                to={`/article/${a.slug}`}
-                style={{ '--stagger': `${idx * 65}ms` }}
+                key={album.id}
+                to={`/gallery?album=${encodeURIComponent(album.id)}`}
+                style={{ '--stagger': `${idx * 70}ms` }}
               >
-                <time>{date(a.updatedAt)}</time>
-                <strong>{a.title}</strong>
-                <span>
-                  {a.categoryName}
-                  <ArrowRight size={16} />
+                <span className="album-frame">
+                  <img
+                    src={album.coverUrl || album.photos[0]?.imageUrl}
+                    alt={album.title}
+                    loading="lazy"
+                  />
                 </span>
+                <h3>{album.title}</h3>
+                <span>{album.photos.length} 张照片</span>
               </SiteLink>
             ))}
-        </div>
-      </Reveal>
-      <Reveal as="section" className="feature-width feature-section" delay={80}>
-        <SectionTitle
-          index="03 / YEARBOOK"
-          title="一年，一页"
-          description="当时怎么想，今天怎么看。"
-          to="/years"
-        />
-        <div className="year-previews">
-          {years.slice(0, 3).map((y, idx) => (
-            <SiteLink
-              key={y.year}
-              to={`/year/${y.year}`}
-              data-year={y.year}
-              className="spotlight-card"
-              style={{ '--stagger': `${idx * 75}ms` }}
-              {...spotlight}
-            >
-              <strong>{y.year}</strong>
-              <p>{y.theme}</p>
-              <span>
-                {y.events.length} 个时间节点 <ArrowRight size={16} />
-              </span>
-            </SiteLink>
-          ))}
-        </div>
-        <SiteLink className="quiet-link" to="/timeline">
-          查看完整时间轴与年度复盘 <ArrowRight size={15} />
-        </SiteLink>
-      </Reveal>
-      <Reveal as="section" className="feature-width feature-section" delay={100}>
-        <SectionTitle
-          index="04 / GALLERY"
-          title="沿途风景"
-          description="把光影与远方，收进一本本相册。"
-          to="/gallery"
-        />
-        <div className="album-covers">
-          {albums.slice(0, 3).map((album, idx) => (
-            <SiteLink
-              key={album.id}
-              to={`/gallery?album=${encodeURIComponent(album.id)}`}
-              style={{ '--stagger': `${idx * 75}ms` }}
-            >
-              <span className="album-frame">
-                <img
-                  src={album.coverUrl || album.photos[0]?.imageUrl}
-                  alt={album.title}
-                  loading="lazy"
-                />
-              </span>
-              <h3>{album.title}</h3>
-              <span>{album.photos.length} 张照片</span>
-            </SiteLink>
-          ))}
-        </div>
-        <SiteLink className="quiet-link" to="/trips">
-          把照片串成旅行故事 <ArrowRight size={15} />
-        </SiteLink>
-      </Reveal>
-      <Reveal className="feature-width home-extras" delay={80}>{children}</Reveal>
+          </div>
+          <SiteLink className="quiet-link" to="/trips">
+            把照片串成旅行故事 <ArrowRight size={15} />
+          </SiteLink>
+        </Reveal>
+
+        <Reveal className="feature-width home-extras" delay={60}>{children}</Reveal>
+      </div>
     </div>
   );
 }
 
-export function SearchArticles() {
+export function SearchArticles({ soundEnabled = false, onNotify } = {}) {
   const initial = new URLSearchParams(window.location.search);
   const [filters, setFilters] = useState({
     search: initial.get('search') || '',
@@ -468,10 +611,14 @@ export function SearchArticles() {
   }
   return (
     <section className="page-shell">
+      <div className="exhibit-top-bar">
+        <SiteLink className="back-pill-link" to="/">← 返回人生群岛</SiteLink>
+        <span className="exhibit-zone-tag" style={{ '--tag-color': '#15803d' }}>EX-02 · THOUGHT FOREST</span>
+      </div>
       <div className="page-title">
-        <span>READ & REMEMBER</span>
+        <span>READ & REMEMBER · 思想标本馆</span>
         <h1>文字档案</h1>
-        <p>用一个词、一年时光，找回当时的故事。</p>
+        <p>每篇年度长信都配有专属色标、副标题与标志性事件；用一个词、一年时光，找回当时的故事。</p>
       </div>
       <form className="article-filters" onSubmit={apply}>
         <label className="search-field">
@@ -522,7 +669,10 @@ export function SearchArticles() {
       <Status state={state} />
       {state.data && (
         <>
-          <p aria-live="polite">找到 {state.data.articles.length} 篇文章</p>
+          <div className="archive-result-bar">
+            <p aria-live="polite">找到 {state.data.articles.length} 篇文章</p>
+            <HiddenRelicButton exhibitId="hidden-notebook" soundEnabled={soundEnabled} onNotify={onNotify} />
+          </div>
           <div className="story-grid">
             {state.data.articles.map((a, idx) => (
               <StoryCard key={a.id} article={a} index={idx} />
@@ -656,7 +806,7 @@ export function PhotoGrid({ photos }) {
     </>
   );
 }
-export function GalleryExperience() {
+export function GalleryExperience({ soundEnabled = false, onNotify } = {}) {
   const state = useLoad('/public/library');
   const albumId = new URLSearchParams(window.location.search).get('album');
   const [mode, setMode] = useState('folder');
@@ -679,8 +829,12 @@ export function GalleryExperience() {
       }, {});
   return (
     <section className="page-shell">
+      <div className="exhibit-top-bar">
+        <SiteLink className="back-pill-link" to="/">← 返回人生群岛</SiteLink>
+        <span className="exhibit-zone-tag" style={{ '--tag-color': '#0284c7' }}>EX-03 · MEMORY BAY</span>
+      </div>
       <div className="page-title">
-        <span>ALONG THE WAY</span>
+        <span>ALONG THE WAY · 生活切片展</span>
         <h1>{selected?.title || '生活相册'}</h1>
         <p>{selected?.description || '点击一本相册，走进一段回忆。'}</p>
       </div>
@@ -695,21 +849,24 @@ export function GalleryExperience() {
         </>
       ) : (
         <>
-          <div className="segmented">
-            <button
-              aria-pressed={mode === 'folder'}
-              className={mode === 'folder' ? 'active' : ''}
-              onClick={() => setMode('folder')}
-            >
-              按相册
-            </button>
-            <button
-              aria-pressed={mode === 'date'}
-              className={mode === 'date' ? 'active' : ''}
-              onClick={() => setMode('date')}
-            >
-              按日期
-            </button>
+          <div className="gallery-toolbar-row">
+            <div className="segmented">
+              <button
+                aria-pressed={mode === 'folder'}
+                className={mode === 'folder' ? 'active' : ''}
+                onClick={() => setMode('folder')}
+              >
+                按相册
+              </button>
+              <button
+                aria-pressed={mode === 'date'}
+                className={mode === 'date' ? 'active' : ''}
+                onClick={() => setMode('date')}
+              >
+                按日期
+              </button>
+            </div>
+            <HiddenRelicButton exhibitId="mini-camera" soundEnabled={soundEnabled} onNotify={onNotify} />
           </div>
           {mode === 'folder' ? (
             <div className="album-covers">
@@ -763,7 +920,7 @@ export function TripLinks({ trips = [] }) {
   ) : null;
 }
 
-export function LibraryPage({ path, Markdown }) {
+export function LibraryPage({ path, Markdown, soundEnabled = false, onNotify }) {
   const state = useLoad('/public/library');
   const [month, setMonth] = useState('');
   if (!state.data) return <Status state={state} />;
@@ -823,28 +980,53 @@ export function LibraryPage({ path, Markdown }) {
   if (path === '/years')
     return (
       <section className="page-shell">
+        <div className="exhibit-top-bar">
+          <SiteLink className="back-pill-link" to="/">← 返回人生群岛</SiteLink>
+          <span className="exhibit-zone-tag" style={{ '--tag-color': '#dc4a2d' }}>EX-01 · TIME LIGHTHOUSE</span>
+        </div>
         <div className="page-title">
-          <span>YEARBOOK</span>
+          <span>YEARBOOK · 人生时间长廊</span>
           <h1>年度档案</h1>
           <p>留住当时的自己，也写下今天的新理解。</p>
         </div>
-        <SiteLink className="quiet-link" to="/timeline">完整时间轴与 AI 复盘 →</SiteLink>
+        <div className="gallery-toolbar-row">
+          <SiteLink className="quiet-link" to="/timeline">完整时间轴与 AI 复盘 →</SiteLink>
+          <HiddenRelicButton exhibitId="mist-key" soundEnabled={soundEnabled} onNotify={onNotify} />
+        </div>
         <div className="year-previews">
-          {data.years.map((y, idx) => (
-            <SiteLink
-              key={y.year}
-              to={`/year/${y.year}`}
-              data-year={y.year}
-              className="spotlight-card"
-              style={{ '--stagger': `${Math.min(idx, 6) * 70}ms` }}
-            >
-              <strong>{y.year}</strong>
-              <p>{y.theme}</p>
-              <span>
-                {y.articles.length} 篇记录 · {y.events.length} 个节点
-              </span>
-            </SiteLink>
-          ))}
+          {data.years.map((y, idx) => {
+            const meta = getCuratedYear(y);
+            return (
+              <SiteLink
+                key={y.year}
+                to={`/year/${y.year}`}
+                data-year={y.year}
+                className="spotlight-card year-plate"
+                style={{
+                  '--stagger': `${Math.min(idx, 8) * 55}ms`,
+                  '--plate-accent': meta.palette?.accent || 'var(--accent)',
+                  '--plate-bg': meta.palette?.tagBg || 'var(--panel-solid)',
+                }}
+              >
+                <div className="year-plate-top">
+                  <small>{meta.code || y.year}</small>
+                  {meta.city ? <small>{meta.city}</small> : null}
+                </div>
+                <strong>{y.year}</strong>
+                <p>{meta.subtitle}</p>
+                {meta.tags?.length > 0 ? (
+                  <div className="year-plate-tags">
+                    {meta.tags.slice(0, 3).map((t) => (
+                      <em key={t}>{t}</em>
+                    ))}
+                  </div>
+                ) : null}
+                <span className="year-plate-foot">
+                  {y.articles.length} 篇记录 · {y.events.length} 个节点
+                </span>
+              </SiteLink>
+            );
+          })}
         </div>
         {!data.years.length && <p>年度档案正在整理中。</p>}
       </section>
@@ -858,13 +1040,25 @@ export function LibraryPage({ path, Markdown }) {
           <SiteLink to="/years">返回年度档案</SiteLink>
         </section>
       );
+    const meta = getCuratedYear(year);
     return (
       <section className="page-shell year-detail">
-        <SiteLink className="back-pill-link" to="/years">← 年度档案</SiteLink>
-        <div className="year-title">
+        <div className="exhibit-top-bar">
+          <SiteLink className="back-pill-link" to="/years">← 年度档案</SiteLink>
+          {meta.city ? <span className="exhibit-zone-tag" style={{ '--tag-color': meta.palette?.accent || '#dc4a2d' }}>{meta.code} · {meta.city}</span> : null}
+        </div>
+        <div className="year-title" style={{ '--plate-accent': meta.palette?.accent || 'var(--accent)' }}>
           <span>{year.year}</span>
           <h1>{year.title}</h1>
-          <p>{year.theme}</p>
+          <p className="year-detail-sub">{meta.subtitle}</p>
+          {meta.hook && meta.hook !== meta.subtitle ? <p className="year-detail-hook">{meta.hook}</p> : null}
+          {meta.tags?.length > 0 ? (
+            <div className="year-plate-tags is-large">
+              {meta.tags.map((t) => (
+                <em key={t}>{t}</em>
+              ))}
+            </div>
+          ) : null}
         </div>
         {year.content && (
           <section>

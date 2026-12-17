@@ -10,6 +10,7 @@ import {
   Camera,
   Check,
   Clock3,
+  Compass,
   Edit3,
   Eye,
   FileText,
@@ -18,6 +19,7 @@ import {
   Home,
   ImagePlus,
   Layers,
+  Lock,
   LogOut,
   Menu,
   MessageCircle,
@@ -32,6 +34,7 @@ import {
   Sparkles,
   Star,
   Sun,
+  Ticket,
   Trash2,
   Upload,
   UserRound,
@@ -40,7 +43,17 @@ import {
 import './styles.css';
 import './public.css';
 import { discardWorkingCopy, HomeExperience, SearchArticles, GalleryExperience, LibraryPage, Cover, ProjectsPreview, ReadingTools, RelatedReading, SiteLink, AdminLibrary, BackupPanel, DraftKeeper, RevisionHistory, ArticleOptions, VisibilitySelect } from './features.jsx';
-import { createTiltHandlers, useCursorGlow } from './motion.js';
+import './island/island.css';
+import { createTiltHandlers } from './motion.js';
+import { IslandViewport } from './island/IslandViewport.jsx';
+import { ZoneTransition } from './island/ZoneTransition.jsx';
+import { TreasureCodexModal, VisitorTicketModal } from './island/TreasureDrawer.jsx';
+import { BazaarPage } from './island/BazaarPage.jsx';
+import { MistVaultPage } from './island/MistVaultPage.jsx';
+import { HiddenRelicButton } from './island/HiddenRelicButton.jsx';
+import { getCuratedArticle } from './island/yearChronicle.js';
+import { RADIO_BROADCASTS } from './island/config.js';
+import { recordArticleRead, useTreasureGame } from './island/treasure.js';
 import aboutAvatarUrl from './assets/about-avatar.jpg';
 
 const BASE_PATH = (import.meta.env.BASE_URL || '/princevlog/').replace(/\/$/, '');
@@ -52,9 +65,9 @@ const suggestedProfileQuestions = [
   '他是一个什么样的人？'
 ];
 const PUBLIC_THEMES = [
-  { id: 'sage', label: '抹茶奶白', colors: ['#52735e', '#e8eee4', '#faf9f5'] },
-  { id: 'sky', label: '晴空蓝', colors: ['#476b91', '#e7eff7', '#f8fafc'] },
-  { id: 'peach', label: '杏桃日光', colors: ['#995b45', '#f4e6dd', '#fdf9f5'] }
+  { id: 'sage', label: '晨光海屿', colors: ['#e05a2b', '#0f766e', '#f6f1e7'] },
+  { id: 'sky', label: '晴空蓝', colors: ['#1d4ed8', '#0284c7', '#f4f7fc'] },
+  { id: 'peach', label: '日落珊瑚', colors: ['#c2410c', '#d97706', '#fbf3e8'] }
 ];
 
 function readStoredPublicTheme() {
@@ -204,17 +217,29 @@ function FadeIn({ children, className = '', delay = 0, tag: Tag = 'div', ...prop
   return <Tag ref={ref} className={`fade-in ${className}`} {...props}>{children}</Tag>;
 }
 
-function Footer() {
+function Footer({ onSummonMascot }) {
   return (
     <footer className="site-footer">
       <div className="footer-inner">
         <div className="footer-brand">
-          <span className="brand-mark">PV</span>
-          <span>PrinceVlog</span>
+          <span className="brand-mark">ML</span>
+          <span>Museum of My Life · 人生群岛</span>
         </div>
-        <p>用文字和照片记录生活中的灵感与感动</p>
-        <nav className="footer-links" aria-label="更多内容"><SiteLink to="/moments">此刻</SiteLink><SiteLink to="/projects">作品</SiteLink><SiteLink to="/trips">旅行</SiteLink><SiteLink to="/admin">后台管理</SiteLink></nav>
-        <small>&copy; {new Date().getFullYear()} PrinceVlog</small>
+        <p>一座持续扩建的私人数字岛屿 · 2018 — {new Date().getFullYear()}</p>
+        <nav className="footer-links" aria-label="更多内容">
+          <SiteLink to="/bazaar">不正经集市</SiteLink>
+          <SiteLink to="/vault">迷雾收藏岛</SiteLink>
+          <SiteLink to="/moments">此刻</SiteLink>
+          <SiteLink to="/projects">作品</SiteLink>
+          <SiteLink to="/trips">旅行</SiteLink>
+          <SiteLink to="/admin">后台管理</SiteLink>
+          {onSummonMascot ? (
+            <button type="button" className="footer-egg-btn" onClick={onSummonMascot}>
+              呼叫岛岛
+            </button>
+          ) : null}
+        </nav>
+        <small>&copy; {new Date().getFullYear()} PrinceVlog · 按 Shift + R 收听岛内广播</small>
       </div>
     </footer>
   );
@@ -246,13 +271,21 @@ function Shell({ route, navigate }) {
 
   return (
     <PublicLayout navigate={navigate} path={path}>
-      {path === '/' && <HomePage navigate={navigate} />}
-      {path === '/articles' && <SearchArticles key={route} />}
-      {path === '/timeline' && <TimelinePage navigate={navigate} />}
-      {path.startsWith('/article/') && <ArticleDetailPage key={path} identifier={decodeURIComponent(path.replace('/article/', ''))} />}
-      {path === '/gallery' && <GalleryExperience key={route} />}
-      {path === '/about' && <AboutPage />}
-      {(['/moments', '/years', '/projects', '/trips'].includes(path) || path.startsWith('/year/') || path.startsWith('/trip/')) && <LibraryPage key={path} path={path} Markdown={Markdown} />}
+      {(ctx) => (
+        <>
+          {path === '/' && <HomePage navigate={navigate} ctx={ctx} />}
+          {path === '/articles' && <SearchArticles key={route} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
+          {path === '/timeline' && <TimelinePage navigate={navigate} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
+          {path.startsWith('/article/') && <ArticleDetailPage key={path} identifier={decodeURIComponent(path.replace('/article/', ''))} />}
+          {path === '/gallery' && <GalleryExperience key={route} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
+          {path === '/about' && <AboutPage />}
+          {path === '/bazaar' && <BazaarPage navigate={navigate} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
+          {path === '/vault' && <MistVaultPage navigate={navigate} onOpenCodex={ctx.openCodex} />}
+          {(['/moments', '/years', '/projects', '/trips'].includes(path) || path.startsWith('/year/') || path.startsWith('/trip/')) && (
+            <LibraryPage key={path} path={path} Markdown={Markdown} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />
+          )}
+        </>
+      )}
     </PublicLayout>
   );
 }
@@ -262,11 +295,23 @@ function PublicLayout({ children, navigate, path }) {
   const [scrolled, setScrolled] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [showTop, setShowTop] = useState(false);
-  const [themeBurst, setThemeBurst] = useState(0);
-  const [pillStyle, setPillStyle] = useState({ left: 0, width: 0, ready: false });
-  const navRef = useRef(null);
-  const cursorGlowRef = useRef(null);
-  useCursorGlow(cursorGlowRef);
+  const [codexOpen, setCodexOpen] = useState(false);
+  const [ticketOpen, setTicketOpen] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [transitionZone, setTransitionZone] = useState(null);
+  const [toast, setToast] = useState('');
+  const [peekMascot, setPeekMascot] = useState(false);
+  const toastTimerRef = useRef(0);
+  const logoTapRef = useRef({ count: 0, timer: 0 });
+  const treasure = useTreasureGame();
+
+  const notify = useCallback((message, duration = 4800) => {
+    setToast(message);
+    window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(''), duration);
+  }, []);
+
+  useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
 
   useEffect(() => {
     try {
@@ -276,6 +321,30 @@ function PublicLayout({ children, navigate, path }) {
     }
   }, [theme]);
 
+  // Global Shift+R Easter egg radio broadcast
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      const tag = event.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target?.isContentEditable) return;
+      if (event.shiftKey && !event.ctrlKey && !event.metaKey && event.key.toLowerCase() === 'r') {
+        event.preventDefault();
+        treasure.recordEgg('radio-shift-r');
+        const msg = RADIO_BROADCASTS[Math.floor(Math.random() * RADIO_BROADCASTS.length)];
+        notify(msg, 6400);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [notify, treasure]);
+
+  // Gentle corner peek from Daodao on exhibition subpages
+  useEffect(() => {
+    setPeekMascot(false);
+    if (path === '/') return undefined;
+    const timer = window.setTimeout(() => setPeekMascot(true), 16000);
+    return () => window.clearTimeout(timer);
+  }, [path]);
+
   useEffect(() => {
     let rafId = 0;
     const syncScroll = () => {
@@ -284,7 +353,7 @@ function PublicLayout({ children, navigate, path }) {
       const doc = document.documentElement;
       const maxScroll = Math.max(1, (doc?.scrollHeight || 0) - (window.innerHeight || 0));
       setScrolled(y > 20);
-      setShowTop(y > 340);
+      setShowTop(y > 380);
       setScrollProgress(Math.min(1, Math.max(0, y / maxScroll)));
     };
     const onScroll = () => {
@@ -300,99 +369,115 @@ function PublicLayout({ children, navigate, path }) {
     };
   }, [path]);
 
-  useLayoutEffect(() => {
-    const nav = navRef.current;
-    if (!nav) return undefined;
-    const measure = () => {
-      const active = nav.querySelector('button.active');
-      if (!active) {
-        setPillStyle((prev) => (prev.ready ? { ...prev, ready: false } : prev));
-        return;
-      }
-      setPillStyle({
-        left: active.offsetLeft,
-        width: active.offsetWidth,
-        ready: active.offsetWidth > 0,
-      });
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(measure);
-    observer.observe(nav);
-    window.addEventListener('resize', measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, [path]);
+  const enterZone = useCallback((zone) => {
+    if (!zone) return;
+    setTransitionZone(zone);
+    window.setTimeout(() => {
+      navigate(zone.route);
+      window.setTimeout(() => setTransitionZone(null), 260);
+    }, 460);
+  }, [navigate]);
 
-  function handleThemeChange(nextTheme) {
-    setTheme(nextTheme);
-    setThemeBurst((count) => count + 1);
+  function handleBrandClick() {
+    navigate('/');
+    const ref = logoTapRef.current;
+    ref.count += 1;
+    window.clearTimeout(ref.timer);
+    if (ref.count >= 5) {
+      ref.count = 0;
+      treasure.recordEgg('logo-5x');
+      notify('恭喜触发 5 连击彩蛋！岛岛正在码头为你放烟花！', 5500);
+      return;
+    }
+    ref.timer = window.setTimeout(() => {
+      ref.count = 0;
+    }, 1400);
   }
 
   const ringCircumference = 2 * Math.PI * 19;
   const ringOffset = ringCircumference * (1 - scrollProgress);
   const isArticle = path.startsWith('/article/');
+  const isHome = path === '/';
+  const ctx = {
+    openCodex: () => setCodexOpen(true),
+    openTicket: () => setTicketOpen(true),
+    enterZone,
+    soundEnabled,
+    toggleSound: () => setSoundEnabled((v) => !v),
+    notify,
+  };
 
   return (
-    <div className="public-shell" data-theme={theme}>
-      <div className="ambient-canvas" aria-hidden="true">
-        <div className="ambient-orb ambient-orb-1" />
-        <div className="ambient-orb ambient-orb-2" />
-        <div className="ambient-orb ambient-orb-3" />
-        <div className="ambient-orb ambient-orb-4" />
-        <div className="ambient-grid" />
-        <div className="ambient-sparkles">
-          <span /><span /><span /><span /><span /><span />
-        </div>
-      </div>
-      <div className="cursor-glow" ref={cursorGlowRef} aria-hidden="true" />
-      {themeBurst > 0 ? <div key={themeBurst} className="theme-burst-wave" aria-hidden="true" /> : null}
+    <div className={`public-shell museum-shell ${isHome ? 'is-home' : 'is-subpage'}`} data-theme={theme}>
       {!isArticle ? (
         <div className="site-scroll-bar" aria-hidden="true">
           <i style={{ transform: `scaleX(${scrollProgress})` }} />
         </div>
       ) : null}
-      <header className={`site-header ${scrolled ? 'is-scrolled' : ''}`}>
+      <header className={`site-header ${scrolled ? 'is-scrolled' : ''} ${isHome ? 'is-home-header' : ''}`}>
         <div className="header-bar">
-          <button className="brand" onClick={() => navigate('/')}>
-            <span className="brand-mark">PV</span>
-            <span className="brand-name">PrinceVlog</span>
-            <span className="brand-sub">Journal</span>
+          <button className="brand" onClick={handleBrandClick} title="返回人生群岛">
+            <span className="brand-mark">ML</span>
+            <span className="brand-name">人生群岛</span>
+            <span className="brand-sub">Museum</span>
           </button>
           <div className="header-actions">
-            <nav aria-label="前台导航" ref={navRef}>
-              <span
-                className={`nav-pill-indicator ${pillStyle.ready ? 'is-ready' : ''}`}
-                aria-hidden="true"
-                style={{
-                  transform: `translate3d(${pillStyle.left}px, 0, 0)`,
-                  width: `${pillStyle.width}px`,
-                }}
-              />
+            <nav aria-label="前台导航">
               <button className={path === '/' ? 'active' : ''} aria-label="首页" onClick={() => navigate('/')}>
-                <Home size={16} /><span>首页</span>
+                <Home size={15} /><span>首页</span>
               </button>
               <button className={path === '/articles' || path.startsWith('/article/') ? 'active' : ''} aria-label="文章" onClick={() => navigate('/articles')}>
-                <FileText size={16} /><span>文章</span>
+                <FileText size={15} /><span>文章</span>
               </button>
               <button className={path === '/timeline' || path === '/years' || path.startsWith('/year/') ? 'active' : ''} aria-label="年度档案" onClick={() => navigate('/years')}>
-                <Clock3 size={16} /><span>年度</span>
+                <Clock3 size={15} /><span>年度</span>
               </button>
               <button className={path === '/gallery' ? 'active' : ''} aria-label="相册" onClick={() => navigate('/gallery')}>
-                <Camera size={16} /><span>相册</span>
+                <Camera size={15} /><span>相册</span>
+              </button>
+              <button className={path === '/bazaar' ? 'active' : ''} aria-label="不正经集市" onClick={() => navigate('/bazaar')}>
+                <Sparkles size={15} /><span>集市</span>
               </button>
               <button className={path === '/about' ? 'active' : ''} aria-label="关于我" onClick={() => navigate('/about')}>
-                <UserRound size={16} /><span>关于我</span>
+                <UserRound size={15} /><span>关于我</span>
               </button>
             </nav>
-            <StyleSwitcher theme={theme} onChange={handleThemeChange} />
+            <button type="button" className="header-codex-btn" onClick={() => setCodexOpen(true)} aria-label="打开探索图鉴">
+              <Compass size={15} />
+              <span>{treasure.count}/{treasure.total}</span>
+            </button>
+            <button type="button" className="header-ticket-btn" onClick={() => setTicketOpen(true)} aria-label="今日门票">
+              <Ticket size={15} />
+            </button>
+            <StyleSwitcher theme={theme} onChange={setTheme} />
           </div>
         </div>
       </header>
-      <main key={path} className="route-stage">{children}</main>
-      <Footer />
+      <main key={path} className="route-stage">
+        {typeof children === 'function' ? children(ctx) : children}
+      </main>
+      <Footer onSummonMascot={() => { setPeekMascot(true); notify('岛岛从角落探出了头：“还在认真逛展呀！”', 4200); }} />
+
+      {toast ? (
+        <div className="island-toast" role="status" aria-live="polite">
+          <Sparkles size={15} />
+          <span>{toast}</span>
+          <button type="button" aria-label="关闭提示" onClick={() => setToast('')}><X size={13} /></button>
+        </div>
+      ) : null}
+
+      {peekMascot && !isHome ? (
+        <aside className="corner-daodao" aria-label="馆长岛岛">
+          <button type="button" className="corner-daodao-btn" onClick={() => navigate('/')}>
+            <span className="corner-otter-badge" aria-hidden="true">獭</span>
+            <span>岛岛：要不要回 3D 岛屿看看？</span>
+          </button>
+          <button type="button" className="corner-daodao-close" aria-label="隐藏岛岛" onClick={() => setPeekMascot(false)}>
+            <X size={12} />
+          </button>
+        </aside>
+      ) : null}
+
       <button
         type="button"
         className={`back-to-top ${showTop ? 'is-visible' : ''}`}
@@ -412,6 +497,25 @@ function PublicLayout({ children, navigate, path }) {
         </svg>
         <ArrowUp size={17} />
       </button>
+
+      <ZoneTransition zone={transitionZone} />
+      <TreasureCodexModal
+        open={codexOpen}
+        onClose={() => setCodexOpen(false)}
+        found={treasure.found}
+        unlocked={treasure.unlocked}
+        onVisitVault={() => navigate('/vault')}
+        onReset={() => {
+          treasure.reset();
+          notify('探索进度已重置，祝你重新寻宝愉快！');
+        }}
+      />
+      <VisitorTicketModal
+        open={ticketOpen}
+        onClose={() => setTicketOpen(false)}
+        foundCount={treasure.count}
+        unlocked={treasure.unlocked}
+      />
     </div>
   );
 }
@@ -484,6 +588,10 @@ function StyleSwitcher({ theme, onChange }) {
 function AboutPage() {
   return (
     <div className="about-page-shell">
+      <div className="feature-width exhibit-top-bar">
+        <SiteLink className="back-pill-link" to="/">← 返回人生群岛</SiteLink>
+        <span className="exhibit-zone-tag" style={{ '--tag-color': '#e05a2b' }}>EX-00 · CENTRAL DOCK</span>
+      </div>
       <AboutMeSection />
       <ProjectsPreview />
     </div>
@@ -532,8 +640,18 @@ function AboutMeSection() {
   );
 }
 
-function HomePage({ navigate }) {
-  return <HomeExperience>
+function HomePage({ navigate, ctx }) {
+  const hero = (
+    <IslandViewport
+      onEnterZone={(zone) => ctx?.enterZone ? ctx.enterZone(zone) : navigate(zone.route)}
+      onOpenCodex={() => ctx?.openCodex?.()}
+      onOpenTicket={() => ctx?.openTicket?.()}
+      soundEnabled={Boolean(ctx?.soundEnabled)}
+      onToggleSound={() => ctx?.toggleSound?.()}
+      onLogoEgg={() => ctx?.notify?.('触发馆长 5 连击彩蛋！全岛星雨降落中！')}
+    />
+  );
+  return <HomeExperience heroSlot={hero} onOpenCodex={() => ctx?.openCodex?.()}>
     <details className="home-extra">
       <summary>
         <span className="drawer-summary-left">
@@ -729,9 +847,16 @@ function ProfileAiChat({ navigate }) {
   );
 }
 
-function TimelinePage({ navigate }) {
+function TimelinePage({ navigate, soundEnabled = false, onNotify }) {
   return (
     <section className="page-shell timeline-page">
+      <div className="exhibit-top-bar">
+        <SiteLink className="back-pill-link" to="/">← 返回人生群岛</SiteLink>
+        <div className="exhibit-top-right">
+          <HiddenRelicButton exhibitId="mist-key" soundEnabled={soundEnabled} onNotify={onNotify} />
+          <span className="exhibit-zone-tag" style={{ '--tag-color': '#dc4a2d' }}>EX-01 · TIME LIGHTHOUSE</span>
+        </div>
+      </div>
       <YearTimelineExperience navigate={navigate} />
     </section>
   );
@@ -937,6 +1062,11 @@ function ArticleDetailPage({ identifier }) {
   const { loading, error, data } = usePageData(() => api(`/public/articles/${encodeURIComponent(identifier)}`), [identifier, refreshKey]);
   const article = data?.article;
   const headings = useMemo(() => extractArticleHeadings(article?.content || ''), [article?.content]);
+  const curated = useMemo(() => getCuratedArticle(article), [article]);
+
+  useEffect(() => {
+    if (article?.slug) recordArticleRead(article.slug);
+  }, [article?.slug]);
 
   async function submitComment(event) {
     event.preventDefault();
@@ -956,15 +1086,23 @@ function ArticleDetailPage({ identifier }) {
 
   return (
     <article className="article-detail">
-      <div className="article-top-crumb">
-        <SiteLink className="article-back-link" to="/articles">← 返回文字档案</SiteLink>
+      <div className="article-top-crumb exhibit-top-bar">
+        <SiteLink className="article-back-link" to="/articles">← 返回思想森林</SiteLink>
+        <span className="exhibit-zone-tag" style={{ '--tag-color': curated.palette?.accent || '#15803d' }}>
+          {curated.code} · {article.categoryName}
+        </span>
       </div>
       <header className="article-hero-card">
         <Cover article={article} detail />
-        <div className="article-hero-meta">
+        <div className="article-hero-meta" style={curated.palette ? { '--meta-accent': curated.palette.accent } : undefined}>
           <span className="pill">{article.categoryName}</span>
           <h1>{article.title}</h1>
-          {article.subtitle ? <p>{article.subtitle}</p> : null}
+          {curated.subtitle ? <p className="article-hero-subtitle">{curated.subtitle}</p> : null}
+          {curated.isAnnual && curated.tags.length > 0 ? (
+            <div className="article-hero-tags" aria-label="标志性事件">
+              {curated.tags.map((tag) => <em key={tag}>{tag}</em>)}
+            </div>
+          ) : null}
           <small>{formatDate(article.updatedAt)} · {article.viewCount || 0} 次阅读</small>
         </div>
       </header>
