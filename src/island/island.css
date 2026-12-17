@@ -2267,3 +2267,379 @@
     border-bottom: 2px dashed #17211d;
   }
 }
+
+/* ── 12. Article TOC Tree & Sage Review Postscript ── */
+@media (min-width: 981px) {
+  .museum-shell .article-reading-layout.has-toc {
+    grid-template-columns: minmax(238px, 282px) minmax(0, 880px);
+    gap: 28px;
+  }
+}
+
+.museum-shell .article-toc {
+  padding: 16px 14px 16px 16px;
+}
+
+.museum-shell .article-toc-kicker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.museum-shell .article-toc-kicker::-webkit-details-marker {
+  display: none;
+}
+
+.article-toc-kicker-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.article-toc-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-softer);
+  color: var(--accent);
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.article-toc-current {
+  display: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.article-toc-caret {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform 0.2s ease;
+}
+
+.toc-disclosure[open] > .article-toc-kicker .article-toc-caret {
+  transform: rotate(180deg);
+}
+
+.article-toc-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--line);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.article-toc-expand-btn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.article-toc-expand-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.museum-shell .article-toc-list {
+  display: grid;
+  gap: 3px;
+  margin-top: 10px;
+}
+
+.article-toc-group {
+  display: grid;
+  gap: 2px;
+}
+
+.article-toc-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.museum-shell .article-toc-item {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 32px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 1.38;
+  transition: color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.museum-shell .article-toc-item:hover {
+  transform: none;
+}
+
+.museum-shell .article-toc-item.is-chapter,
+.museum-shell .article-toc-item.depth-2 {
+  padding-left: 10px;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 760;
+}
+
+.museum-shell .article-toc-item.is-chapter.has-active-child {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent), transparent 92%);
+}
+
+.article-toc-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.article-toc-toggle:hover {
+  background: color-mix(in srgb, var(--accent), transparent 86%);
+  color: var(--ink);
+}
+
+.article-toc-children {
+  display: grid;
+  gap: 1px;
+  margin: 1px 0 5px 14px;
+  padding-left: 8px;
+  border-left: 1.5px dashed color-mix(in srgb, var(--line-strong), transparent 36%);
+}
+
+.museum-shell .article-toc-item.depth-3 {
+  min-height: 28px;
+  padding: 5px 8px;
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--muted);
+}
+
+.museum-shell .article-toc-item.depth-4 {
+  min-height: 25px;
+  padding: 4px 8px 4px 18px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  opacity: 0.92;
+  position: relative;
+}
+
+.museum-shell .article-toc-item.depth-4::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--muted), transparent 45%);
+  transform: translateY(-50%);
+}
+
+.museum-shell .article-toc-item.active {
+  color: var(--ink);
+  font-weight: 760;
+  background: color-mix(in srgb, var(--accent), transparent 84%);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.museum-shell .article-toc-item.depth-4.active::before {
+  background: var(--accent);
+}
+
+@media (max-width: 980px) {
+  .museum-shell .article-toc {
+    max-height: none;
+    overflow: visible;
+    padding: 12px 14px;
+  }
+
+  .article-toc-current {
+    display: inline-block;
+  }
+
+  .museum-shell .article-toc-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 3px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    max-height: min(48vh, 380px);
+    padding-bottom: 4px;
+  }
+
+  .museum-shell .article-toc-item,
+  .museum-shell .article-toc-item.depth-1,
+  .museum-shell .article-toc-item.depth-2,
+  .museum-shell .article-toc-item.depth-3,
+  .museum-shell .article-toc-item.depth-4 {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: none;
+    border: 0;
+    background: transparent;
+  }
+
+  .museum-shell .article-toc-item.active {
+    background: color-mix(in srgb, var(--accent), transparent 84%);
+  }
+
+  .museum-shell .article-toc-item span {
+    -webkit-line-clamp: 2;
+  }
+}
+
+/* Sage Review Epilogue Card */
+.museum-shell .ai-review-block.is-sage {
+  position: relative;
+  margin-top: 32px;
+  padding: 28px 32px 24px;
+  border-top: 4px solid var(--accent);
+  background: linear-gradient(
+    162deg,
+    color-mix(in srgb, var(--panel-solid), #fff8e6 42%) 0%,
+    color-mix(in srgb, var(--panel-solid), #f1dfc0 38%) 100%
+  );
+}
+
+.museum-shell .ai-review-block.is-sage::before {
+  display: none;
+}
+
+.museum-shell .ai-review-block.is-sage .ai-review-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.ai-review-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent), transparent 48%);
+  background: color-mix(in srgb, var(--panel-solid), transparent 15%);
+  color: var(--ink);
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.ai-review-sage-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line-strong), transparent 62%);
+  font-family: var(--font-serif, 'Noto Serif SC', Georgia, serif);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+.ai-review-sage-summary::-webkit-details-marker {
+  display: none;
+}
+
+.ai-review-sage-caret {
+  color: var(--muted);
+  transition: transform 0.2s ease;
+}
+
+.ai-review-sage-details[open] > .ai-review-sage-summary .ai-review-sage-caret {
+  transform: rotate(180deg);
+}
+
+.ai-review-prose {
+  display: grid;
+  gap: 16px;
+}
+
+.museum-shell .ai-review-block.is-sage .ai-review-prose p {
+  margin: 0;
+  font-family: var(--font-serif, 'Noto Serif SC', Georgia, serif);
+  font-size: 16px;
+  line-height: 2;
+  color: color-mix(in srgb, var(--ink), #2c241b 24%);
+  text-indent: 0;
+  white-space: normal;
+}
+
+.museum-shell .ai-review-block.is-sage .ai-review-note {
+  margin: 20px 0 12px;
+  padding-top: 12px;
+  border-top: 1px dashed color-mix(in srgb, var(--line-strong), transparent 55%);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.museum-shell .ai-review-block.is-sage > small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 0.03em;
+}
+
+@media (max-width: 640px) {
+  .museum-shell .ai-review-block.is-sage {
+    padding: 20px 18px 18px;
+  }
+
+  .ai-review-sage-summary {
+    font-size: 17.5px;
+  }
+
+  .museum-shell .ai-review-block.is-sage .ai-review-prose p {
+    font-size: 15px;
+    line-height: 1.92;
+  }
+}

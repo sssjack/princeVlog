@@ -9,10 +9,13 @@ import {
   Calendar,
   Camera,
   Check,
+  ChevronDown,
+  ChevronRight,
   Clock3,
   Compass,
   Edit3,
   Eye,
+  Feather,
   FileText,
   Folder,
   Github,
@@ -1138,6 +1141,39 @@ function ArticleDetailPage({ identifier }) {
 
 function ArticleTableOfContents({ headings }) {
   const [activeId, setActiveId] = useState(headings[0]?.id || '');
+  const [expandAll, setExpandAll] = useState(false);
+  const [overrides, setOverrides] = useState({});
+
+  const groups = useMemo(() => {
+    if (headings.length === 0) return [];
+    const minDepth = Math.min(...headings.map((item) => item.depth));
+    const list = [];
+    for (const item of headings) {
+      if (item.depth <= minDepth || list.length === 0) {
+        list.push({ heading: item, children: [] });
+      } else {
+        list[list.length - 1].children.push(item);
+      }
+    }
+    return list;
+  }, [headings]);
+
+  const hasSubheadings = useMemo(
+    () => groups.some((group) => group.children.length > 0),
+    [groups]
+  );
+
+  const activeGroupId = useMemo(() => {
+    const found = groups.find(
+      (group) => group.heading.id === activeId || group.children.some((child) => child.id === activeId)
+    );
+    return found?.heading.id || groups[0]?.heading.id || '';
+  }, [groups, activeId]);
+
+  const activeTitle = useMemo(
+    () => headings.find((item) => item.id === activeId)?.title || groups[0]?.heading.title || '',
+    [headings, activeId, groups]
+  );
 
   useEffect(() => {
     const media = window.matchMedia('(min-width: 981px)');
@@ -1148,6 +1184,8 @@ function ArticleTableOfContents({ headings }) {
 
   useEffect(() => {
     setActiveId(headings[0]?.id || '');
+    setExpandAll(false);
+    setOverrides({});
   }, [headings]);
 
   useEffect(() => {
@@ -1193,9 +1231,12 @@ function ArticleTableOfContents({ headings }) {
   function jumpToHeading(id) {
     const target = document.getElementById(id);
     if (!target) return;
+    const isNarrow = window.matchMedia('(max-width: 980px)').matches;
+    const disclosure = isNarrow ? document.querySelector('.toc-disclosure') : null;
+    if (disclosure && disclosure.open) disclosure.open = false;
     const header = document.querySelector('.site-header');
     const toc = document.querySelector('.article-toc-shell');
-    const tocHeight = window.matchMedia('(max-width: 980px)').matches ? (toc?.offsetHeight || 0) : 0;
+    const tocHeight = isNarrow ? (toc?.offsetHeight || 0) : 0;
     const offset = (header?.offsetHeight || 0) + tocHeight + 24;
     const top = target.getBoundingClientRect().top + window.scrollY - offset;
     window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
@@ -1203,24 +1244,91 @@ function ArticleTableOfContents({ headings }) {
     setActiveId(id);
   }
 
+  function toggleGroup(id, currentlyOpen) {
+    setOverrides((prev) => ({ ...prev, [id]: !currentlyOpen }));
+  }
+
+  function toggleExpandAll() {
+    setExpandAll((prev) => !prev);
+    setOverrides({});
+  }
+
   if (headings.length === 0) return null;
 
   return (
     <aside className="article-toc-shell" aria-label="文章目录">
       <details className="article-toc toc-disclosure">
-        <summary className="article-toc-kicker"><FileText size={15} />文章目录</summary>
-        <nav className="article-toc-list">
-          {headings.map((heading) => (
-            <button
-              key={heading.id}
-              type="button"
-              className={`article-toc-item depth-${heading.depth} ${activeId === heading.id ? 'active' : ''}`}
-              title={heading.title}
-              onClick={() => jumpToHeading(heading.id)}
-            >
-              <span>{heading.title}</span>
+        <summary className="article-toc-kicker">
+          <span className="article-toc-kicker-main">
+            <FileText size={15} />
+            <span>文章目录</span>
+            {groups.length > 1 ? <em className="article-toc-count">{groups.length} 章</em> : null}
+          </span>
+          {activeTitle ? <span className="article-toc-current">{activeTitle}</span> : null}
+          <ChevronDown size={15} className="article-toc-caret" aria-hidden="true" />
+        </summary>
+        {hasSubheadings ? (
+          <div className="article-toc-toolbar">
+            <span>共 {headings.length} 节 · 点击章节展开</span>
+            <button type="button" className="article-toc-expand-btn" onClick={toggleExpandAll}>
+              {expandAll ? '仅看主章' : '展开全部'}
             </button>
-          ))}
+          </div>
+        ) : null}
+        <nav className="article-toc-list">
+          {groups.map(({ heading, children }) => {
+            const hasChildren = children.length > 0;
+            const isActive = activeId === heading.id;
+            const isActiveGroup = activeGroupId === heading.id;
+            const isExpanded = hasChildren && (
+              overrides[heading.id] !== undefined ? overrides[heading.id] : (expandAll || isActiveGroup)
+            );
+            return (
+              <div className={`article-toc-group ${isActiveGroup ? 'is-active-group' : ''}`} key={heading.id}>
+                <div className="article-toc-row">
+                  <button
+                    type="button"
+                    className={`article-toc-item is-chapter depth-${heading.depth} ${isActive ? 'active' : ''} ${isActiveGroup && !isActive ? 'has-active-child' : ''}`}
+                    title={heading.title}
+                    onClick={() => {
+                      if (hasChildren) {
+                        setOverrides((prev) => ({ ...prev, [heading.id]: true }));
+                      }
+                      jumpToHeading(heading.id);
+                    }}
+                  >
+                    <span>{heading.title}</span>
+                  </button>
+                  {hasChildren ? (
+                    <button
+                      type="button"
+                      className="article-toc-toggle"
+                      aria-label={isExpanded ? `收起${heading.title}` : `展开${heading.title}`}
+                      aria-expanded={isExpanded}
+                      onClick={() => toggleGroup(heading.id, isExpanded)}
+                    >
+                      {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                    </button>
+                  ) : null}
+                </div>
+                {isExpanded ? (
+                  <div className="article-toc-children">
+                    {children.map((child) => (
+                      <button
+                        key={child.id}
+                        type="button"
+                        className={`article-toc-item depth-${child.depth} ${activeId === child.id ? 'active' : ''}`}
+                        title={child.title}
+                        onClick={() => jumpToHeading(child.id)}
+                      >
+                        <span>{child.title}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
         </nav>
       </details>
     </aside>
@@ -1229,6 +1337,34 @@ function ArticleTableOfContents({ headings }) {
 
 function AiReviewBlock({ review }) {
   if (review?.status !== 'ready' || !review.content) return null;
+  const isSage = review.model === '智者评注';
+  const paragraphs = String(review.content)
+    .split(/\n{2,}/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  if (isSage) {
+    return (
+      <section className="ai-review-block is-sage" aria-label="AI 点评与智者寄语">
+        <div className="ai-review-title">
+          <Feather size={18} />
+          <span>AI 点评</span>
+          <em className="ai-review-badge">智者长评 · 阅卷寄语</em>
+        </div>
+        <details open className="ai-review-sage-details">
+          <summary className="ai-review-sage-summary">
+            <span>致这一年的你</span>
+            <ChevronDown size={15} className="ai-review-sage-caret" aria-hidden="true" />
+          </summary>
+          <div className="ai-review-prose">
+            {paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+          </div>
+          <p className="ai-review-note">循本篇实录而写，愿作回望来路时的一盏小灯。</p>
+        </details>
+        <small>{review.model} · {formatDate(review.updatedAt)}</small>
+      </section>
+    );
+  }
 
   return (
     <section className="ai-review-block">
@@ -1236,7 +1372,11 @@ function AiReviewBlock({ review }) {
         <Sparkles size={18} />
         <span>AI 点评</span>
       </div>
-      <details><summary>{review.content.slice(0, 95)}… 展开点评</summary><p>{review.content}</p><p>依据：本页文章，仅供复盘参考。</p></details>
+      <details>
+        <summary>{review.content.slice(0, 95)}… 展开点评</summary>
+        {paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+        <p>依据：本页文章，仅供复盘参考。</p>
+      </details>
       <small>{review.model || 'AI'} · {formatDate(review.updatedAt)}</small>
     </section>
   );
