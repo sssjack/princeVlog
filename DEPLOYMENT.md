@@ -12,9 +12,9 @@
 
 ```text
 PrinceVlog/
-|-- dist/              # Vite 构建后的前端静态文件，生产启动前必须存在
+|-- dist/              # Vite 构建后的前端静态文件（含 IslandScene 异步分包），生产启动前必须存在
 |-- server/            # Express 服务端，负责 API、后台登录、上传、访问统计和 AI 问答
-|-- src/               # React 前端源码
+|-- src/               # React 前端源码（含 src/motion.js 与 src/island/ 3D 群岛模块）
 |-- data/              # 本地开发数据，生产环境建议放到 /opt/princevlog/data
 |-- package.json
 |-- .env.example
@@ -25,8 +25,9 @@ PrinceVlog/
 
 ```text
 /opt/princevlog/
-|-- current -> releases/<timestamp>/   # 当前运行版本，PM2 从这里启动
-|-- releases/                          # 每次部署生成一个可回滚版本
+|-- current -> releases/<version>/     # 当前运行版本，PM2 从这里启动
+|-- releases/                          # 每次部署生成一个可回滚版本（如 frontend-<rev>）
+|-- backups/                           # 每次变更或恢复前的时间戳备份
 `-- data/                              # 生产数据和上传图片，部署更新时不要删除
     |-- data.json
     `-- uploads/
@@ -131,7 +132,7 @@ APIYI_LLM_API_URL=https://api.apiyi.com/v1/chat/completions
 
 如果后续启用 HTTPS，可以把 `COOKIE_SECURE` 改为 `true`。
 
-`APIYI_LLM_API_KEY` 用于首页 Ask Prince AI、文章点评、年度总评及时间轴标题，统一使用 `APIYI_LLM_MODEL`（默认 `gpt-5.6-luna`）。API 地址和密钥参考 PixelForge 的服务端 `APIYI_LLM_*` 配置。已有点评缓存保留原始模型标记，后续生成使用新模型。AI 问答只会把已发布文章、摘要和 AI 复盘检索片段发送给模型；草稿不会进入公开知识库。不要把真实 API Key 写入仓库。
+`APIYI_LLM_API_KEY` 用于首页 Ask Prince AI、文章点评、年度总评及时间轴标题，统一使用 `APIYI_LLM_MODEL`（默认 `gpt-5.6-luna`）。已有点评缓存（包括离线写入的 `智者评注`）保留原始模型标记，只要 `sourceHash` 与 `formatVersion` 与正文一致，服务重启不会覆盖；若通过脚本离线修改正文或评注，需调用 `server/aiReview.js` 与 `server/timelineInsight.js` 提供的哈希函数同步更新 `sourceHash`。AI 问答只会把已发布文章、摘要和 AI 复盘检索片段发送给模型；草稿不会进入公开知识库。不要把真实 API Key 写入仓库。
 
 注意：项目启动时自动读取 `.env`，已有进程环境变量优先。使用 PM2 更新配置时，请重新导入 `.env` 并使用 `--update-env` 重启。
 
@@ -247,6 +248,32 @@ curl -X POST http://www.clockwise.asia/princevlog/api/public/profile-chat \
 
 ## 7. 后续更新部署
 
+> 说明：当前生产服务器运行 **Node 16.20.2**，而前端构建依赖 Vite 6 与 `three`（位于 `devDependencies`），因此生产更新**务必在本地完成 `npm test` 与 `npm run build`** 后再上传预构建的 `dist/`，不要在 Node 16 服务器上直接执行 `vite build`。
+
+### 7.1 推荐方式：本地构建 + 独立发布目录（与当前线上一致）
+
+1. 在本地执行 `npm test` 与 `npm run build`，提交并推送代码到 `origin main`（不要提交 `tests/` 与未跟踪的本地素材如 `src/assets/site-backdrop-*.jpg`）。
+2. 将 `dist/`、`server/`、`src/`（排除上述未跟踪素材）、根目录配置文件及 `REVISION` 打包上传至服务器，解压到 `/opt/princevlog/releases/frontend-<rev>`。
+3. 在服务器上复制私有配置并切换软链：
+
+```bash
+REL=/opt/princevlog/releases/frontend-<rev>
+cp -a /opt/princevlog/current/.env "$REL/.env"
+chmod 600 "$REL/.env"
+ln -s /opt/princevlog/releases/20260601140542/node_modules "$REL/node_modules"
+chmod -R a+rX "$REL/dist"
+ln -sfn "$REL" /opt/princevlog/current
+cd /opt/princevlog/current
+set -a
+. ./.env
+set +a
+pm2 restart princevlog --update-env
+```
+
+（如新增了服务端 `dependencies` 运行时依赖，需在兼容 Node 版本的环境中重新准备 `node_modules`。）
+
+### 7.2 备选方式：Node 20+ 单目录直接拉取构建
+
 本地完成开发并推送到 GitHub 后，服务器执行：
 
 ```bash
@@ -282,7 +309,7 @@ mkdir -p /opt/princevlog/backups
 tar -czf /opt/princevlog/backups/princevlog-data-$(date +%F-%H%M%S).tar.gz -C /opt/princevlog data
 ```
 
-恢复前先停止服务：
+恢复或**离线修改 `data.json`** 前必须先停止服务（`server/store.js` 会在内存中缓存 `data.json`，并在每次访问请求结束时写回磁盘；不先停服可能导致实时访问写入覆盖你的修改）：
 
 ```bash
 pm2 stop princevlog
