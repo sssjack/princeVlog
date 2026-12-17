@@ -739,6 +739,7 @@
 .island-random-btn {
   background: #cf4618;
   color: #ffffff;
+  font-weight: 600;
   text-decoration: none;
   line-height: 1;
 }
@@ -2249,7 +2250,7 @@
   }
   .daodao-bubble {
     left: 10px;
-    bottom: 162px;
+    bottom: 196px;
     padding: 9px 12px;
     max-width: calc(100% - 20px);
   }
