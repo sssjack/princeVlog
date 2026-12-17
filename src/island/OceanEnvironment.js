@@ -198,16 +198,16 @@ export function buildOceanEnvironment(initialPeriod, { isMobile = false } = {}) 
   const clouds = [];
   const cloudSpecs = isMobile
     ? [
-        { pos: [-11, 7.6, -5], s: 1.05, speed: 0.22 },
-        { pos: [10, 8.2, -3], s: 1.2, speed: 0.18 },
-        { pos: [1, 8.8, -11], s: 1.35, speed: 0.15 },
+        { pos: [-12, 8.8, -11], s: 1.05, speed: 0.18 },
+        { pos: [11, 9.2, -10], s: 1.15, speed: 0.16 },
+        { pos: [0, 9.8, -15], s: 1.3, speed: 0.13 },
       ]
     : [
-        { pos: [-13, 7.4, -6], s: 1.15, speed: 0.22 },
-        { pos: [11, 8.0, -4], s: 1.25, speed: 0.18 },
-        { pos: [0, 8.8, -12], s: 1.45, speed: 0.14 },
-        { pos: [-6, 7.9, 8], s: 0.95, speed: 0.2 },
-        { pos: [9, 7.2, 7.5], s: 1.0, speed: 0.17 },
+        { pos: [-14, 8.8, -11], s: 1.15, speed: 0.18 },
+        { pos: [12, 9.0, -9.5], s: 1.2, speed: 0.15 },
+        { pos: [0, 9.8, -15], s: 1.4, speed: 0.12 },
+        { pos: [-14, 7.6, -2.5], s: 0.9, speed: 0.16 },
+        { pos: [14, 7.8, 1.5], s: 0.95, speed: 0.14 },
       ];
   cloudSpecs.forEach((spec, i) => {
     const c = createCloud(spec.s);

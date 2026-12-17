@@ -267,14 +267,14 @@ export function buildIslandTerrain({ isMobile = false } = {}) {
   const miniIslets = [];
   const miniSpecs = isMobile
     ? [
-        { pos: [10.8, 0.8, -6.5], r: 1.05, s: 1.9 },
-        { pos: [-8.5, 1.4, -7.8], r: 0.9, s: 3.1 },
+        { pos: [11.6, 0.6, -5.8], r: 1.05, s: 1.9 },
+        { pos: [-12.2, 0.8, -5.4], r: 0.9, s: 3.1 },
       ]
     : [
-        { pos: [11.2, 0.8, -6.2], r: 1.15, s: 1.9 },
-        { pos: [-8.6, 1.5, -7.9], r: 0.95, s: 3.1 },
-        { pos: [10.5, 0.3, 6.8], r: 0.8, s: 4.7 },
-        { pos: [-10.8, 0.7, 5.4], r: 0.95, s: 6.3 },
+        { pos: [12.0, 0.7, -5.8], r: 1.15, s: 1.9 },
+        { pos: [-12.6, 0.9, -4.8], r: 0.95, s: 3.1 },
+        { pos: [11.4, 0.3, 6.4], r: 0.85, s: 4.7 },
+        { pos: [-11.8, 0.6, 5.2], r: 0.95, s: 6.3 },
       ];
   const miniFoliageMat = new THREE.MeshStandardMaterial({ color: '#4c9e52', roughness: 0.88, flatShading: true });
   miniSpecs.forEach((spec, idx) => {

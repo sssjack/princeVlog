@@ -737,8 +737,10 @@
 }
 
 .island-random-btn {
-  background: #e05a2b;
+  background: #cf4618;
   color: #ffffff;
+  text-decoration: none;
+  line-height: 1;
 }
 
 .island-scroll-btn {
@@ -1585,18 +1587,20 @@
 }
 
 .vault-lock-icon {
-  display: inline-grid;
+  display: grid;
   place-items: center;
   width: 72px;
   height: 72px;
   border-radius: 50%;
   background: #0f766e;
   color: #fff;
-  margin-bottom: 18px;
+  margin: 0 auto 18px;
   border: 2px solid #17211d;
 }
 
-.vault-locked-box span {
+.vault-locked-box > span {
+  display: block;
+  margin-bottom: 6px;
   font-family: var(--mono-font);
   font-size: 11px;
   font-weight: 700;
@@ -2245,7 +2249,12 @@
   }
   .daodao-bubble {
     left: 10px;
-    bottom: 118px;
+    bottom: 162px;
+    padding: 9px 12px;
+    max-width: calc(100% - 20px);
+  }
+  .daodao-bubble-body p {
+    font-size: 12px;
   }
   .museum-shell .year-previews,
   .odyssey-track,

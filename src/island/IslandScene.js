@@ -42,9 +42,9 @@ export function createIslandScene(container, options = {}) {
   // Orthographic Isometric Camera
   const getFrustumSize = (w, h) => {
     const aspect = w / Math.max(1, h);
-    if (aspect < 0.75) return 22.5;
-    if (aspect < 1.15) return 18.2;
-    return 14.8;
+    if (aspect < 0.75) return 24.8;
+    if (aspect < 1.15) return 20.4;
+    return 17.6;
   };
   let frustumSize = getFrustumSize(width, height);
   const aspect = width / height;
@@ -57,7 +57,7 @@ export function createIslandScene(container, options = {}) {
     160
   );
 
-  const baseTarget = new THREE.Vector3(-0.9, 0.95, 0.25);
+  const baseTarget = new THREE.Vector3(-0.75, 1.35, 0.35);
   const currentTarget = baseTarget.clone();
   const desiredTarget = baseTarget.clone();
   const baseAzimuth = Math.PI * 0.22;

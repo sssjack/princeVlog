@@ -175,10 +175,10 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
   musBase.position.set(0, 0.58, -0.45);
   dock.add(musBase);
 
-  const musRoof = addShadow(new THREE.Mesh(new THREE.ConeGeometry(1.65, 0.72, 4), coralMat));
+  const musRoof = addShadow(new THREE.Mesh(new THREE.ConeGeometry(1.68, 0.72, 4), coralMat));
   musRoof.rotation.y = Math.PI / 4;
   musRoof.scale.set(1.02, 1, 0.74);
-  musRoof.position.set(0, 1.5, -0.45);
+  musRoof.position.set(0, 1.58, -0.45);
   dock.add(musRoof);
 
   // Front columns & arched entry
@@ -205,9 +205,9 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
     ctx.fillText('MUSEUM OF MY LIFE', w / 2, h / 2 + 1);
   });
   const signBoard = addShadow(
-    new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.36, 0.09), new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.5 }))
+    new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.34, 0.09), new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.5 }))
   );
-  signBoard.position.set(0, 1.18, 0.32);
+  signBoard.position.set(0, 1.06, 0.44);
   dock.add(signBoard);
 
   // Wooden directional signpost
