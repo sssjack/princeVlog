@@ -63,6 +63,8 @@ export const IslandViewport = forwardRef(function IslandViewport({
   onHeroVisibilityChange,
   highlightedZoneId = null,
   hasUnseenTicket = false,
+  periodId: controlledPeriodId,
+  onPeriodChange,
   stats,
   styleSwitcherSlot,
 }, ref) {
@@ -78,7 +80,12 @@ export const IslandViewport = forwardRef(function IslandViewport({
   const [mode, setMode] = useState(webglSupported ? '3d' : '2d');
   const [sceneReady, setSceneReady] = useState(!webglSupported);
   const [sceneError, setSceneError] = useState(false);
-  const [periodId, setPeriodId] = useState(() => detectLocalDayPeriod());
+  const [localPeriodId, setLocalPeriodId] = useState(() => detectLocalDayPeriod());
+  const periodId = controlledPeriodId || localPeriodId;
+  const setPeriodId = useCallback((next) => {
+    setLocalPeriodId(next);
+    onPeriodChange?.(next);
+  }, [onPeriodChange]);
   const [hoveredZoneId, setHoveredZoneId] = useState(null);
   const [previewedZoneId, setPreviewedZoneId] = useState(null);
   const [clock, setClock] = useState(() => new Date());

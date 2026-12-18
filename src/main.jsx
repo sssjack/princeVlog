@@ -56,8 +56,9 @@ import { MistVaultPage } from './island/MistVaultPage.jsx';
 import { HiddenRelicButton } from './island/HiddenRelicButton.jsx';
 import { MiniIslandMap } from './island/MiniIslandMap.jsx';
 import { TimeMachineModal } from './island/TimeMachineModal.jsx';
+import { GlobalBackground } from './island/background/GlobalBackground.jsx';
 import { YEAR_CHRONICLE, getCuratedArticle } from './island/yearChronicle.js';
-import { RADIO_BROADCASTS, getZoneByPath, playIslandChime } from './island/config.js';
+import { RADIO_BROADCASTS, detectLocalDayPeriod, getZoneByPath, playIslandChime } from './island/config.js';
 import { getOrCreateVisitorTicket, getRelicForArticleSlug, recordArticleRead, useTreasureGame } from './island/treasure.js';
 import aboutAvatarUrl from './assets/about-avatar.jpg';
 
@@ -321,6 +322,7 @@ function Shell({ route, navigate }) {
 
 function PublicLayout({ children, navigate, path }) {
   const [theme, setTheme] = useState(readStoredPublicTheme);
+  const [periodId, setPeriodId] = useState(() => detectLocalDayPeriod());
   const [scrolled, setScrolled] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [showTop, setShowTop] = useState(false);
@@ -529,12 +531,22 @@ function PublicLayout({ children, navigate, path }) {
     onHeroVisibilityChange: setHeroInView,
     onActiveZoneChange: setScrollZoneId,
     scrollZoneId,
+    periodId,
+    setPeriodId,
   };
   const pathZone = getZoneByPath(path);
   const showMiniMap = !isHome || !heroInView;
 
   return (
-    <div className={`public-shell museum-shell ${isHome ? 'is-home' : 'is-subpage'}`} data-theme={theme}>
+    <div className={`public-shell museum-shell ${isHome ? 'is-home' : 'is-subpage'}`} data-theme={theme} data-period={periodId}>
+      <GlobalBackground
+        path={path}
+        periodId={periodId}
+        scrollProgress={scrollProgress}
+        soundEnabled={soundEnabled}
+        onNotify={notify}
+        onRecordEgg={treasure.recordEgg}
+      />
       {!isArticle ? (
         <div className="site-scroll-bar" aria-hidden="true">
           <i style={{ transform: `scaleX(${scrollProgress})` }} />
@@ -824,6 +836,8 @@ function HomePage({ navigate, ctx }) {
       onHeroVisibilityChange={ctx?.onHeroVisibilityChange}
       highlightedZoneId={ctx?.scrollZoneId || null}
       hasUnseenTicket={Boolean(ctx?.hasUnseenTicket)}
+      periodId={ctx?.periodId}
+      onPeriodChange={ctx?.setPeriodId}
     />
   );
   return <HomeExperience

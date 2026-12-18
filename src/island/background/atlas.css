@@ -1,0 +1,424 @@
+/* ==========================================================================
+   Museum of My Life V4.0 · Living Atlas (会呼吸的人生地图)
+   5-layer global creative background system:
+     1. Warm paper base (.public-shell)
+     2. Soft window-sunlight corner washes (.atlas-ambient)
+     3. Procedural archival paper grain & fibers (.atlas-paper)
+     4. Route-specific hand-drawn SVG map/library/star/film/doodle art (.atlas-map)
+     5. Scroll-drawn dashed route, slow motes & subtle margin eggs (.atlas-decor)
+   ========================================================================== */
+
+.public-shell.museum-shell {
+  isolation: isolate;
+}
+
+.public-shell.museum-shell > main,
+.public-shell.museum-shell > footer {
+  position: relative;
+  z-index: 2;
+}
+
+/* Keep the 3D Island hero crisp above the fixed atlas backdrop */
+.public-shell.museum-shell .island-stage {
+  position: relative;
+  z-index: 3;
+}
+
+.living-atlas-bg {
+  --atlas-px: 0px;
+  --atlas-py: 0px;
+  --atlas-mx: 50%;
+  --atlas-my: 30%;
+  --atlas-ink: #3e4d45;
+  --atlas-glow-tl: rgba(114, 178, 214, 0.22);
+  --atlas-glow-tr: rgba(242, 204, 122, 0.24);
+  --atlas-glow-bl: rgba(116, 176, 138, 0.2);
+  --atlas-glow-br: rgba(235, 148, 102, 0.2);
+  --atlas-cursor: rgba(224, 146, 86, 0.11);
+
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  color: var(--atlas-ink);
+  transition: color 0.6s ease;
+}
+
+.atlas-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* ── Theme Adaptations (sage / sky / peach) ── */
+
+.public-shell.museum-shell[data-theme="sky"] .living-atlas-bg {
+  --atlas-ink: #2b4463;
+  --atlas-glow-tl: rgba(96, 165, 250, 0.22);
+  --atlas-glow-tr: rgba(186, 230, 253, 0.26);
+  --atlas-glow-bl: rgba(56, 189, 248, 0.16);
+  --atlas-glow-br: rgba(251, 191, 140, 0.18);
+  --atlas-cursor: rgba(59, 130, 246, 0.1);
+}
+
+.public-shell.museum-shell[data-theme="peach"] .living-atlas-bg {
+  --atlas-ink: #5a3a2b;
+  --atlas-glow-tl: rgba(251, 191, 140, 0.24);
+  --atlas-glow-tr: rgba(253, 224, 152, 0.26);
+  --atlas-glow-bl: rgba(167, 212, 174, 0.18);
+  --atlas-glow-br: rgba(234, 120, 82, 0.22);
+  --atlas-cursor: rgba(217, 119, 6, 0.11);
+}
+
+/* ── Route-Specific Ambient Color Tuning ── */
+
+.living-atlas-bg.atlas-theme-home {
+  --atlas-glow-tl: rgba(102, 182, 212, 0.24);
+  --atlas-glow-tr: rgba(246, 212, 134, 0.22);
+  --atlas-glow-bl: rgba(108, 178, 132, 0.22);
+  --atlas-glow-br: rgba(236, 152, 108, 0.18);
+}
+
+.living-atlas-bg.atlas-theme-articles {
+  --atlas-glow-tl: rgba(236, 206, 146, 0.24);
+  --atlas-glow-tr: rgba(146, 192, 156, 0.2);
+  --atlas-glow-bl: rgba(224, 176, 122, 0.2);
+  --atlas-glow-br: rgba(126, 176, 168, 0.18);
+}
+
+.living-atlas-bg.atlas-theme-years {
+  --atlas-glow-tl: rgba(132, 174, 214, 0.2);
+  --atlas-glow-tr: color-mix(in srgb, var(--atlas-year-accent, #e8b658) 22%, transparent);
+  --atlas-glow-bl: rgba(238, 184, 118, 0.2);
+  --atlas-glow-br: color-mix(in srgb, var(--atlas-year-accent, #dc6a3e) 18%, transparent);
+}
+
+.living-atlas-bg.atlas-theme-gallery {
+  --atlas-glow-tl: rgba(104, 188, 226, 0.26);
+  --atlas-glow-tr: rgba(248, 218, 148, 0.22);
+  --atlas-glow-bl: rgba(92, 192, 198, 0.22);
+  --atlas-glow-br: rgba(242, 166, 128, 0.18);
+}
+
+.living-atlas-bg.atlas-theme-bazaar {
+  --atlas-glow-tl: rgba(248, 194, 92, 0.25);
+  --atlas-glow-tr: rgba(242, 134, 108, 0.22);
+  --atlas-glow-bl: rgba(114, 196, 164, 0.2);
+  --atlas-glow-br: rgba(122, 182, 226, 0.2);
+}
+
+.living-atlas-bg.atlas-theme-article-detail {
+  --atlas-glow-tl: rgba(235, 208, 156, 0.14);
+  --atlas-glow-tr: rgba(154, 194, 168, 0.11);
+  --atlas-glow-bl: rgba(232, 196, 148, 0.12);
+  --atlas-glow-br: rgba(144, 182, 202, 0.1);
+}
+
+/* ── Day / Night Period Smooth Atmospheric Sync ── */
+
+.living-atlas-bg.atlas-period-morning {
+  filter: brightness(1.02) saturate(1.03);
+}
+
+.living-atlas-bg.atlas-period-dusk {
+  --atlas-glow-tl: rgba(240, 156, 104, 0.24);
+  --atlas-glow-tr: rgba(248, 192, 108, 0.28);
+  --atlas-glow-bl: rgba(116, 156, 178, 0.2);
+  --atlas-glow-br: rgba(232, 122, 86, 0.24);
+}
+
+.living-atlas-bg.atlas-period-night {
+  --atlas-ink: #273c52;
+  --atlas-glow-tl: rgba(68, 114, 168, 0.24);
+  --atlas-glow-tr: rgba(240, 188, 92, 0.22);
+  --atlas-glow-bl: rgba(54, 102, 144, 0.22);
+  --atlas-glow-br: rgba(232, 168, 84, 0.2);
+}
+
+/* ── Layer 2: Soft Corner Sunlight Washes ── */
+
+.atlas-ambient {
+  transition: opacity 0.6s ease;
+}
+
+.atlas-wash {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(74px);
+  will-change: transform;
+  transition: background 0.9s ease, opacity 0.6s ease;
+}
+
+.atlas-wash-tl {
+  top: -120px;
+  left: -110px;
+  width: 520px;
+  height: 480px;
+  background: radial-gradient(circle, var(--atlas-glow-tl) 0%, transparent 70%);
+  transform: translate3d(calc(var(--atlas-px) * -1.4), calc(var(--atlas-py) * -1.4), 0);
+}
+
+.atlas-wash-tr {
+  top: -100px;
+  right: -110px;
+  width: 500px;
+  height: 460px;
+  background: radial-gradient(circle, var(--atlas-glow-tr) 0%, transparent 70%);
+  transform: translate3d(calc(var(--atlas-px) * 1.2), calc(var(--atlas-py) * -1.2), 0);
+}
+
+.atlas-wash-bl {
+  bottom: -140px;
+  left: -90px;
+  width: 520px;
+  height: 460px;
+  background: radial-gradient(circle, var(--atlas-glow-bl) 0%, transparent 70%);
+  transform: translate3d(calc(var(--atlas-px) * -1.1), calc(var(--atlas-py) * 1.2), 0);
+}
+
+.atlas-wash-br {
+  bottom: -130px;
+  right: -100px;
+  width: 540px;
+  height: 480px;
+  background: radial-gradient(circle, var(--atlas-glow-br) 0%, transparent 70%);
+  transform: translate3d(calc(var(--atlas-px) * 1.3), calc(var(--atlas-py) * 1.3), 0);
+}
+
+.atlas-cursor-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    420px circle at var(--atlas-mx) var(--atlas-my),
+    var(--atlas-cursor) 0%,
+    transparent 68%
+  );
+  transition: opacity 0.4s ease;
+}
+
+.atlas-ambient.is-quiet .atlas-wash {
+  opacity: 0.72;
+}
+
+/* ── Layer 3: Archival Paper Grain & Fibers ── */
+
+.atlas-paper {
+  opacity: 0.92;
+  mix-blend-mode: multiply;
+}
+
+.atlas-paper.is-quiet {
+  opacity: 0.65;
+}
+
+.atlas-paper-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Layer 4: Hand-Drawn SVG Atlas Map ── */
+
+.atlas-map {
+  transform: translate3d(var(--atlas-px), var(--atlas-py), 0);
+  will-change: transform;
+  transition: opacity 0.45s ease;
+}
+
+.atlas-map.is-article-detail {
+  transform: none;
+}
+
+.atlas-map-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Layer 5: Dynamic Scroll Route, Slow Motes & Subtle Margin Eggs ── */
+
+.atlas-route-svg {
+  position: absolute;
+  top: 72px;
+  right: 10px;
+  width: 72px;
+  height: calc(100vh - 120px);
+  opacity: 0.58;
+  pointer-events: none;
+}
+
+.atlas-route-ghost {
+  opacity: 0.24;
+}
+
+.atlas-route-active {
+  transition: stroke-dashoffset 0.14s linear;
+}
+
+.atlas-motes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.atlas-mote {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--accent-warm, #eab308);
+  opacity: 0.26;
+  animation: atlasMoteFloat 16s ease-in-out infinite;
+}
+
+.atlas-mote.m1 { top: 18%; left: 4%; width: 4px; height: 4px; animation-delay: 0s; }
+.atlas-mote.m2 { top: 44%; left: 6%; width: 5px; height: 5px; background: var(--accent-light, #0f766e); animation-delay: -4s; animation-duration: 19s; }
+.atlas-mote.m3 { top: 76%; left: 3.5%; width: 4px; height: 4px; animation-delay: -9s; animation-duration: 17s; }
+.atlas-mote.m4 { top: 24%; right: 4.5%; width: 5px; height: 5px; background: var(--accent, #e05a2b); animation-delay: -2.5s; animation-duration: 18s; }
+.atlas-mote.m5 { top: 58%; right: 5%; width: 4px; height: 4px; background: var(--accent-light, #0f766e); animation-delay: -7s; animation-duration: 21s; }
+.atlas-mote.m6 { top: 82%; right: 4%; width: 5px; height: 5px; animation-delay: -11s; animation-duration: 15s; }
+
+@keyframes atlasMoteFloat {
+  0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.18; }
+  50% { transform: translate3d(5px, -14px, 0); opacity: 0.36; }
+}
+
+.atlas-egg-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+/* Subtle interactive margin Easter eggs — ONLY these tiny spots accept clicks */
+.atlas-egg-spot {
+  position: fixed;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px dashed transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  opacity: 0.34;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: opacity 0.22s ease, transform 0.22s ease, border-color 0.22s ease, background 0.22s ease;
+}
+
+.atlas-egg-spot:hover,
+.atlas-egg-spot:focus-visible {
+  opacity: 0.9;
+  transform: scale(1.12);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--panel-solid), transparent 20%);
+  color: var(--accent);
+  outline: none;
+}
+
+.atlas-egg-spot.is-popped {
+  opacity: 1;
+  color: var(--accent);
+  animation: atlasEggPop 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes atlasEggPop {
+  0% { transform: scale(1) rotate(0deg); }
+  45% { transform: scale(1.28) rotate(-14deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.atlas-egg-spot.egg-islet {
+  left: 16px;
+  top: 42vh;
+}
+
+.atlas-egg-spot.egg-fish {
+  left: 18px;
+  top: 52vh;
+}
+
+.atlas-egg-spot.egg-paw {
+  left: 18px;
+  top: 34vh;
+}
+
+.atlas-egg-spot.egg-compass {
+  right: 18px;
+  top: 28vh;
+}
+
+/* ── Smooth Coastal Transition Seam Below 3D Island on Homepage ── */
+
+.public-shell.museum-shell .museum-hall {
+  position: relative;
+  background: linear-gradient(
+    180deg,
+    rgba(232, 244, 245, 0.36) 0%,
+    rgba(245, 239, 227, 0.08) 160px,
+    transparent 340px
+  );
+}
+
+/* Ensure cards & forms maintain crisp high-contrast readability above atlas texture */
+.public-shell.museum-shell .story-card,
+.public-shell.museum-shell .daily-exhibit-card,
+.public-shell.museum-shell .museum-radio-bar,
+.public-shell.museum-shell .zone-directory,
+.public-shell.museum-shell .now-note,
+.public-shell.museum-shell .article-hero-card,
+.public-shell.museum-shell .article-reading-main,
+.public-shell.museum-shell .bazaar-machine,
+.public-shell.museum-shell .detour-card,
+.public-shell.museum-shell .about-dossier-card {
+  background-color: var(--panel-solid);
+}
+
+/* ── Responsive & Accessibility ── */
+
+@media (max-width: 1200px) {
+  .atlas-route-svg,
+  .atlas-egg-spot {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .atlas-wash-tl,
+  .atlas-wash-tr,
+  .atlas-wash-bl,
+  .atlas-wash-br {
+    width: 300px;
+    height: 280px;
+    filter: blur(56px);
+  }
+
+  .atlas-cursor-glow,
+  .atlas-motes {
+    display: none;
+  }
+
+  .atlas-map {
+    opacity: 0.62;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atlas-map,
+  .atlas-wash {
+    transform: none !important;
+  }
+
+  .atlas-mote,
+  .atlas-egg-spot.is-popped {
+    animation: none !important;
+  }
+
+  .atlas-cursor-glow {
+    display: none;
+  }
+}
