@@ -6,9 +6,10 @@ import multer from 'multer';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readdir, stat } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { createAdminAuth, hashPassword } from './auth.js';
+import { getAiConfig, isAiConfigured } from './aiConfig.js';
 import { createArticleReviewQueue } from './aiReview.js';
 import { loadEnvFile } from './env.js';
 import { locationForIp, normalizeIp } from './geo.js';
@@ -119,7 +120,8 @@ function visitMiddleware(store, basePath) {
     const shouldRecord = startedPath.startsWith(basePath)
       && !startedPath.includes('/assets/')
       && !startedPath.includes('/uploads/')
-      && !startedPath.includes('/api/admin/analytics');
+      && !startedPath.includes('/api/admin/analytics')
+      && !startedPath.includes('/api/admin/overview');
 
     res.on('finish', () => {
       if (!shouldRecord) return;
@@ -285,6 +287,11 @@ export async function createApp() {
   }));
 
   router.post('/api/public/articles/:identifier/comments', asyncHandler(async (req, res) => {
+    const settings = await store.getSettings();
+    if (settings?.features?.comments === false) {
+      res.status(403).json({ error: '馆主暂时关闭了文章评论功能' });
+      return;
+    }
     const article = await store.getArticle(req.params.identifier);
     if (!article) {
       res.status(404).json({ error: '文章不存在' });
@@ -323,6 +330,11 @@ export async function createApp() {
   }));
 
   router.post('/api/public/messages', asyncHandler(async (req, res) => {
+    const settings = await store.getSettings();
+    if (settings?.features?.guestbook === false) {
+      res.status(403).json({ error: '馆主暂时关闭了留言板功能' });
+      return;
+    }
     if (!text(req.body.content)) {
       res.status(400).json({ error: '留言内容不能为空' });
       return;
@@ -382,7 +394,7 @@ export async function createApp() {
   }));
 
   router.get('/api/admin/categories', adminOnly, asyncHandler(async (_req, res) => {
-    res.json({ categories: (await store.listCategories()).filter(category => allArticles.some(article => article.categoryId === category.id)) });
+    res.json({ categories: await store.listCategories({ withCounts: true }) });
   }));
 
   router.post('/api/admin/categories', adminOnly, asyncHandler(async (req, res) => {
@@ -413,8 +425,115 @@ export async function createApp() {
     res.json({ article });
   }));
 
+  router.patch('/api/admin/articles/:id/quick', adminOnly, asyncHandler(async (req, res) => {
+    const article = await store.quickUpdateArticle(req.params.id, req.body || {});
+    articleReviewer.enqueueArticle(article);
+    res.json({ article });
+  }));
+
+  router.post('/api/admin/articles/:id/ai-review', adminOnly, asyncHandler(async (req, res) => {
+    const existing = await store.getArticle(req.params.id, { includeDrafts: true });
+    if (!existing) {
+      res.status(404).json({ error: '文章不存在' });
+      return;
+    }
+    if (!isAiConfigured()) {
+      res.status(400).json({ error: '尚未配置 AI 模型密钥（APIYI_LLM_API_KEY）' });
+      return;
+    }
+    if (existing.status !== 'published' || existing.visibility === 'private') {
+      res.status(400).json({ error: '仅已发布且公开的文章支持生成 AI 评注' });
+      return;
+    }
+    await store.setArticleAiReview(existing.id, {
+      status: 'pending',
+      sourceHash: '',
+      error: ''
+    });
+    const queued = articleReviewer.enqueueArticle(existing.id);
+    res.json({ ok: true, queued });
+  }));
+
   router.post('/api/admin/articles/ai-reviews/backfill', adminOnly, asyncHandler(async (_req, res) => {
     res.json(await articleReviewer.enqueueMissingReviews());
+  }));
+
+  router.post('/api/admin/ai/refresh-timeline', adminOnly, asyncHandler(async (_req, res) => {
+    if (!isAiConfigured()) {
+      res.status(400).json({ error: '尚未配置 AI 模型密钥（APIYI_LLM_API_KEY）' });
+      return;
+    }
+    await store.setAnnualTimelineInsight({ status: 'pending', sourceHash: '', error: '' });
+    await store.setTimelineEventTitles({ status: 'pending', sourceHash: '', error: '' });
+    const insightQueued = annualTimelineInsightQueue.enqueueInsight();
+    const titlesQueued = timelineTitleQueue.enqueueTitles();
+    res.json({ ok: true, insightQueued, titlesQueued });
+  }));
+
+  router.get('/api/admin/overview', adminOnly, asyncHandler(async (_req, res) => {
+    const dbPath = process.env.DB_PATH || path.join(dataDir, 'data.json');
+    const overview = await store.getAdminOverview();
+    let dbSizeBytes = 0;
+    try {
+      dbSizeBytes = (await stat(dbPath)).size;
+    } catch {
+      dbSizeBytes = 0;
+    }
+    let uploadFiles = [];
+    let uploadBytes = 0;
+    try {
+      const entries = await readdir(uploadDir, { withFileTypes: true });
+      for (const entry of entries) {
+        if (!entry.isFile()) continue;
+        uploadFiles.push(entry.name);
+        try {
+          uploadBytes += (await stat(path.join(uploadDir, entry.name))).size;
+        } catch {
+          // Ignore disappeared file.
+        }
+      }
+    } catch {
+      uploadFiles = [];
+    }
+    const referencedSet = new Set(overview.referencedUploadNames || []);
+    const orphanUploadCount = uploadFiles.filter((name) => !referencedSet.has(name)).length;
+    let ai = { configured: false, model: '', apiHost: '' };
+    if (isAiConfigured()) {
+      try {
+        const cfg = getAiConfig();
+        ai = { configured: true, model: cfg.model, apiHost: new URL(cfg.apiUrl).host };
+      } catch {
+        ai = { configured: false, model: '', apiHost: '' };
+      }
+    }
+    const { referencedUploadNames: _omit, ...rest } = overview;
+    res.json({
+      overview: {
+        ...rest,
+        ai,
+        storage: {
+          dbSizeBytes,
+          uploadCount: uploadFiles.length,
+          uploadBytes,
+          orphanUploadCount
+        }
+      }
+    });
+  }));
+
+  router.delete('/api/admin/drafts', adminOnly, asyncHandler(async (_req, res) => {
+    res.json(await store.clearAllDrafts());
+  }));
+
+  router.get('/api/admin/export-json', adminOnly, asyncHandler(async (_req, res) => {
+    const snapshot = await store.exportData();
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="princevlog-data-${new Date().toISOString().slice(0, 10)}.json"`
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(JSON.stringify(snapshot, null, 2));
   }));
 
   router.delete('/api/admin/articles/:id', adminOnly, asyncHandler(async (req, res) => {

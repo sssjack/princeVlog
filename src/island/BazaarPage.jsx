@@ -66,7 +66,8 @@ const USELESS_REPLIES = [
   '解压成功 +1，祝你今天下班不加班！',
 ];
 
-export function BazaarPage({ navigate, soundEnabled = false, onNotify }) {
+export function BazaarPage({ navigate, soundEnabled = false, onNotify, customQuotes = null }) {
+  const quotes = Array.isArray(customQuotes) && customQuotes.length > 0 ? customQuotes : REAL_QUOTES;
   const [quoteIdx, setQuoteIdx] = useState(0);
   const [spinning, setSpinning] = useState(false);
   const [pressCount, setPressCount] = useState(0);
@@ -78,8 +79,9 @@ export function BazaarPage({ navigate, soundEnabled = false, onNotify }) {
     setSpinning(true);
     window.setTimeout(() => {
       setQuoteIdx((prev) => {
-        let next = Math.floor(Math.random() * REAL_QUOTES.length);
-        if (next === prev) next = (prev + 1) % REAL_QUOTES.length;
+        if (quotes.length <= 1) return 0;
+        let next = Math.floor(Math.random() * quotes.length);
+        if (next === prev) next = (prev + 1) % quotes.length;
         return next;
       });
       setSpinning(false);
@@ -102,7 +104,7 @@ export function BazaarPage({ navigate, soundEnabled = false, onNotify }) {
     }
   }
 
-  const activeQuote = REAL_QUOTES[quoteIdx];
+  const activeQuote = quotes[quoteIdx % quotes.length];
   const reply = pressCount > 0 ? USELESS_REPLIES[Math.min(pressCount - 1, USELESS_REPLIES.length - 1)] : '温馨提示：本按钮没有任何实际功能。';
 
   return (

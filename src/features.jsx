@@ -413,11 +413,15 @@ export function HomeExperience({
               </span>
               <span className="hero-greeting-pill">{getTimeGreeting()}</span>
             </div>
-            <h1 className="hero-stagger-2">写代码，也记录生活。</h1>
+            <h1 className="hero-stagger-2">{settings.heroTitle || '写代码，也记录生活。'}</h1>
             <p className="hero-stagger-3">
-              我是 Prince。把 2018 到 2026 的十万字年终总结、沿途照片与奇怪想法，
-              <br />
-              搬进一座持续扩建的私人数字岛屿。
+              {settings.heroSubtitle || (
+                <>
+                  我是 {settings.ownerName || 'Prince'}。把 2018 到 2026 的十万字年终总结、沿途照片与奇怪想法，
+                  <br />
+                  搬进一座持续扩建的私人数字岛屿。
+                </>
+              )}
             </p>
             <div className="feature-actions hero-stagger-4">
               <SiteLink className="solid-link" to="/articles">
@@ -426,7 +430,7 @@ export function HomeExperience({
               <SiteLink className="hero-ghost-link" to="/about">
                 认识一下我
               </SiteLink>
-              {onOpenCodex ? (
+              {onOpenCodex && settings.features?.treasureGame !== false ? (
                 <button type="button" className="hero-ghost-link" onClick={onOpenCodex}>
                   <Sparkles size={15} /> 寻宝图鉴 {treasure.count}/{treasure.total}
                 </button>
@@ -485,15 +489,19 @@ export function HomeExperience({
           </div>
         </section>
 
-        <div className="feature-width museum-radio-wrap">
-          <MuseumRadio />
-        </div>
+        {settings.features?.museumRadio !== false ? (
+          <div className="feature-width museum-radio-wrap">
+            <MuseumRadio broadcasts={settings.radioBroadcasts} />
+          </div>
+        ) : null}
 
-        <DailyExhibit
-          articles={articles.length ? articles : latestArticles}
-          albums={albums}
-          LinkComponent={SiteLink}
-        />
+        {settings.features?.dailyExhibit !== false ? (
+          <DailyExhibit
+            articles={articles.length ? articles : latestArticles}
+            albums={albums}
+            LinkComponent={SiteLink}
+          />
+        ) : null}
 
         {/* Six-Zone Exhibition Directory */}
         <Reveal as="section" className="feature-width feature-section zone-directory-section" data-island-zone="dock">
@@ -1868,10 +1876,12 @@ function emptyEntry() {
     photoIds: [],
   };
 }
-export function AdminLibrary() {
+export function AdminLibrary({ notify, onChanged } = {}) {
   const [kind, setKind] = useState('moments');
   const [entries, setEntries] = useState([]);
   const [form, setForm] = useState(null);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -1949,6 +1959,8 @@ export function AdminLibrary() {
       await discardWorkingCopy(`${kind}-${form.id || 'new'}`);
       setForm(null);
       setRefresh((n) => n + 1);
+      notify?.(`已保存${TITLES[kind]}记录`, 'success');
+      onChanged?.();
     } catch (e) {
       setError(e.message);
     } finally {
@@ -1973,20 +1985,34 @@ export function AdminLibrary() {
       setBusy(false);
     }
   }
+  const visibleEntries = entries.filter((entry) => {
+    if (statusFilter === 'published' && entry.status !== 'published') return false;
+    if (statusFilter === 'draft' && entry.status !== 'draft') return false;
+    if (statusFilter === 'public' && entry.visibility !== 'public') return false;
+    if (statusFilter === 'private' && entry.visibility === 'public') return false;
+    const q = search.trim().toLowerCase();
+    if (q && !`${entry.title || ''} ${entry.content || ''} ${entry.place || ''} ${entry.theme || ''} ${entry.date || ''}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
   return (
     <section className="admin-section">
-      <div className="section-title">
+      <header>
+        <span>Admin · Life Library</span>
         <h1>生活内容</h1>
-        <p>整理短记、年度档案、作品和旅行。私密内容仅在后台可见。</p>
-      </div>
+        <p>整理此刻短记、年度档案、作品折腾与旅行故事。私密内容仅在后台可见。</p>
+      </header>
       <div className="library-tabs">
         {Object.entries(TITLES).map(([k, title]) => (
           <button
+            type="button"
             key={k}
             className={kind === k ? 'active' : ''}
             onClick={() => {
               setKind(k);
               setForm(null);
+              setSearch('');
+              setStatusFilter('all');
               setError('');
             }}
           >
@@ -1995,37 +2021,82 @@ export function AdminLibrary() {
         ))}
       </div>
       {error && (
-        <p role="alert" className="error-message">
+        <p role="alert" className="studio-error-banner">
           {error}
         </p>
       )}
       {!form ? (
         <>
-          <button
-            className="admin-primary-button"
-            onClick={() => setForm(emptyEntry())}
-          >
-            <Plus size={17} />
-            新增{TITLES[kind]}
-          </button>
+          <div className="admin-toolbar">
+            <div>
+              <span>显示 {visibleEntries.length} / {entries.length} 条{TITLES[kind]}</span>
+            </div>
+            <div className="admin-toolbar-actions">
+              <button
+                type="button"
+                className="admin-primary-button"
+                onClick={() => setForm(emptyEntry())}
+              >
+                <Plus size={17} />
+                新增{TITLES[kind]}
+              </button>
+            </div>
+          </div>
+
+          <div className="studio-filter-bar">
+            <div className="studio-search-box">
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={`搜索${TITLES[kind]}标题、正文、地点或日期…`}
+                style={{ paddingLeft: 12 }}
+              />
+            </div>
+            <select aria-label="按状态筛选生活内容" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="all">全部状态</option>
+              <option value="published">已发布</option>
+              <option value="draft">草稿</option>
+              <option value="public">公开可见</option>
+              <option value="private">仅自己可见</option>
+            </select>
+          </div>
+
           <div className="admin-list">
-            {entries.map((entry) => (
+            {visibleEntries.map((entry) => (
               <div className="admin-row" key={entry.id}>
-                <div>
-                  <strong>{entry.title || entry.content.slice(0, 45)}</strong>
-                  <span>
-                    {entry.date} ·{' '}
-                    {entry.visibility === 'public' ? '公开' : '仅自己'} ·{' '}
-                    {entry.status === 'draft' ? '草稿' : '已发布'}
-                  </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                  {entry.imageUrl ? (
+                    <img
+                      src={entry.imageUrl}
+                      alt={entry.title || '配图'}
+                      style={{ width: 48, height: 48, borderRadius: 8, objectFit: 'cover', flexShrink: 0, border: '1px solid var(--studio-border)' }}
+                    />
+                  ) : null}
+                  <div style={{ minWidth: 0 }}>
+                    <strong>{entry.title || entry.content.slice(0, 48)}</strong>
+                    <div className="studio-article-badges" style={{ marginTop: 6 }}>
+                      <span className="studio-badge">{entry.date}</span>
+                      {entry.place ? <span className="studio-badge">{entry.place}</span> : null}
+                      <span className={`studio-badge ${entry.status === 'published' ? 'is-pub' : 'is-draft'}`}>
+                        {entry.status === 'draft' ? '草稿' : '已发布'}
+                      </span>
+                      <span className={`studio-badge ${entry.visibility === 'public' ? 'is-pub' : 'is-private'}`}>
+                        {entry.visibility === 'public' ? '公开' : '仅自己'}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div className="row-actions">
+                <div className="studio-row-actions">
                   <button
+                    type="button"
+                    className="studio-icon-btn"
                     onClick={() => setForm({ ...emptyEntry(), ...entry })}
                   >
                     编辑
                   </button>
                   <button
+                    type="button"
+                    className="studio-icon-btn is-danger"
                     onClick={async () => {
                       if (!window.confirm('确定删除这条记录？建议先导出备份。'))
                         return;
@@ -2034,6 +2105,8 @@ export function AdminLibrary() {
                           method: 'DELETE',
                         });
                         setRefresh((n) => n + 1);
+                        notify?.('已删除该条生活记录', 'info');
+                        onChanged?.();
                       } catch (e) {
                         setError(e.message);
                       }
@@ -2044,13 +2117,13 @@ export function AdminLibrary() {
                 </div>
               </div>
             ))}
-            {!entries.length && (
-              <p className="feature-status">暂无记录，点击新增开始整理。</p>
+            {!visibleEntries.length && (
+              <div className="empty-state">暂无记录，点击右上角新增开始整理。</div>
             )}
           </div>
         </>
       ) : (
-        <form className="admin-form library-editor" onSubmit={save}>
+        <form className="admin-form library-editor" onSubmit={save} style={{ maxWidth: '100%' }}>
           <DraftKeeper
             key={`${kind}-${form.id || 'new'}`}
             draftKey={`${kind}-${form.id || 'new'}`}
@@ -2082,10 +2155,20 @@ export function AdminLibrary() {
             </>
           )}
           {field('imageUrl', '配图地址')}
-          <label className="file-button">
-            上传配图
-            <input type="file" accept="image/*" onChange={upload} />
-          </label>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <label className="file-button">
+              上传配图
+              <input type="file" accept="image/*" onChange={upload} />
+            </label>
+            {form.imageUrl ? (
+              <div className="studio-cover-preview" style={{ flex: 1 }}>
+                <img src={form.imageUrl} alt="配图预览" />
+                <button type="button" className="studio-chip-btn" onClick={() => setForm((c) => ({ ...c, imageUrl: '' }))}>
+                  清除配图
+                </button>
+              </div>
+            ) : null}
+          </div>
           <div className="extra-fields">
             <VisibilitySelect
               value={form.visibility}
@@ -2119,7 +2202,7 @@ export function AdminLibrary() {
               albums.data?.albums.flatMap((a) => a.photos) || [],
             )}
           <div className="modal-actions">
-            <button type="button" onClick={() => setForm(null)}>
+            <button type="button" className="admin-secondary-button" onClick={() => setForm(null)}>
               返回列表
             </button>
             <button

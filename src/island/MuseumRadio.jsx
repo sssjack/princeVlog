@@ -6,37 +6,40 @@ import { RADIO_BROADCASTS } from './config.js';
  * Quiet, humorous museum broadcast ticker placed in the homepage exhibition hall.
  * Auto-rotates calmly every 14s, pauses on hover, and respects prefers-reduced-motion.
  */
-export function MuseumRadio({ externalIndex = null, onBroadcastChange }) {
-  const [idx, setIdx] = useState(() => new Date().getDate() % RADIO_BROADCASTS.length);
+export function MuseumRadio({ externalIndex = null, onBroadcastChange, broadcasts = null }) {
+  const lines = Array.isArray(broadcasts) && broadcasts.length > 0 ? broadcasts : RADIO_BROADCASTS;
+  const [idx, setIdx] = useState(() => new Date().getDate() % lines.length);
   const [paused, setPaused] = useState(false);
   const [hovering, setHovering] = useState(false);
 
   useEffect(() => {
     if (typeof externalIndex === 'number' && externalIndex >= 0) {
-      setIdx(externalIndex % RADIO_BROADCASTS.length);
+      setIdx(externalIndex % lines.length);
     }
-  }, [externalIndex]);
+  }, [externalIndex, lines.length]);
 
   useEffect(() => {
     const reduced = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
     if (paused || hovering || reduced) return undefined;
     const timer = window.setInterval(() => {
       setIdx((prev) => {
-        const next = (prev + 1) % RADIO_BROADCASTS.length;
+        const next = (prev + 1) % lines.length;
         onBroadcastChange?.(next);
         return next;
       });
     }, 14000);
     return () => window.clearInterval(timer);
-  }, [paused, hovering, onBroadcastChange]);
+  }, [paused, hovering, onBroadcastChange, lines.length]);
 
   function nextLine() {
     setIdx((prev) => {
-      const next = (prev + 1) % RADIO_BROADCASTS.length;
+      const next = (prev + 1) % lines.length;
       onBroadcastChange?.(next);
       return next;
     });
   }
+
+  const activeIdx = idx % lines.length;
 
   return (
     <div
@@ -49,10 +52,10 @@ export function MuseumRadio({ externalIndex = null, onBroadcastChange }) {
       <span className="museum-radio-badge">
         <Radio size={14} className={paused ? '' : 'radio-pulse'} />
         <strong>馆内广播</strong>
-        <small>FM {String(idx + 1).padStart(2, '0')}</small>
+        <small>FM {String(activeIdx + 1).padStart(2, '0')}</small>
       </span>
-      <p key={idx} className="museum-radio-text" aria-live="polite">
-        {RADIO_BROADCASTS[idx]}
+      <p key={activeIdx} className="museum-radio-text" aria-live="polite">
+        {lines[activeIdx]}
       </p>
       <div className="museum-radio-actions">
         <button

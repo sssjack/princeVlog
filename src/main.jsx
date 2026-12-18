@@ -52,6 +52,17 @@ import './public.css';
 import { discardWorkingCopy, HomeExperience, SearchArticles, GalleryExperience, LibraryPage, Cover, ProjectsPreview, ReadingTools, RelatedReading, SiteLink, AdminLibrary, BackupPanel, DraftKeeper, RevisionHistory, ArticleOptions, VisibilitySelect } from './features.jsx';
 import './island/island.css';
 import './island/atelier.css';
+import './admin/admin-studio.css';
+import {
+  AlbumsCurator,
+  ArticlesWorkbench,
+  CategoriesStudio,
+  CuratorSettingsCenter,
+  DashboardOverview,
+  EngagementInbox,
+  StudioToastStack,
+  SystemBackupCenter,
+} from './admin/AdminStudio.jsx';
 import { createTiltHandlers } from './motion.js';
 import { IslandViewport } from './island/IslandViewport.jsx';
 import { ZoneTransition } from './island/ZoneTransition.jsx';
@@ -314,10 +325,10 @@ function Shell({ route, navigate }) {
           {path === '/' && <HomePage navigate={navigate} ctx={ctx} />}
           {path === '/articles' && <SearchArticles key={route} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
           {path === '/timeline' && <TimelinePage navigate={navigate} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} onOpenTimeMachine={ctx.openTimeMachine} />}
-          {path.startsWith('/article/') && <ArticleDetailPage key={path} identifier={decodeURIComponent(path.replace('/article/', ''))} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
+          {path.startsWith('/article/') && <ArticleDetailPage key={path} identifier={decodeURIComponent(path.replace('/article/', ''))} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} settings={ctx.settings} />}
           {path === '/gallery' && <GalleryExperience key={route} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
-          {path === '/about' && <AboutPage soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
-          {path === '/bazaar' && <BazaarPage navigate={navigate} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
+          {path === '/about' && <AboutPage soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} settings={ctx.settings} />}
+          {path === '/bazaar' && <BazaarPage navigate={navigate} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} customQuotes={ctx.settings?.bazaarQuotes} />}
           {path === '/vault' && <MistVaultPage navigate={navigate} onOpenCodex={ctx.openCodex} />}
           {(['/moments', '/years', '/projects', '/trips'].includes(path) || path.startsWith('/year/') || path.startsWith('/trip/')) && (
             <LibraryPage key={path} path={path} Markdown={Markdown} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} onOpenTimeMachine={ctx.openTimeMachine} />
@@ -331,6 +342,8 @@ function Shell({ route, navigate }) {
 function PublicLayout({ children, navigate, path }) {
   const [theme, setTheme] = useState(readStoredPublicTheme);
   const [periodId, setPeriodId] = useState(() => detectLocalDayPeriod());
+  const [siteSettings, setSiteSettings] = useState(null);
+  const [announcementDismissed, setAnnouncementDismissed] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [showTop, setShowTop] = useState(false);
@@ -361,6 +374,25 @@ function PublicLayout({ children, navigate, path }) {
   }, []);
 
   useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
+
+  // Load configurable site settings once for public shell
+  useEffect(() => {
+    let alive = true;
+    api('/public/bootstrap')
+      .then((res) => {
+        if (!alive || !res?.settings) return;
+        setSiteSettings(res.settings);
+        if (res.settings.siteTitle) {
+          document.title = `${res.settings.siteTitle} · 人生群岛`;
+        }
+        const configuredPeriod = res.settings.island?.defaultPeriod;
+        if (configuredPeriod && configuredPeriod !== 'auto') {
+          setPeriodId(configuredPeriod);
+        }
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   // First-visit souvenir ticket (non-blocking: badge dot + gentle toast)
   useEffect(() => {
@@ -482,13 +514,14 @@ function PublicLayout({ children, navigate, path }) {
       if (event.shiftKey && !event.ctrlKey && !event.metaKey && event.key.toLowerCase() === 'r') {
         event.preventDefault();
         treasure.recordEgg('radio-shift-r');
-        const msg = RADIO_BROADCASTS[Math.floor(Math.random() * RADIO_BROADCASTS.length)];
+        const list = siteSettings?.radioBroadcasts?.length ? siteSettings.radioBroadcasts : RADIO_BROADCASTS;
+        const msg = list[Math.floor(Math.random() * list.length)];
         notify(msg, 6400);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [notify, treasure]);
+  }, [notify, treasure, siteSettings]);
 
   // Gentle bottom-left minimap replaces the old corner peek on subpages
 
@@ -561,7 +594,11 @@ function PublicLayout({ children, navigate, path }) {
     scrollZoneId,
     periodId,
     setPeriodId,
+    settings: siteSettings,
   };
+  const showAnnouncement = Boolean(
+    siteSettings?.announcement?.enabled && siteSettings?.announcement?.text && !announcementDismissed
+  );
   const pathZone = getZoneByPath(path);
   const showMiniMap = !isHome || !heroInView;
 
@@ -581,6 +618,26 @@ function PublicLayout({ children, navigate, path }) {
         </div>
       ) : null}
       <header className={`site-header ${scrolled ? 'is-scrolled' : ''} ${isHome ? 'is-home-header' : ''}`}>
+        {showAnnouncement ? (
+          <div className="site-announcement-bar" role="region" aria-label="馆长公告">
+            <Sparkles size={13} aria-hidden="true" />
+            <span>{siteSettings.announcement.text}</span>
+            {siteSettings.announcement.link ? (
+              siteSettings.announcement.link.startsWith('/') ? (
+                <button type="button" className="site-announcement-link" onClick={() => navigate(siteSettings.announcement.link)}>
+                  查看详情 →
+                </button>
+              ) : (
+                <a className="site-announcement-link" href={siteSettings.announcement.link} target="_blank" rel="noreferrer">
+                  查看详情 ↗
+                </a>
+              )
+            ) : null}
+            <button type="button" className="site-announcement-close" aria-label="关闭公告" onClick={() => setAnnouncementDismissed(true)}>
+              <X size={13} />
+            </button>
+          </div>
+        ) : null}
         <div className="header-bar">
           <button className="brand" onClick={handleBrandClick} title="返回人生群岛">
             <span className="brand-mark">ML</span>
@@ -624,10 +681,12 @@ function PublicLayout({ children, navigate, path }) {
             <button type="button" className="header-passport-btn" onClick={() => setPassportOpen(true)} aria-label="登岛集章护照" title="我的登岛集章护照">
               <Stamp size={15} />
             </button>
-            <button type="button" className="header-codex-btn" onClick={() => setCodexOpen(true)} aria-label="打开探索图鉴">
-              <Compass size={15} />
-              <span>{treasure.count}/{treasure.total}</span>
-            </button>
+            {siteSettings?.features?.treasureGame !== false ? (
+              <button type="button" className="header-codex-btn" onClick={() => setCodexOpen(true)} aria-label="打开探索图鉴">
+                <Compass size={15} />
+                <span>{treasure.count}/{treasure.total}</span>
+              </button>
+            ) : null}
             <button type="button" className="header-ticket-btn has-dot-wrap" onClick={() => setTicketOpen(true)} aria-label="今日门票">
               <Ticket size={15} />
               {hasUnseenTicket ? <i className="unseen-dot" aria-hidden="true" /> : null}
@@ -805,7 +864,7 @@ function StyleSwitcher({ theme, onChange }) {
   );
 }
 
-function AboutPage({ soundEnabled = false, onNotify }) {
+function AboutPage({ soundEnabled = false, onNotify, settings = null }) {
   return (
     <div className="about-page-shell">
       <div className="feature-width exhibit-top-bar">
@@ -815,7 +874,7 @@ function AboutPage({ soundEnabled = false, onNotify }) {
           <span className="exhibit-zone-tag" style={{ '--tag-color': '#e05a2b' }}>EX-00 · CENTRAL DOCK</span>
         </div>
       </div>
-      <AboutMeSection />
+      <AboutMeSection about={settings?.about} />
       <section className="feature-width about-dossier" aria-label="馆主档案卡片">
         <div className="about-dossier-grid">
           <article className="about-dossier-card">
@@ -850,43 +909,48 @@ function AboutPage({ soundEnabled = false, onNotify }) {
   );
 }
 
-function AboutMeSection() {
+function AboutMeSection({ about = null }) {
   const avatarTilt = useMemo(() => createTiltHandlers(8), []);
+  const avatarSrc = about?.avatarUrl || aboutAvatarUrl;
+  const badgeText = about?.badgeText || '馆主 Prince · 威海 → 深圳 → 济南';
+  const heading = about?.heading || '你好，我是 Prince';
+  const paragraphs = about?.bioParagraphs?.length ? about.bioParagraphs : [
+    '一个写代码、也认真给生活做档案的普通人。从 2018 年借钱买下第一台二手 ThinkPad 开始，我在流水线、客服、创业、退租转行、三次深漂和五年自考之间一路闯关——踩过不少坑，但也靠着笨办法和一点点不服输，把很多当年觉得够不着的目标一点点变成了现实。',
+    '这座「人生群岛」不是一份光鲜的履历表，而是我持续扩建的私人数字博物馆：里面收着 2018 到 2026 的十万余字年终总结、沿途照片、爬过的山，以及那些当时觉得天塌了、回头看却忍不住发笑的弯路。'
+  ];
+  const quote = about?.quote || '人生就像旅行者 1 号，一场不能回头的深空探测之旅；走得慢一点没关系，只要还在诚实记录、继续出发，普通人也能把路越走越宽。';
+  const tags = about?.tags?.length ? about.tags : ['写代码也写生活', '八年年终总结作者', '长期主义与复盘控', '徒步爬山爱好者', '人生群岛馆主'];
+  const socialLinks = about?.socialLinks?.length ? about.socialLinks : [
+    { label: 'GitHub', url: 'https://github.com/sssjack' },
+    { label: '知乎', url: 'https://www.zhihu.com/people/68505a0583a497cb4f7dc67fe37869d7' }
+  ];
   return (
     <section className="about-me-section" id="about-me">
       <div className="about-avatar-card tilt-card" {...avatarTilt}>
         <span className="tilt-glare" aria-hidden="true" />
         <div className="about-avatar-frame">
-          <img src={aboutAvatarUrl} alt="PrinceVlog 个人头像" />
+          <img src={avatarSrc} alt="PrinceVlog 个人头像" />
         </div>
-        <span><Sun size={14} className="solar-spin" aria-hidden="true" />馆主 Prince · 威海 → 深圳 → 济南</span>
+        <span><Sun size={14} className="solar-spin" aria-hidden="true" />{badgeText}</span>
       </div>
       <div className="about-copy">
         <span className="about-kicker"><Sparkles size={16} />CURATOR PROFILE · 阳光小简历</span>
-        <h2>你好，我是 Prince</h2>
-        <p>
-          一个写代码、也认真给生活做档案的普通人。从 2018 年借钱买下第一台二手 ThinkPad 开始，我在流水线、客服、创业、退租转行、三次深漂和五年自考之间一路闯关——踩过不少坑，但也靠着笨办法和一点点不服输，把很多当年觉得够不着的目标一点点变成了现实。
-        </p>
-        <p>
-          这座「人生群岛」不是一份光鲜的履历表，而是我持续扩建的私人数字博物馆：里面收着 2018 到 2026 的十万余字年终总结、沿途照片、爬过的山，以及那些当时觉得天塌了、回头看却忍不住发笑的弯路。
-        </p>
-        <p className="about-motto-quote">
-          人生就像旅行者 1 号，一场不能回头的深空探测之旅；走得慢一点没关系，只要还在诚实记录、继续出发，普通人也能把路越走越宽。
-        </p>
+        <h2>{heading}</h2>
+        {paragraphs.map((text, idx) => <p key={idx}>{text}</p>)}
+        {quote ? <p className="about-motto-quote">{quote}</p> : null}
         <div className="about-tags" aria-label="我的关键词">
-          <span style={{ '--tag-index': 0 }}>写代码也写生活</span>
-          <span style={{ '--tag-index': 1 }}>八年年终总结作者</span>
-          <span style={{ '--tag-index': 2 }}>长期主义与复盘控</span>
-          <span style={{ '--tag-index': 3 }}>徒步爬山爱好者</span>
-          <span style={{ '--tag-index': 4 }}>人生群岛馆主</span>
+          {tags.map((tag, idx) => (
+            <span key={`${tag}-${idx}`} style={{ '--tag-index': idx }}>{tag}</span>
+          ))}
         </div>
         <div className="about-social-links" aria-label="社交帐号">
-          <a href="https://github.com/sssjack" target="_blank" rel="noreferrer">
-            <Github size={18} /><span>GitHub</span><ArrowUpRight size={15} aria-hidden="true" />
-          </a>
-          <a href="https://www.zhihu.com/people/68505a0583a497cb4f7dc67fe37869d7" target="_blank" rel="noreferrer">
-            <MessageCircle size={18} /><span>知乎</span><ArrowUpRight size={15} aria-hidden="true" />
-          </a>
+          {socialLinks.map((item, idx) => (
+            <a key={`${item.label}-${idx}`} href={item.url} target="_blank" rel="noreferrer">
+              {item.label.toLowerCase().includes('github') ? <Github size={18} /> : <MessageCircle size={18} />}
+              <span>{item.label}</span>
+              <ArrowUpRight size={15} aria-hidden="true" />
+            </a>
+          ))}
         </div>
       </div>
     </section>
@@ -904,7 +968,10 @@ function HomePage({ navigate, ctx }) {
       soundEnabled={Boolean(ctx?.soundEnabled)}
       onToggleSound={() => ctx?.toggleSound?.()}
       onLogoEgg={() => ctx?.notify?.('触发馆长 5 连击彩蛋！全岛星雨降落中！')}
-      onBroadcast={() => ctx?.notify?.(RADIO_BROADCASTS[Math.floor(Math.random() * RADIO_BROADCASTS.length)], 6400)}
+      onBroadcast={() => {
+        const list = ctx?.settings?.radioBroadcasts?.length ? ctx.settings.radioBroadcasts : RADIO_BROADCASTS;
+        ctx?.notify?.(list[Math.floor(Math.random() * list.length)], 6400);
+      }}
       onHeroVisibilityChange={ctx?.onHeroVisibilityChange}
       highlightedZoneId={ctx?.scrollZoneId || null}
       hasUnseenTicket={Boolean(ctx?.hasUnseenTicket)}
@@ -919,45 +986,51 @@ function HomePage({ navigate, ctx }) {
     onActiveZoneChange={ctx?.onActiveZoneChange}
     onOpenTimeMachine={ctx?.openTimeMachine}
   >
-    <details className="home-extra">
-      <summary>
-        <span className="drawer-summary-left">
-          <i className="drawer-icon" aria-hidden="true"><Sparkles size={18} /></i>
-          <span>问问文章里的我</span>
-          <em className="drawer-badge">AI · 实时检索</em>
-        </span>
-      </summary>
-      <div className="home-extra-body"><ProfileAiChat navigate={navigate} /></div>
-    </details>
-    <details className="home-extra">
-      <summary>
-        <span className="drawer-summary-left">
-          <i className="drawer-icon" aria-hidden="true"><MessageSquare size={18} /></i>
-          <span>留一句话给我</span>
-          <em className="drawer-badge">Guestbook</em>
-        </span>
-      </summary>
-      <div className="home-extra-body"><HomeMessages /></div>
-    </details>
+    {ctx?.settings?.features?.aiChat !== false ? (
+      <details className="home-extra">
+        <summary>
+          <span className="drawer-summary-left">
+            <i className="drawer-icon" aria-hidden="true"><Sparkles size={18} /></i>
+            <span>问问文章里的我</span>
+            <em className="drawer-badge">AI · 实时检索</em>
+          </span>
+        </summary>
+        <div className="home-extra-body"><ProfileAiChat navigate={navigate} aiConfig={ctx?.settings?.aiChat} /></div>
+      </details>
+    ) : null}
+    {ctx?.settings?.features?.guestbook !== false ? (
+      <details className="home-extra">
+        <summary>
+          <span className="drawer-summary-left">
+            <i className="drawer-icon" aria-hidden="true"><MessageSquare size={18} /></i>
+            <span>留一句话给我</span>
+            <em className="drawer-badge">Guestbook</em>
+          </span>
+        </summary>
+        <div className="home-extra-body"><HomeMessages intro={ctx?.settings?.guestbookIntro} /></div>
+      </details>
+    ) : null}
   </HomeExperience>;
 }
 
-function HomeMessages() {
+function HomeMessages({ intro = '' }) {
   const { data, loading, error } = usePageData(() => api('/public/messages'), []);
   if (loading) return <Loading label="正在读取留言" />;
   if (error) return <ErrorView message={error} />;
-  return <MessageBoard initialMessages={data?.messages || []} />;
+  return <MessageBoard initialMessages={data?.messages || []} intro={intro} />;
 }
 
-function ProfileAiChat({ navigate }) {
+function ProfileAiChat({ navigate, aiConfig = null }) {
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const streamTimers = useRef([]);
+  const welcomeText = aiConfig?.welcomeMessage || '嗨，我会翻 Prince 已发布的文章来回答。文章里没写清楚的事，我会老实说不知道，再建议你问他本人。';
+  const quickQuestions = aiConfig?.suggestedQuestions?.length ? aiConfig.suggestedQuestions : suggestedProfileQuestions;
   const [messages, setMessages] = useState([
     {
       id: 'welcome',
       role: 'assistant',
-      content: '嗨，我会翻 Prince 已发布的文章来回答。文章里没写清楚的事，我会老实说不知道，再建议你问他本人。'
+      content: welcomeText
     }
   ]);
 
@@ -1091,7 +1164,7 @@ function ProfileAiChat({ navigate }) {
           ))}
         </div>
         <div className="profile-chat-suggestions" aria-label="推荐问题">
-          {suggestedProfileQuestions.map((item) => (
+          {quickQuestions.map((item) => (
             <button type="button" key={item} disabled={loading} onClick={() => askProfile(item)}>
               {item}
             </button>
@@ -1328,7 +1401,7 @@ function ArticleListPage({ navigate }) {
   );
 }
 
-function ArticleDetailPage({ identifier, soundEnabled = false, onNotify }) {
+function ArticleDetailPage({ identifier, soundEnabled = false, onNotify, settings = null }) {
   const [comment, setComment] = useState({ author: '', content: '' });
   const [refreshKey, setRefreshKey] = useState(0);
   const { loading, error, data } = usePageData(() => api(`/public/articles/${encodeURIComponent(identifier)}`), [identifier, refreshKey]);
@@ -1399,23 +1472,25 @@ function ArticleDetailPage({ identifier, soundEnabled = false, onNotify }) {
           ) : null}
           <AiReviewBlock review={article.aiReview} />
           <RelatedReading data={data} />
-          <section className="comment-section">
-            <h2>评论</h2>
-            <form className="comment-form" onSubmit={submitComment}>
-              <input value={comment.author} onChange={(event) => setComment({ ...comment, author: event.target.value })} placeholder="你的名字" />
-              <textarea value={comment.content} onChange={(event) => setComment({ ...comment, content: event.target.value })} placeholder="写下你的评论" required />
-              <IconButton icon={Send}>发布评论</IconButton>
-            </form>
-            <div className="comment-list">
-              {comments.map((item) => (
-                <div className="comment-item" key={item.id}>
-                  <strong>{item.author}</strong>
-                  <p>{item.content}</p>
-                  {item.reply ? <blockquote>{item.reply}</blockquote> : null}
-                </div>
-              ))}
-            </div>
-          </section>
+          {settings?.features?.comments !== false ? (
+            <section className="comment-section">
+              <h2>评论</h2>
+              <form className="comment-form" onSubmit={submitComment}>
+                <input value={comment.author} onChange={(event) => setComment({ ...comment, author: event.target.value })} placeholder="你的名字" />
+                <textarea value={comment.content} onChange={(event) => setComment({ ...comment, content: event.target.value })} placeholder="写下你的评论" required />
+                <IconButton icon={Send}>发布评论</IconButton>
+              </form>
+              <div className="comment-list">
+                {comments.map((item) => (
+                  <div className="comment-item" key={item.id}>
+                    <strong>{item.author}</strong>
+                    <p>{item.content}</p>
+                    {item.reply ? <blockquote>{item.reply}</blockquote> : null}
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
         </div>
       </div>
     </article>
@@ -1748,7 +1823,7 @@ function PhotoWall({ photos }) {
   );
 }
 
-function MessageBoard({ initialMessages = [] }) {
+function MessageBoard({ initialMessages = [], intro = '' }) {
   const [messages, setMessages] = useState(initialMessages);
   const [form, setForm] = useState({ author: '', content: '' });
 
@@ -1764,7 +1839,7 @@ function MessageBoard({ initialMessages = [] }) {
       <div className="section-head">
         <span>Message</span>
         <h2>留言板</h2>
-        <p>路过也好，常来也好，留句话再走吧。</p>
+        <p>{intro || '路过也好，常来也好，留句话再走吧。'}</p>
       </div>
       <form className="message-form" onSubmit={submit}>
         <input value={form.author} onChange={(event) => setForm({ ...form, author: event.target.value })} placeholder="你的名字" />
@@ -1792,11 +1867,26 @@ function getStudioGreeting(date = new Date()) {
   return '深夜暗房时段 · 慢下来写几行字';
 }
 
+const VALID_ADMIN_TABS = ['analytics', 'articles', 'categories', 'albums', 'library', 'messages', 'settings', 'backup'];
+
+function readInitialAdminTab() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const t = params.get('tab');
+    return VALID_ADMIN_TABS.includes(t) ? t : 'analytics';
+  } catch {
+    return 'analytics';
+  }
+}
+
 function AdminApp({ navigate }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState('analytics');
+  const [tab, setTab] = useState(readInitialAdminTab);
+  const [tabIntent, setTabIntent] = useState(null);
+  const [overview, setOverview] = useState(null);
+  const [toasts, setToasts] = useState([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [clock, setClock] = useState(() => new Date());
   const [studioMode, setStudioMode] = useState(() => {
@@ -1807,12 +1897,34 @@ function AdminApp({ navigate }) {
     }
   });
 
+  const notify = useCallback((text, tone = 'info') => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-3), { id, text, tone }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((item) => item.id !== id));
+    }, 3800);
+  }, []);
+
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const refreshOverview = useCallback(() => {
+    api('/admin/overview')
+      .then((res) => setOverview(res.overview || null))
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
     api('/admin/me')
       .then((result) => setUser(result.user))
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    if (user) refreshOverview();
+  }, [user, refreshOverview]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(new Date()), 30000);
@@ -1830,27 +1942,58 @@ function AdminApp({ navigate }) {
   async function logout() {
     await api('/admin/logout', { method: 'POST' });
     setUser(null);
+    setOverview(null);
   }
 
-  function selectTab(key) {
-    setTab(key);
+  const selectTab = useCallback((key, intent = null) => {
+    const next = VALID_ADMIN_TABS.includes(key) ? key : 'analytics';
+    setTab(next);
+    setTabIntent(intent);
     setMenuOpen(false);
-  }
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', next);
+      window.history.replaceState(null, '', `${url.pathname}${url.search}`);
+    } catch {
+      // Ignore URL update errors in test environments.
+    }
+  }, []);
+
+  const clearIntent = useCallback(() => setTabIntent(null), []);
 
   if (loading) return <Loading label="正在进入策展工作室" />;
   if (!user) return <LoginView onLogin={setUser} error={error} setError={setError} navigate={navigate} />;
 
-  const tabs = [
-    { key: 'analytics', code: '01', Icon: BarChart3, label: '数据概览', hint: '访问、内容与地区' },
-    { key: 'articles', code: '02', Icon: FileText, label: '文章管理', hint: 'Markdown 与发布状态' },
-    { key: 'categories', code: '03', Icon: Layers, label: '分类管理', hint: '主题入口与归档' },
-    { key: 'albums', code: '04', Icon: Camera, label: '相册管理', hint: '照片、文件夹与时间线' },
-    { key: 'messages', code: '05', Icon: MessageSquare, label: '留言评论', hint: '回复访客互动' },
-    { key: 'library', code: '06', Icon: Calendar, label: '生活内容', hint: '短记、年度、作品与旅行' },
-    { key: 'backup', code: '07', Icon: Save, label: '数据备份', hint: '导出文字、历史与照片' },
-    { key: 'settings', code: '08', Icon: Settings, label: '站点设置', hint: '首页文案与格言' }
+  const unrepliedCount = (overview?.badges?.unrepliedComments || 0) + (overview?.badges?.unrepliedMessages || 0);
+  const draftCount = overview?.badges?.draftArticles || 0;
+
+  const navGroups = [
+    {
+      title: '策展总览',
+      items: [
+        { key: 'analytics', code: '01', Icon: BarChart3, label: '数据概览', hint: '待办、AI 引擎与访问' },
+      ],
+    },
+    {
+      title: '馆藏内容',
+      items: [
+        { key: 'articles', code: '02', Icon: FileText, label: '文章管理', hint: '双栏编辑与快速状态', badge: draftCount, badgeMuted: true },
+        { key: 'categories', code: '03', Icon: Layers, label: '分类管理', hint: '主题入口与文章统计' },
+        { key: 'albums', code: '04', Icon: Camera, label: '相册管理', hint: '封面直传与批量预览' },
+        { key: 'library', code: '05', Icon: Calendar, label: '生活内容', hint: '短记、年度、作品与旅行' },
+      ],
+    },
+    {
+      title: '互动与配置',
+      items: [
+        { key: 'messages', code: '06', Icon: MessageSquare, label: '留言评论', hint: '原地回复访客互动', badge: unrepliedCount },
+        { key: 'settings', code: '07', Icon: Settings, label: '展馆配置', hint: '开关、文案、广播与关于我' },
+        { key: 'backup', code: '08', Icon: Save, label: '备份体检', hint: '存储体检与完整导出' },
+      ],
+    },
   ];
-  const activeTab = tabs.find((item) => item.key === tab) || tabs[0];
+  const allTabs = navGroups.flatMap((g) => g.items);
+  const activeTab = allTabs.find((item) => item.key === tab) || allTabs[0];
   const clockLabel = `${clock.getFullYear()}.${String(clock.getMonth() + 1).padStart(2, '0')}.${String(clock.getDate()).padStart(2, '0')} ${String(clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}`;
 
   return (
@@ -1871,19 +2014,27 @@ function AdminApp({ navigate }) {
 
         <div className="studio-live-badge">
           <i aria-hidden="true" />
-          <span>ONLINE · 馆长中控台</span>
+          <span>ONLINE · 馆长中控台 2.0</span>
         </div>
 
         <nav className={`admin-nav ${menuOpen ? 'is-open' : ''}`} aria-label="后台导航">
-          {tabs.map(({ key, code, Icon, label, hint }) => (
-            <button key={key} className={tab === key ? 'active' : ''} onClick={() => selectTab(key)}>
-              <span className="studio-nav-code">{code}</span>
-              <Icon size={17} />
-              <span>
-                <strong>{label}</strong>
-                <small>{hint}</small>
-              </span>
-            </button>
+          {navGroups.map((group) => (
+            <div className="studio-nav-group" key={group.title}>
+              <div className="studio-nav-group-label">{group.title}</div>
+              {group.items.map(({ key, code, Icon, label, hint, badge, badgeMuted }) => (
+                <button key={key} className={tab === key ? 'active' : ''} onClick={() => selectTab(key)}>
+                  <span className="studio-nav-code">{code}</span>
+                  <Icon size={16} />
+                  <span className="studio-nav-copy">
+                    <strong>{label}</strong>
+                    <small>{hint}</small>
+                  </span>
+                  {badge > 0 ? (
+                    <span className={`studio-nav-badge ${badgeMuted ? 'is-muted' : ''}`}>{badge}</span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
 
@@ -1905,11 +2056,19 @@ function AdminApp({ navigate }) {
             {menuOpen ? <X size={19} /> : <Menu size={19} />}
           </button>
           <div>
-            <span>{activeTab.label}</span>
-            <strong>Museum Curator Studio</strong>
+            <span>DESK {activeTab.code}</span>
+            <strong>{activeTab.label}</strong>
           </div>
+          <button
+            type="button"
+            className="admin-home-button"
+            aria-label={studioMode === 'paper' ? '切换到深夜暗房模式' : '切换到暖纸工作室模式'}
+            onClick={() => setStudioMode((m) => (m === 'paper' ? 'darkroom' : 'paper'))}
+          >
+            {studioMode === 'paper' ? <Moon size={16} /> : <Sun size={16} />}
+          </button>
           <button className="admin-home-button" aria-label="返回前台" onClick={() => navigate('/')}>
-            <Home size={18} />
+            <Home size={17} />
           </button>
         </header>
 
@@ -1937,16 +2096,83 @@ function AdminApp({ navigate }) {
         </header>
 
         <section className="admin-main">
-          {tab === 'analytics' && <AdminAnalyticsPanel />}
-          {tab === 'articles' && <AdminArticlesPanel />}
-          {tab === 'categories' && <AdminCategoriesPanel />}
-          {tab === 'albums' && <AdminAlbumsPanel />}
-          {tab === 'messages' && <AdminEngagement />}
-          {tab === 'settings' && <AdminSettings />}
-          {tab === 'library' && <AdminLibrary />}
-          {tab === 'backup' && <BackupPanel />}
+          {tab === 'analytics' && (
+            <DashboardOverview
+              overview={overview}
+              onJumpTab={selectTab}
+              onRefreshOverview={refreshOverview}
+              notify={notify}
+              AdminSection={AdminSection}
+              AdminTrendChart={AdminTrendChart}
+              AdminBarChart={AdminBarChart}
+              ContentCompositionChart={ContentCompositionChart}
+            />
+          )}
+          {tab === 'articles' && (
+            <ArticlesWorkbench
+              initialIntent={tabIntent}
+              onClearIntent={clearIntent}
+              onChanged={refreshOverview}
+              notify={notify}
+              AdminSection={AdminSection}
+              AdminToolbar={AdminToolbar}
+              AdminModal={AdminModal}
+              IconButton={IconButton}
+            />
+          )}
+          {tab === 'categories' && (
+            <CategoriesStudio
+              onJumpTab={selectTab}
+              onChanged={refreshOverview}
+              notify={notify}
+              AdminSection={AdminSection}
+              AdminToolbar={AdminToolbar}
+              AdminModal={AdminModal}
+              IconButton={IconButton}
+            />
+          )}
+          {tab === 'albums' && (
+            <AlbumsCurator
+              initialIntent={tabIntent}
+              onClearIntent={clearIntent}
+              onChanged={refreshOverview}
+              notify={notify}
+              AdminSection={AdminSection}
+              AdminToolbar={AdminToolbar}
+              AdminModal={AdminModal}
+              IconButton={IconButton}
+            />
+          )}
+          {tab === 'messages' && (
+            <EngagementInbox
+              initialIntent={tabIntent}
+              onClearIntent={clearIntent}
+              onChanged={refreshOverview}
+              notify={notify}
+              AdminSection={AdminSection}
+            />
+          )}
+          {tab === 'settings' && (
+            <CuratorSettingsCenter
+              overview={overview}
+              notify={notify}
+              AdminSection={AdminSection}
+              IconButton={IconButton}
+            />
+          )}
+          {tab === 'library' && <AdminLibrary notify={notify} onChanged={refreshOverview} />}
+          {tab === 'backup' && (
+            <SystemBackupCenter
+              overview={overview}
+              onRefreshOverview={refreshOverview}
+              notify={notify}
+              AdminSection={AdminSection}
+            />
+          )}
         </section>
       </div>
+
+      <StudioToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 }
@@ -2036,235 +2262,6 @@ function LoginView({ onLogin, error, setError, navigate }) {
   );
 }
 
-function AdminAnalytics() {
-  const { loading, error, data } = usePageData(() => api('/admin/analytics'), []);
-  if (loading) return <Loading label="正在统计访问数据" />;
-  if (error) return <ErrorView message={error} />;
-  const analytics = data.analytics;
-  const cards = [
-    ['请求量', analytics.totalRequests],
-    ['访客', analytics.uniqueVisitors],
-    ['今日请求', analytics.todayRequests],
-    ['文章', analytics.articleCount],
-    ['照片', analytics.photoCount],
-    ['留言', analytics.messageCount]
-  ];
-
-  return (
-    <AdminSection title="数据概览" subtitle="请求量、访客、国家、省份和最近 50 条访问记录。">
-      <div className="stats-grid">
-        {cards.map(([label, value]) => (
-          <div className="stat-card" key={label}>
-            <span>{label}</span>
-            <strong>{value}</strong>
-          </div>
-        ))}
-      </div>
-      <div className="admin-columns">
-        <DataTable title="最近访问" rows={analytics.recentVisits} columns={['ip', 'country', 'province', 'path', 'createdAt']} />
-        <DataTable title="省份排行" rows={analytics.provinceStats} columns={['province', 'count']} />
-      </div>
-    </AdminSection>
-  );
-}
-
-function AdminArticles() {
-  const empty = { title: '', subtitle: '', slug: '', coverUrl: '', categoryId: '', excerpt: '', content: '# 标题\n\n正文内容', recommended: false, status: 'published' };
-  const [form, setForm] = useState(empty);
-  const [editingId, setEditingId] = useState('');
-  const [refresh, setRefresh] = useState(0);
-  const { data } = usePageData(async () => {
-    const [articles, categories] = await Promise.all([api('/admin/articles'), api('/admin/categories')]);
-    return { articles: articles.articles, categories: categories.categories };
-  }, [refresh]);
-
-  async function save(event) {
-    event.preventDefault();
-    await api(editingId ? `/admin/articles/${editingId}` : '/admin/articles', {
-      method: editingId ? 'PUT' : 'POST',
-      body: form
-    });
-    setForm(empty);
-    setEditingId('');
-    setRefresh((value) => value + 1);
-  }
-
-  async function uploadCover(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const fd = new FormData();
-    fd.append('file', file);
-    const result = await api('/admin/uploads', { method: 'POST', body: fd });
-    setForm({ ...form, coverUrl: result.url });
-  }
-
-  async function remove(id) {
-    if (!window.confirm('确定删除这篇文章吗？')) return;
-    await api(`/admin/articles/${id}`, { method: 'DELETE' });
-    setRefresh((value) => value + 1);
-  }
-
-  return (
-    <AdminSection title="文章管理" subtitle="编辑 Markdown 正文，设置标题、封面、小标题、分类和推荐。">
-      <form className="admin-form" onSubmit={save}>
-        <input value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder="标题" required />
-        <input value={form.subtitle} onChange={(event) => setForm({ ...form, subtitle: event.target.value })} placeholder="小标题" />
-        <input value={form.slug} onChange={(event) => setForm({ ...form, slug: event.target.value })} placeholder="URL Slug" />
-        <select value={form.categoryId} onChange={(event) => setForm({ ...form, categoryId: event.target.value })}>
-          <option value="">未分类</option>
-          {(data?.categories || []).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-        </select>
-        <div className="inline-fields">
-          <label><input type="checkbox" checked={form.recommended} onChange={(event) => setForm({ ...form, recommended: event.target.checked })} />推荐</label>
-          <select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}>
-            <option value="published">发布</option>
-            <option value="draft">草稿</option>
-          </select>
-          <label className="file-button"><Upload size={17} />上传封面<input type="file" accept="image/*" onChange={uploadCover} /></label>
-        </div>
-        <input value={form.coverUrl} onChange={(event) => setForm({ ...form, coverUrl: event.target.value })} placeholder="封面 URL" />
-        <input value={form.excerpt} onChange={(event) => setForm({ ...form, excerpt: event.target.value })} placeholder="摘要" />
-        <textarea className="markdown-editor" value={form.content} onChange={(event) => setForm({ ...form, content: event.target.value })} />
-        <IconButton icon={Save}>{editingId ? '保存修改' : '新增文章'}</IconButton>
-      </form>
-      <div className="admin-list">
-        {(data?.articles || []).map((article) => (
-          <div className="admin-row" key={article.id}>
-            <div>
-              <strong>{article.title}</strong>
-              <span>{article.categoryName} · {article.status} · {article.recommended ? '推荐' : '普通'} · {article.aiReview?.status === 'ready' ? '已点评' : '待点评'}</span>
-            </div>
-            <div className="row-actions">
-              <button onClick={() => { setEditingId(article.id); setForm({ ...empty, ...article }); }}><Edit3 size={17} /></button>
-              <button onClick={() => remove(article.id)}><Trash2 size={17} /></button>
-            </div>
-          </div>
-        ))}
-      </div>
-    </AdminSection>
-  );
-}
-
-function AdminCategories() {
-  const [form, setForm] = useState({ name: '', slug: '', description: '' });
-  const [editingId, setEditingId] = useState('');
-  const [refresh, setRefresh] = useState(0);
-  const { data } = usePageData(() => api('/admin/categories'), [refresh]);
-
-  async function save(event) {
-    event.preventDefault();
-    await api(editingId ? `/admin/categories/${editingId}` : '/admin/categories', {
-      method: editingId ? 'PUT' : 'POST',
-      body: form
-    });
-    setForm({ name: '', slug: '', description: '' });
-    setEditingId('');
-    setRefresh((value) => value + 1);
-  }
-
-  async function remove(id) {
-    if (!window.confirm('确定删除这个分类吗？相关文章会变成未分类。')) return;
-    await api(`/admin/categories/${id}`, { method: 'DELETE' });
-    setRefresh((value) => value + 1);
-  }
-
-  return (
-    <AdminSection title="分类管理" subtitle="文章可按分类聚合展示，也可在首页进入分类。">
-      <form className="admin-form compact-form" onSubmit={save}>
-        <input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="分类名称" required />
-        <input value={form.slug} onChange={(event) => setForm({ ...form, slug: event.target.value })} placeholder="Slug" />
-        <input value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="描述" />
-        <IconButton icon={Plus}>{editingId ? '保存分类' : '新增分类'}</IconButton>
-      </form>
-      <div className="admin-list">
-        {(data?.categories || []).map((category) => (
-          <div className="admin-row" key={category.id}>
-            <div><strong>{category.name}</strong><span>{category.slug} · {category.description}</span></div>
-            <div className="row-actions">
-              <button onClick={() => { setEditingId(category.id); setForm(category); }}><Edit3 size={17} /></button>
-              <button onClick={() => remove(category.id)}><Trash2 size={17} /></button>
-            </div>
-          </div>
-        ))}
-      </div>
-    </AdminSection>
-  );
-}
-
-function AdminAlbums() {
-  const [albumForm, setAlbumForm] = useState({ title: '', folder: '', description: '', coverUrl: '' });
-  const [photoForm, setPhotoForm] = useState({ albumId: '', title: '', caption: '', imageUrl: '', shotAt: new Date().toISOString().slice(0, 10) });
-  const [refresh, setRefresh] = useState(0);
-  const { data } = usePageData(() => api('/admin/albums'), [refresh]);
-
-  async function saveAlbum(event) {
-    event.preventDefault();
-    await api('/admin/albums', { method: 'POST', body: albumForm });
-    setAlbumForm({ title: '', folder: '', description: '', coverUrl: '' });
-    setRefresh((value) => value + 1);
-  }
-
-  async function uploadPhoto(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const fd = new FormData();
-    fd.append('file', file);
-    const result = await api('/admin/uploads', { method: 'POST', body: fd });
-    setPhotoForm({ ...photoForm, imageUrl: result.url });
-  }
-
-  async function savePhoto(event) {
-    event.preventDefault();
-    await api('/admin/photos', { method: 'POST', body: photoForm });
-    setPhotoForm({ albumId: photoForm.albumId, title: '', caption: '', imageUrl: '', shotAt: new Date().toISOString().slice(0, 10) });
-    setRefresh((value) => value + 1);
-  }
-
-  async function removePhoto(id) {
-    await api(`/admin/photos/${id}`, { method: 'DELETE' });
-    setRefresh((value) => value + 1);
-  }
-
-  return (
-    <AdminSection title="相册管理" subtitle="按文件夹建立相簿，照片还能按拍摄日期自动形成时间墙。">
-      <form className="admin-form compact-form" onSubmit={saveAlbum}>
-        <input value={albumForm.title} onChange={(event) => setAlbumForm({ ...albumForm, title: event.target.value })} placeholder="相簿名" required />
-        <input value={albumForm.folder} onChange={(event) => setAlbumForm({ ...albumForm, folder: event.target.value })} placeholder="文件夹标识" />
-        <input value={albumForm.description} onChange={(event) => setAlbumForm({ ...albumForm, description: event.target.value })} placeholder="描述" />
-        <input value={albumForm.coverUrl} onChange={(event) => setAlbumForm({ ...albumForm, coverUrl: event.target.value })} placeholder="封面 URL" />
-        <IconButton icon={Folder}>新增相簿</IconButton>
-      </form>
-      <form className="admin-form compact-form" onSubmit={savePhoto}>
-        <select value={photoForm.albumId} onChange={(event) => setPhotoForm({ ...photoForm, albumId: event.target.value })} required>
-          <option value="">选择相簿</option>
-          {(data?.albums || []).map((album) => <option key={album.id} value={album.id}>{album.title}</option>)}
-        </select>
-        <input value={photoForm.title} onChange={(event) => setPhotoForm({ ...photoForm, title: event.target.value })} placeholder="照片标题" required />
-        <input type="date" value={photoForm.shotAt} onChange={(event) => setPhotoForm({ ...photoForm, shotAt: event.target.value })} />
-        <label className="file-button"><ImagePlus size={17} />上传照片<input type="file" accept="image/*" onChange={uploadPhoto} /></label>
-        <input value={photoForm.imageUrl} onChange={(event) => setPhotoForm({ ...photoForm, imageUrl: event.target.value })} placeholder="照片 URL" required />
-        <input value={photoForm.caption} onChange={(event) => setPhotoForm({ ...photoForm, caption: event.target.value })} placeholder="说明" />
-        <IconButton icon={Plus}>新增照片</IconButton>
-      </form>
-      <div className="admin-list">
-        {(data?.albums || []).map((album) => (
-          <div className="album-admin" key={album.id}>
-            <h3>{album.title}</h3>
-            <div className="mini-photo-grid">
-              {(album.photos || []).map((photo) => (
-                <figure key={photo.id}>
-                  <img src={photo.imageUrl} alt={photo.title} />
-                  <button onClick={() => removePhoto(photo.id)}><Trash2 size={16} /></button>
-                </figure>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </AdminSection>
-  );
-}
-
 function AdminToolbar({ meta, children }) {
   return (
     <div className="admin-toolbar">
@@ -2303,52 +2300,6 @@ function AdminModal({ open, title, subtitle, children, onClose, size = '' }) {
         <div className="admin-modal-body">{children}</div>
       </div>
     </div>
-  );
-}
-
-function AdminAnalyticsPanel() {
-  const { loading, error, data } = usePageData(() => api('/admin/analytics'), []);
-  if (loading) return <Loading label="正在统计访问数据" />;
-  if (error) return <ErrorView message={error} />;
-
-  const analytics = data.analytics;
-  const cards = [
-    ['请求量', analytics.totalRequests],
-    ['访客', analytics.uniqueVisitors],
-    ['今日请求', analytics.todayRequests],
-    ['文章', analytics.articleCount],
-    ['照片', analytics.photoCount],
-    ['留言', analytics.messageCount]
-  ];
-
-  return (
-    <AdminSection title="数据概览" subtitle="请求量、访客、国家、省份和最近 50 条访问记录。">
-      <div className="stats-grid">
-        {cards.map(([label, value]) => (
-          <div className="stat-card" key={label}>
-            <span>{label}</span>
-            <strong>{value}</strong>
-          </div>
-        ))}
-      </div>
-
-      <div className="analytics-visual-grid">
-        <AdminTrendChart rows={analytics.requestTrend || []} />
-        <AdminBarChart title="省份访问排行" rows={(analytics.provinceStats || []).slice(0, 8)} labelKey="province" valueKey="count" />
-        <ContentCompositionChart
-          rows={[
-            { label: '文章', value: analytics.articleCount, tone: 'primary' },
-            { label: '照片', value: analytics.photoCount, tone: 'info' },
-            { label: '留言', value: analytics.messageCount, tone: 'danger' }
-          ]}
-        />
-      </div>
-
-      <div className="admin-columns">
-        <DataTable title="最近访问" rows={analytics.recentVisits || []} columns={['ip', 'country', 'province', 'path', 'createdAt']} />
-        <DataTable title="热门路径" rows={analytics.topPaths || []} columns={['path', 'count']} />
-      </div>
-    </AdminSection>
   );
 }
 
@@ -2425,521 +2376,10 @@ function ContentCompositionChart({ rows }) {
   );
 }
 
-function AdminArticlesPanel() {
-  const empty = { title: '', subtitle: '', slug: '', coverUrl: '', categoryId: '', excerpt: '', content: '# 标题\n\n正文内容', recommended: false, status: 'draft', visibility: 'private', year: '' };
-  const [form, setForm] = useState(empty);
-  const [editingId, setEditingId] = useState('');
-  const [modalMode, setModalMode] = useState('');
-  const [refresh, setRefresh] = useState(0);
-  const [saveError, setSaveError] = useState('');
-  const [saving, setSaving] = useState(false);
-  const { loading, error, data } = usePageData(async () => {
-    const [articles, categories] = await Promise.all([api('/admin/articles'), api('/admin/categories')]);
-    return { articles: articles.articles, categories: categories.categories };
-  }, [refresh]);
-  const articles = data?.articles || [];
-  const categories = data?.categories || [];
-
-  function closeModal() {
-    setModalMode('');
-    setEditingId('');
-    setForm(empty);
-  }
-
-  function openCreate() {
-    setForm(empty);
-    setEditingId('');
-    setModalMode('create');
-  }
-
-  function openEdit(article) {
-    setForm({ ...empty, ...article, categoryId: article.categoryId || '', visibility: article.visibility || 'public' });
-    setEditingId(article.id);
-    setModalMode('edit');
-  }
-
-  async function save(event) {
-    event.preventDefault();
-    setSaving(true); setSaveError('');
-    try { await api(editingId ? `/admin/articles/${editingId}` : '/admin/articles', {
-      method: editingId ? 'PUT' : 'POST',
-      body: form
-    });
-    await discardWorkingCopy(`article-${editingId || 'new'}`);
-    closeModal();
-    setRefresh((value) => value + 1);
-    } catch (error) { setSaveError(error.message); } finally { setSaving(false); }
-  }
-
-  async function uploadCover(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const fd = new FormData();
-    fd.append('file', file);
-    const result = await api('/admin/uploads', { method: 'POST', body: fd });
-    setForm((current) => ({ ...current, coverUrl: result.url }));
-  }
-
-  async function remove(id) {
-    if (!window.confirm('确定删除这篇文章吗？')) return;
-    await api(`/admin/articles/${id}`, { method: 'DELETE' });
-    setRefresh((value) => value + 1);
-  }
-
-  if (loading) return <Loading label="正在加载文章列表" />;
-  if (error) return <ErrorView message={error} />;
-
-  return (
-    <AdminSection title="文章管理" subtitle="默认先看列表，新增和编辑都在弹窗中完成。">
-      <AdminToolbar meta={`${articles.length} 篇文章`}>
-        <IconButton icon={Plus} onClick={openCreate}>新增文章</IconButton>
-      </AdminToolbar>
-
-      <div className="admin-list list-first">
-        {articles.map((article) => (
-          <div className="admin-row" key={article.id}>
-            <div>
-              <strong>{article.title}</strong>
-              <span>{article.categoryName} · {article.status} · {article.visibility === 'private' ? '仅自己' : '公开'} · {article.recommended ? '推荐' : '普通'} · {article.aiReview?.status === 'ready' ? '已点评' : '待点评'}</span>
-            </div>
-            <div className="row-actions">
-              <button type="button" aria-label="编辑文章" onClick={() => openEdit(article)}><Edit3 size={17} /></button>
-              <button type="button" aria-label="删除文章" onClick={() => remove(article.id)}><Trash2 size={17} /></button>
-            </div>
-          </div>
-        ))}
-        {articles.length === 0 ? <EmptyState text="还没有文章，点击右上角新增。" /> : null}
-      </div>
-
-      <AdminModal open={Boolean(modalMode)} title={editingId ? '编辑文章' : '新增文章'} subtitle="标题、Slug、分类和正文可一次维护。" size="wide" onClose={closeModal}>
-        <form className="admin-form admin-modal-form" onSubmit={save}>
-          <DraftKeeper key={editingId || 'new'} draftKey={`article-${editingId || 'new'}`} form={form} onRestore={setForm} />
-          <p role="alert">{saveError}</p><ArticleOptions form={form} setForm={setForm} />
-          <RevisionHistory articleId={editingId} onRestore={revision => setForm({ ...empty, ...revision })} />
-          <input value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder="标题" required />
-          <input value={form.subtitle} onChange={(event) => setForm({ ...form, subtitle: event.target.value })} placeholder="小标题" />
-          <input value={form.slug} onChange={(event) => setForm({ ...form, slug: event.target.value })} placeholder="URL Slug" />
-          <select value={form.categoryId} onChange={(event) => setForm({ ...form, categoryId: event.target.value })}>
-            <option value="">未分类</option>
-            {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-          </select>
-          <div className="inline-fields">
-            <label><input type="checkbox" checked={form.recommended} onChange={(event) => setForm({ ...form, recommended: event.target.checked })} />推荐</label>
-            <select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}>
-              <option value="published">发布</option>
-              <option value="draft">草稿</option>
-            </select>
-            <label className="file-button"><Upload size={17} />上传封面<input type="file" accept="image/*" onChange={uploadCover} /></label>
-          </div>
-          <input value={form.coverUrl} onChange={(event) => setForm({ ...form, coverUrl: event.target.value })} placeholder="封面 URL" />
-          <input value={form.excerpt} onChange={(event) => setForm({ ...form, excerpt: event.target.value })} placeholder="摘要" />
-          <textarea className="markdown-editor" value={form.content} onChange={(event) => setForm({ ...form, content: event.target.value })} />
-          <div className="modal-actions">
-            <button className="admin-secondary-button" type="button" onClick={closeModal}>取消</button>
-            <IconButton icon={Save} disabled={saving}>{saving ? '正在保存…' : editingId ? '保存修改' : '新增文章'}</IconButton>
-          </div>
-        </form>
-      </AdminModal>
-    </AdminSection>
-  );
-}
-
-function AdminCategoriesPanel() {
-  const empty = { name: '', slug: '', description: '' };
-  const [form, setForm] = useState(empty);
-  const [editingId, setEditingId] = useState('');
-  const [modalMode, setModalMode] = useState('');
-  const [refresh, setRefresh] = useState(0);
-  const { loading, error, data } = usePageData(() => api('/admin/categories'), [refresh]);
-  const categories = data?.categories || [];
-
-  function closeModal() {
-    setModalMode('');
-    setEditingId('');
-    setForm(empty);
-  }
-
-  function openCreate() {
-    setForm(empty);
-    setEditingId('');
-    setModalMode('create');
-  }
-
-  function openEdit(category) {
-    setForm({ ...empty, ...category });
-    setEditingId(category.id);
-    setModalMode('edit');
-  }
-
-  async function save(event) {
-    event.preventDefault();
-    await api(editingId ? `/admin/categories/${editingId}` : '/admin/categories', {
-      method: editingId ? 'PUT' : 'POST',
-      body: form
-    });
-    closeModal();
-    setRefresh((value) => value + 1);
-  }
-
-  async function remove(id) {
-    if (!window.confirm('确定删除这个分类吗？相关文章会变成未分类。')) return;
-    await api(`/admin/categories/${id}`, { method: 'DELETE' });
-    setRefresh((value) => value + 1);
-  }
-
-  if (loading) return <Loading label="正在加载分类列表" />;
-  if (error) return <ErrorView message={error} />;
-
-  return (
-    <AdminSection title="分类管理" subtitle="默认展示分类列表，新增和编辑使用同一个弹窗。">
-      <AdminToolbar meta={`${categories.length} 个分类`}>
-        <IconButton icon={Plus} onClick={openCreate}>新增分类</IconButton>
-      </AdminToolbar>
-
-      <div className="admin-list list-first">
-        {categories.map((category) => (
-          <div className="admin-row" key={category.id}>
-            <div><strong>{category.name}</strong><span>{category.slug} · {category.description || '暂无描述'}</span></div>
-            <div className="row-actions">
-              <button type="button" aria-label="编辑分类" onClick={() => openEdit(category)}><Edit3 size={17} /></button>
-              <button type="button" aria-label="删除分类" onClick={() => remove(category.id)}><Trash2 size={17} /></button>
-            </div>
-          </div>
-        ))}
-        {categories.length === 0 ? <EmptyState text="还没有分类，点击右上角新增。" /> : null}
-      </div>
-
-      <AdminModal open={Boolean(modalMode)} title={editingId ? '编辑分类' : '新增分类'} subtitle="填写分类名、Slug 和描述。" onClose={closeModal}>
-        <form className="admin-form admin-modal-form" onSubmit={save}>
-          <input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="分类名称" required />
-          <input value={form.slug} onChange={(event) => setForm({ ...form, slug: event.target.value })} placeholder="Slug" />
-          <input value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="描述" />
-          <div className="modal-actions">
-            <button className="admin-secondary-button" type="button" onClick={closeModal}>取消</button>
-            <IconButton icon={Save}>{editingId ? '保存分类' : '新增分类'}</IconButton>
-          </div>
-        </form>
-      </AdminModal>
-    </AdminSection>
-  );
-}
-
-function AdminAlbumsPanel() {
-  const emptyAlbum = { title: '', folder: '', description: '', coverUrl: '', visibility: 'private' };
-  const emptyPhoto = { albumId: '', title: '', caption: '', imageUrl: '', shotAt: new Date().toISOString().slice(0, 10) };
-  const [albumForm, setAlbumForm] = useState(emptyAlbum);
-  const [photoForm, setPhotoForm] = useState(emptyPhoto);
-  const [editingAlbumId, setEditingAlbumId] = useState('');
-  const [editingPhotoId, setEditingPhotoId] = useState('');
-  const [modalMode, setModalMode] = useState('');
-  const [selectedPhotoFiles, setSelectedPhotoFiles] = useState([]);
-  const [refresh, setRefresh] = useState(0);
-  const { loading, error, data } = usePageData(() => api('/admin/albums'), [refresh]);
-  const albums = data?.albums || [];
-
-  function closeModal() {
-    setModalMode('');
-    setAlbumForm(emptyAlbum);
-    setPhotoForm((current) => ({ ...emptyPhoto, albumId: current.albumId }));
-    setEditingAlbumId('');
-    setEditingPhotoId('');
-    setSelectedPhotoFiles([]);
-  }
-
-  function openAlbumCreate() {
-    setAlbumForm(emptyAlbum);
-    setEditingAlbumId('');
-    setModalMode('album');
-  }
-
-  function openAlbumEdit(album) {
-    setAlbumForm({ ...emptyAlbum, ...album, visibility: album.visibility || 'public' });
-    setEditingAlbumId(album.id);
-    setModalMode('album');
-  }
-
-  function openPhotoCreate(albumId = photoForm.albumId) {
-    setPhotoForm({ ...emptyPhoto, albumId: albumId || '' });
-    setEditingPhotoId('');
-    setSelectedPhotoFiles([]);
-    setModalMode('photo');
-  }
-
-  function openPhotoEdit(photo) {
-    setPhotoForm({ ...emptyPhoto, ...photo, albumId: photo.albumId || '' });
-    setEditingPhotoId(photo.id);
-    setSelectedPhotoFiles([]);
-    setModalMode('photo');
-  }
-
-  async function saveAlbum(event) {
-    event.preventDefault();
-    await api(editingAlbumId ? `/admin/albums/${editingAlbumId}` : '/admin/albums', {
-      method: editingAlbumId ? 'PUT' : 'POST',
-      body: albumForm
-    });
-    closeModal();
-    setRefresh((value) => value + 1);
-  }
-
-  function choosePhotoFiles(event) {
-    const files = Array.from(event.target.files || []);
-    setSelectedPhotoFiles(files.map((file) => ({
-      file,
-      title: titleFromFile(file.name),
-      caption: ''
-    })));
-  }
-
-  function updateSelectedPhoto(index, patch) {
-    setSelectedPhotoFiles((files) => files.map((item, itemIndex) => (
-      itemIndex === index ? { ...item, ...patch } : item
-    )));
-  }
-
-  async function uploadSinglePhoto(file) {
-    const fd = new FormData();
-    fd.append('file', file);
-    return api('/admin/uploads', { method: 'POST', body: fd });
-  }
-
-  async function savePhoto(event) {
-    event.preventDefault();
-    if (editingPhotoId) {
-      await api(`/admin/photos/${editingPhotoId}`, { method: 'PUT', body: photoForm });
-    } else if (selectedPhotoFiles.length > 0) {
-      await Promise.all(selectedPhotoFiles.map(async (item) => {
-        const uploaded = await uploadSinglePhoto(item.file);
-        return api('/admin/photos', {
-          method: 'POST',
-          body: {
-            albumId: photoForm.albumId,
-            shotAt: photoForm.shotAt,
-            imageUrl: uploaded.url,
-            title: item.title || titleFromFile(item.file.name),
-            caption: item.caption
-          }
-        });
-      }));
-    } else {
-      await api('/admin/photos', { method: 'POST', body: photoForm });
-    }
-    closeModal();
-    setRefresh((value) => value + 1);
-  }
-
-  async function removeAlbum(id) {
-    if (!window.confirm('确定删除这个相册吗？相册内照片也会删除。')) return;
-    await api(`/admin/albums/${id}`, { method: 'DELETE' });
-    setRefresh((value) => value + 1);
-  }
-
-  async function removePhoto(id) {
-    if (!window.confirm('确定删除这张照片吗？')) return;
-    await api(`/admin/photos/${id}`, { method: 'DELETE' });
-    setRefresh((value) => value + 1);
-  }
-
-  if (loading) return <Loading label="正在加载相册列表" />;
-  if (error) return <ErrorView message={error} />;
-
-  return (
-    <AdminSection title="相册管理" subtitle="默认查看相册和照片，新增内容从右上角进入弹窗。">
-      <AdminToolbar meta={`${albums.length} 个相册`}>
-        <IconButton icon={Folder} onClick={openAlbumCreate}>新增相册</IconButton>
-        <IconButton icon={ImagePlus} onClick={() => openPhotoCreate()}>新增照片</IconButton>
-      </AdminToolbar>
-
-      <div className="admin-list album-list-first">
-        {albums.map((album) => (
-          <div className="album-admin" key={album.id}>
-            <div className="album-admin-head">
-              <div>
-                <h3>{album.title}</h3>
-                <p>{album.folder} · {album.description || '暂无描述'}</p>
-              </div>
-              <div className="row-actions">
-                <button type="button" aria-label="给相册新增照片" onClick={() => openPhotoCreate(album.id)}><ImagePlus size={17} /></button>
-                <button type="button" aria-label="编辑相册" onClick={() => openAlbumEdit(album)}><Edit3 size={17} /></button>
-                <button type="button" aria-label="删除相册" onClick={() => removeAlbum(album.id)}><Trash2 size={17} /></button>
-              </div>
-            </div>
-            <div className="photo-admin-list">
-              {(album.photos || []).map((photo) => (
-                <div className="photo-admin-row" key={photo.id}>
-                  <img src={photo.imageUrl} alt={photo.title} />
-                  <div>
-                    <strong>{photo.title}</strong>
-                    <span>{photo.shotAt} · {photo.caption || '暂无说明'}</span>
-                  </div>
-                  <div className="row-actions">
-                    <button type="button" aria-label="编辑照片" onClick={() => openPhotoEdit(photo)}><Edit3 size={17} /></button>
-                    <button type="button" aria-label="删除照片" onClick={() => removePhoto(photo.id)}><Trash2 size={17} /></button>
-                  </div>
-                </div>
-              ))}
-              {(album.photos || []).length === 0 ? <EmptyState text="这个相册还没有照片。" /> : null}
-            </div>
-          </div>
-        ))}
-        {albums.length === 0 ? <EmptyState text="还没有相册，点击右上角新增。" /> : null}
-      </div>
-
-      <AdminModal open={modalMode === 'album'} title={editingAlbumId ? '编辑相册' : '新增相册'} subtitle="填写相册名、文件夹标识、描述和封面。" onClose={closeModal}>
-        <form className="admin-form admin-modal-form" onSubmit={saveAlbum}>
-          <VisibilitySelect value={albumForm.visibility} onChange={visibility => setAlbumForm({ ...albumForm, visibility })} />
-          <input value={albumForm.title} onChange={(event) => setAlbumForm({ ...albumForm, title: event.target.value })} placeholder="相册名" required />
-          <input value={albumForm.folder} onChange={(event) => setAlbumForm({ ...albumForm, folder: event.target.value })} placeholder="文件夹标识" />
-          <input value={albumForm.description} onChange={(event) => setAlbumForm({ ...albumForm, description: event.target.value })} placeholder="描述" />
-          <input value={albumForm.coverUrl} onChange={(event) => setAlbumForm({ ...albumForm, coverUrl: event.target.value })} placeholder="封面 URL" />
-          <div className="modal-actions">
-            <button className="admin-secondary-button" type="button" onClick={closeModal}>取消</button>
-            <IconButton icon={Save}>{editingAlbumId ? '保存相册' : '新增相册'}</IconButton>
-          </div>
-        </form>
-      </AdminModal>
-
-      <AdminModal open={modalMode === 'photo'} title={editingPhotoId ? '编辑照片' : '新增照片'} subtitle="可一次选择多张图片，并统一设置相册和日期。" size="wide" onClose={closeModal}>
-        <form className="admin-form admin-modal-form" onSubmit={savePhoto}>
-          <div className="photo-batch-top">
-            <select value={photoForm.albumId} onChange={(event) => setPhotoForm({ ...photoForm, albumId: event.target.value })} required>
-              <option value="">选择相册</option>
-              {albums.map((album) => <option key={album.id} value={album.id}>{album.title}</option>)}
-            </select>
-            <input type="date" value={photoForm.shotAt} onChange={(event) => setPhotoForm({ ...photoForm, shotAt: event.target.value })} />
-            {!editingPhotoId ? (
-              <label className="file-button"><ImagePlus size={17} />选择图片<input type="file" accept="image/*" multiple onChange={choosePhotoFiles} /></label>
-            ) : null}
-          </div>
-
-          {selectedPhotoFiles.length > 0 ? (
-            <div className="photo-batch-list">
-              {selectedPhotoFiles.map((item, index) => (
-                <div className="photo-batch-row" key={`${item.file.name}-${index}`}>
-                  <span>{item.file.name}</span>
-                  <input value={item.title} onChange={(event) => updateSelectedPhoto(index, { title: event.target.value })} placeholder="标题" />
-                  <input value={item.caption} onChange={(event) => updateSelectedPhoto(index, { caption: event.target.value })} placeholder="说明" />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <>
-              <input value={photoForm.title} onChange={(event) => setPhotoForm({ ...photoForm, title: event.target.value })} placeholder="照片标题" required />
-              <input value={photoForm.imageUrl} onChange={(event) => setPhotoForm({ ...photoForm, imageUrl: event.target.value })} placeholder="照片 URL" required />
-              <input value={photoForm.caption} onChange={(event) => setPhotoForm({ ...photoForm, caption: event.target.value })} placeholder="说明" />
-            </>
-          )}
-
-          <div className="modal-actions">
-            <button className="admin-secondary-button" type="button" onClick={closeModal}>取消</button>
-            <IconButton icon={Save}>{editingPhotoId ? '保存照片' : '新增照片'}</IconButton>
-          </div>
-        </form>
-      </AdminModal>
-    </AdminSection>
-  );
-}
-
 function formatShortDate(value) {
   if (!value) return '';
   const date = new Date(value);
   return `${date.getMonth() + 1}/${date.getDate()}`;
-}
-
-function titleFromFile(name) {
-  return String(name || '')
-    .replace(/\.[^.]+$/, '')
-    .replace(/[-_]+/g, ' ')
-    .trim() || '未命名照片';
-}
-
-function AdminEngagement() {
-  const [refresh, setRefresh] = useState(0);
-  const { data } = usePageData(async () => {
-    const [comments, messages] = await Promise.all([api('/admin/comments'), api('/admin/messages')]);
-    return { comments: comments.comments, messages: messages.messages };
-  }, [refresh]);
-
-  async function reply(kind, id) {
-    const value = window.prompt('输入回复内容');
-    if (!value) return;
-    await api(`/admin/${kind}/${id}/reply`, { method: 'PUT', body: { reply: value } });
-    setRefresh((next) => next + 1);
-  }
-
-  async function remove(kind, id) {
-    await api(`/admin/${kind}/${id}`, { method: 'DELETE' });
-    setRefresh((next) => next + 1);
-  }
-
-  return (
-    <AdminSection title="留言与评论" subtitle="查看用户留言和文章评论，并直接回复。">
-      <div className="admin-columns">
-        <EngagementList title="文章评论" kind="comments" rows={data?.comments || []} onReply={reply} onRemove={remove} />
-        <EngagementList title="首页留言" kind="messages" rows={data?.messages || []} onReply={reply} onRemove={remove} />
-      </div>
-    </AdminSection>
-  );
-}
-
-function EngagementList({ title, kind, rows, onReply, onRemove }) {
-  return (
-    <div className="engagement-list">
-      <h3>{title}</h3>
-      {rows.map((row) => (
-        <div className="engagement-item" key={row.id}>
-          <strong>{row.author}</strong>
-          <p>{row.content}</p>
-          {row.articleTitle ? <small>{row.articleTitle}</small> : null}
-          {row.reply ? <blockquote>{row.reply}</blockquote> : null}
-          <div className="row-actions">
-            <button onClick={() => onReply(kind, row.id)}><Reply size={16} /></button>
-            <button onClick={() => onRemove(kind, row.id)}><Trash2 size={16} /></button>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function AdminSettings() {
-  const [form, setForm] = useState({ siteTitle: '', heroSubtitle: '', ownerName: '', mottoes: '' });
-  const [message, setMessage] = useState('');
-
-  useEffect(() => {
-    api('/admin/settings').then((result) => {
-      const settings = result.settings;
-      setForm({
-        siteTitle: settings.siteTitle || '',
-        heroSubtitle: settings.heroSubtitle || '',
-        ownerName: settings.ownerName || '',
-        mottoes: (settings.mottoes || []).join('\n')
-      });
-    });
-  }, []);
-
-  async function save(event) {
-    event.preventDefault();
-    await api('/admin/settings', {
-      method: 'PUT',
-      body: { ...form, mottoes: form.mottoes.split('\n') }
-    });
-    setMessage('已保存');
-    setTimeout(() => setMessage(''), 1600);
-  }
-
-  return (
-    <AdminSection title="站点设置" subtitle="首页标题、副标题和渐隐人生格言都在这里维护。">
-      <form className="admin-form" onSubmit={save}>
-        <input value={form.siteTitle} onChange={(event) => setForm({ ...form, siteTitle: event.target.value })} placeholder="站点标题" />
-        <input value={form.ownerName} onChange={(event) => setForm({ ...form, ownerName: event.target.value })} placeholder="作者名" />
-        <textarea value={form.heroSubtitle} onChange={(event) => setForm({ ...form, heroSubtitle: event.target.value })} placeholder="首页副标题" />
-        <textarea value={form.mottoes} onChange={(event) => setForm({ ...form, mottoes: event.target.value })} placeholder="每行一句人生格言" />
-        <IconButton icon={Save}>保存设置</IconButton>
-        {message ? <span className="success-text">{message}</span> : null}
-      </form>
-    </AdminSection>
-  );
 }
 
 function AdminSection({ title, subtitle, children }) {

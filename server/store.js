@@ -215,20 +215,163 @@ function demoContent() {
   };
 }
 
+const DEFAULT_ABOUT = {
+  avatarUrl: '',
+  badgeText: '馆主 Prince · 威海 → 深圳 → 济南',
+  heading: '你好，我是 Prince',
+  bioParagraphs: [
+    '一个写代码、也认真给生活做档案的普通人。从 2018 年借钱买下第一台二手 ThinkPad 开始，我在流水线、客服、创业、退租转行、三次深漂和五年自考之间一路闯关——踩过不少坑，但也靠着笨办法和一点点不服输，把很多当年觉得够不着的目标一点点变成了现实。',
+    '这座「人生群岛」不是一份光鲜的履历表，而是我持续扩建的私人数字博物馆：里面收着 2018 到 2026 的十万余字年终总结、沿途照片、爬过的山，以及那些当时觉得天塌了、回头看却忍不住发笑的弯路。'
+  ],
+  quote: '人生就像旅行者 1 号，一场不能回头的深空探测之旅；走得慢一点没关系，只要还在诚实记录、继续出发，普通人也能把路越走越宽。',
+  tags: ['写代码也写生活', '八年年终总结作者', '长期主义与复盘控', '徒步爬山爱好者', '人生群岛馆主'],
+  socialLinks: [
+    { label: 'GitHub', url: 'https://github.com/sssjack' },
+    { label: '知乎', url: 'https://www.zhihu.com/people/68505a0583a497cb4f7dc67fe37869d7' }
+  ]
+};
+
+const VALID_ISLAND_PERIODS = ['auto', 'morning', 'afternoon', 'dusk', 'night'];
+
+function defaultSettings() {
+  return {
+    siteTitle: 'PrinceVlog',
+    heroTitle: '写代码，也记录生活。',
+    heroSubtitle: '记录一路上的见闻、灵感、照片和长期主义。',
+    ownerName: 'Prince',
+    mottoes: [
+      '把时间花在热爱的事情上，答案会慢慢长出来。',
+      '看见更大的世界，也照顾好眼前的生活。',
+      '保持好奇，保持清醒，保持向前。'
+    ],
+    announcement: {
+      enabled: false,
+      text: '',
+      link: ''
+    },
+    features: {
+      dailyExhibit: true,
+      museumRadio: true,
+      aiChat: true,
+      guestbook: true,
+      comments: true,
+      treasureGame: true
+    },
+    island: {
+      defaultPeriod: 'auto'
+    },
+    radioBroadcasts: [],
+    bazaarQuotes: [],
+    aiChat: {
+      welcomeMessage: '嗨，我会翻 Prince 已发布的文章来回答。文章里没写清楚的事，我会老实说不知道，再建议你问他本人。',
+      suggestedQuestions: [
+        'Prince 这几年最大的变化是什么？',
+        '他经历过哪些重要转折？',
+        '他是一个什么样的人？'
+      ]
+    },
+    guestbookIntro: '路过也好，常来也好，留句话再走吧。',
+    about: {
+      ...DEFAULT_ABOUT,
+      bioParagraphs: [...DEFAULT_ABOUT.bioParagraphs],
+      tags: [...DEFAULT_ABOUT.tags],
+      socialLinks: DEFAULT_ABOUT.socialLinks.map((item) => ({ ...item }))
+    }
+  };
+}
+
+function normalizeSettings(input, previous) {
+  const base = previous ? previous : defaultSettings();
+  const src = input && typeof input === 'object' ? input : {};
+  const cleanList = (arr, fallback, limit = 30) => (
+    Array.isArray(arr)
+      ? arr.map((item) => cleanText(item)).filter(Boolean).slice(0, limit)
+      : fallback
+  );
+  const rawFeatures = src.features && typeof src.features === 'object' ? src.features : {};
+  const baseFeatures = { ...defaultSettings().features, ...(base.features || {}) };
+  const features = Object.fromEntries(
+    Object.keys(baseFeatures).map((key) => [
+      key,
+      rawFeatures[key] === undefined ? Boolean(baseFeatures[key]) : toBool(rawFeatures[key])
+    ])
+  );
+
+  const rawAnnouncement = src.announcement && typeof src.announcement === 'object' ? src.announcement : {};
+  const baseAnnouncement = { ...defaultSettings().announcement, ...(base.announcement || {}) };
+  const announcementLink = rawAnnouncement.link === undefined ? baseAnnouncement.link : cleanText(rawAnnouncement.link);
+
+  const rawIsland = src.island && typeof src.island === 'object' ? src.island : {};
+  const baseIsland = { ...defaultSettings().island, ...(base.island || {}) };
+  const nextPeriod = cleanText(rawIsland.defaultPeriod, baseIsland.defaultPeriod);
+
+  const rawAiChat = src.aiChat && typeof src.aiChat === 'object' ? src.aiChat : {};
+  const baseAiChat = { ...defaultSettings().aiChat, ...(base.aiChat || {}) };
+
+  const rawAbout = src.about && typeof src.about === 'object' ? src.about : {};
+  const baseAbout = { ...defaultSettings().about, ...(base.about || {}) };
+
+  const normalizeQuotes = (items, fallback) => {
+    if (!Array.isArray(items)) return fallback;
+    return items
+      .map((item) => ({
+        text: cleanText(item?.text),
+        source: cleanText(item?.source, '馆藏语录')
+      }))
+      .filter((item) => item.text)
+      .slice(0, 40);
+  };
+
+  const normalizeLinks = (items, fallback) => {
+    if (!Array.isArray(items)) return fallback;
+    return items
+      .map((item) => ({
+        label: cleanText(item?.label),
+        url: cleanText(item?.url)
+      }))
+      .filter((item) => item.label && /^(https?:\/\/|mailto:)/i.test(item.url))
+      .slice(0, 12);
+  };
+
+  return {
+    siteTitle: src.siteTitle === undefined ? base.siteTitle : cleanText(src.siteTitle, 'PrinceVlog'),
+    heroTitle: src.heroTitle === undefined ? (base.heroTitle || '写代码，也记录生活。') : cleanText(src.heroTitle, '写代码，也记录生活。'),
+    heroSubtitle: src.heroSubtitle === undefined ? base.heroSubtitle : cleanText(src.heroSubtitle),
+    ownerName: src.ownerName === undefined ? base.ownerName : cleanText(src.ownerName, 'Prince'),
+    mottoes: cleanList(src.mottoes, base.mottoes || defaultSettings().mottoes, 30),
+    announcement: {
+      enabled: rawAnnouncement.enabled === undefined ? Boolean(baseAnnouncement.enabled) : toBool(rawAnnouncement.enabled),
+      text: rawAnnouncement.text === undefined ? baseAnnouncement.text : cleanText(rawAnnouncement.text).slice(0, 240),
+      link: announcementLink && (/^(https?:\/\/|\/)/i.test(announcementLink)) ? announcementLink.slice(0, 300) : ''
+    },
+    features,
+    island: {
+      defaultPeriod: VALID_ISLAND_PERIODS.includes(nextPeriod) ? nextPeriod : 'auto'
+    },
+    radioBroadcasts: cleanList(src.radioBroadcasts, base.radioBroadcasts || [], 30),
+    bazaarQuotes: normalizeQuotes(src.bazaarQuotes, base.bazaarQuotes || []),
+    aiChat: {
+      welcomeMessage: rawAiChat.welcomeMessage === undefined ? baseAiChat.welcomeMessage : cleanText(rawAiChat.welcomeMessage),
+      suggestedQuestions: cleanList(rawAiChat.suggestedQuestions, baseAiChat.suggestedQuestions || defaultSettings().aiChat.suggestedQuestions, 10)
+    },
+    guestbookIntro: src.guestbookIntro === undefined ? (base.guestbookIntro || defaultSettings().guestbookIntro) : cleanText(src.guestbookIntro),
+    about: {
+      avatarUrl: rawAbout.avatarUrl === undefined ? baseAbout.avatarUrl : cleanText(rawAbout.avatarUrl),
+      badgeText: rawAbout.badgeText === undefined ? baseAbout.badgeText : cleanText(rawAbout.badgeText),
+      heading: rawAbout.heading === undefined ? baseAbout.heading : cleanText(rawAbout.heading),
+      bioParagraphs: cleanList(rawAbout.bioParagraphs, baseAbout.bioParagraphs || DEFAULT_ABOUT.bioParagraphs, 8),
+      quote: rawAbout.quote === undefined ? baseAbout.quote : cleanText(rawAbout.quote),
+      tags: cleanList(rawAbout.tags, baseAbout.tags || DEFAULT_ABOUT.tags, 16),
+      socialLinks: normalizeLinks(rawAbout.socialLinks, baseAbout.socialLinks || DEFAULT_ABOUT.socialLinks)
+    }
+  };
+}
+
 function defaultData(seedDemo = false) {
   const demo = seedDemo ? demoContent() : {};
 
   return {
-    settings: {
-      siteTitle: 'PrinceVlog',
-      heroSubtitle: '记录一路上的见闻、灵感、照片和长期主义。',
-      ownerName: 'Prince',
-      mottoes: [
-        '把时间花在热爱的事情上，答案会慢慢长出来。',
-        '看见更大的世界，也照顾好眼前的生活。',
-        '保持好奇，保持清醒，保持向前。'
-      ]
-    },
+    settings: defaultSettings(),
     categories: demo.categories || [],
     articles: (demo.articles || []).map(normalizeArticle),
     albums: demo.albums || [],
@@ -247,7 +390,7 @@ function normalizeData(data) {
   return {
     ...base,
     ...data,
-    settings: { ...base.settings, ...(data?.settings || {}) },
+    settings: normalizeSettings(data?.settings, base.settings),
     ...Object.fromEntries(CONTENT_KINDS.map(k => [k, Array.isArray(data?.[k]) ? data[k] : []])),
     revisions: data?.revisions || {},
     drafts: data?.drafts || {},
@@ -406,14 +549,86 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
         return data.drafts[key] || null;
       });
     },
+    async clearAllDrafts() {
+      return enqueueWrite(async () => {
+        const cleared = Object.keys(data.drafts || {}).length;
+        data.drafts = {};
+        return { ok: true, cleared };
+      });
+    },
     async exportData() { await writeChain; return JSON.parse(JSON.stringify(data)); },
+
+    async getAdminOverview() {
+      const publicArticles = data.articles.filter((a) => a.status === 'published' && isPublic(a));
+      const aiReviewStats = {
+        ready: publicArticles.filter((a) => a.aiReview?.status === 'ready' && cleanText(a.aiReview?.content)).length,
+        pending: publicArticles.filter((a) => !a.aiReview || a.aiReview.status === 'pending').length,
+        failed: publicArticles.filter((a) => a.aiReview?.status === 'failed').length,
+        totalPublic: publicArticles.length
+      };
+      const referencedUploads = new Set();
+      const collectUploads = (item) => {
+        for (const key of ['content', 'coverUrl', 'imageUrl', 'avatarUrl']) {
+          const urls = String(item?.[key] || '').match(/(?:https?:\/\/[^\s"'<>()[\]]+)?\/[^\s"'<>()[\]]*uploads\/[^\s"'<>()[\]]+/g) || [];
+          for (const url of urls) {
+            try {
+              const name = decodeURIComponent(new URL(url, 'http://local').pathname.split('/uploads/').pop());
+              if (name) referencedUploads.add(name);
+            } catch {
+              // Ignore malformed URLs.
+            }
+          }
+        }
+      };
+      [
+        ...data.articles,
+        ...data.albums,
+        ...data.photos,
+        ...data.backgroundPhotos,
+        ...CONTENT_KINDS.flatMap((k) => data[k]),
+        data.settings?.about
+      ].forEach(collectUploads);
+
+      return {
+        badges: {
+          unrepliedComments: data.comments.filter((c) => !cleanText(c.reply)).length,
+          unrepliedMessages: data.messages.filter((m) => !cleanText(m.reply)).length,
+          draftArticles: data.articles.filter((a) => a.status === 'draft').length,
+          privateArticles: data.articles.filter((a) => a.visibility === 'private').length
+        },
+        totals: {
+          articles: data.articles.length,
+          publishedArticles: data.articles.filter((a) => a.status === 'published').length,
+          recommendedArticles: data.articles.filter((a) => a.recommended).length,
+          totalArticleViews: data.articles.reduce((sum, a) => sum + Number(a.viewCount || 0), 0),
+          categories: data.categories.length,
+          albums: data.albums.length,
+          photos: data.photos.length,
+          comments: data.comments.length,
+          messages: data.messages.length,
+          moments: data.moments.length,
+          years: data.years.length,
+          projects: data.projects.length,
+          trips: data.trips.length,
+          revisions: Object.values(data.revisions || {}).reduce((sum, list) => sum + (Array.isArray(list) ? list.length : 0), 0),
+          workingDrafts: Object.keys(data.drafts || {}).length
+        },
+        aiReviewStats,
+        timelineInsightStatus: data.annualTimelineInsight?.status || 'pending',
+        timelineInsightModel: data.annualTimelineInsight?.model || '',
+        timelineInsightUpdatedAt: data.annualTimelineInsight?.updatedAt || '',
+        timelineTitlesStatus: data.timelineEventTitles?.status || 'pending',
+        referencedUploadNames: [...referencedUploads]
+      };
+    },
 
     async isPublicUpload(filename) {
       const source = [
         ...data.articles.filter(a => a.status === 'published' && isPublic(a)),
         ...data.albums.filter(isPublic),
         ...data.photos.filter(p => data.albums.some(a => a.id === p.albumId && isPublic(a))),
-        ...CONTENT_KINDS.flatMap(k => data[k].filter(isPublic))
+        ...CONTENT_KINDS.flatMap(k => data[k].filter(isPublic)),
+        { imageUrl: data.settings?.about?.avatarUrl || '' }
       ];
       return source.some(item => ['content', 'coverUrl', 'imageUrl'].some(key => {
         const urls = String(item[key] || '').match(/(?:https?:\/\/[^\s"'<>()[\]]+)?\/[^\s"'<>()[\]]*uploads\/[^\s"'<>()[\]]+/g) || [];
@@ -422,24 +637,24 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
     },
 
     async getSettings() {
+      data.settings = normalizeSettings(data.settings, defaultSettings());
       return data.settings;
     },
 
     async updateSettings(nextSettings) {
       return enqueueWrite(async () => {
-        data.settings = {
-          ...data.settings,
-          ...nextSettings,
-          mottoes: Array.isArray(nextSettings.mottoes)
-            ? nextSettings.mottoes.map((item) => cleanText(item)).filter(Boolean)
-            : data.settings.mottoes
-        };
+        data.settings = normalizeSettings(nextSettings, data.settings);
         return data.settings;
       });
     },
 
-    async listCategories() {
-      return [...data.categories].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
+    async listCategories({ withCounts = false } = {}) {
+      const sorted = [...data.categories].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
+      if (!withCounts) return sorted;
+      return sorted.map((category) => ({
+        ...category,
+        articleCount: data.articles.filter((article) => article.categoryId === category.id).length
+      }));
     },
 
     async createCategory(input) {
@@ -563,6 +778,26 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
         Object.assign(article, {
           ...nextArticle,
           aiReview: reviewSourceChanged ? pendingAiReview(article.aiReview, timestamp) : normalizeAiReview(article.aiReview, timestamp),
+          updatedAt: timestamp
+        });
+        return projectArticle(article);
+      });
+    },
+
+    async quickUpdateArticle(articleId, patch = {}) {
+      return enqueueWrite(async () => {
+        const article = data.articles.find((item) => item.id === articleId);
+        if (!article) throw new Error('article not found');
+        const nextStatus = patch.status === undefined ? article.status : (patch.status === 'draft' ? 'draft' : 'published');
+        const nextVisibility = patch.visibility === undefined ? article.visibility : (patch.visibility === 'public' ? 'public' : 'private');
+        const nextRecommended = patch.recommended === undefined ? article.recommended : toBool(patch.recommended);
+        const visibilityChanged = nextStatus !== article.status || nextVisibility !== article.visibility;
+        const timestamp = now();
+        Object.assign(article, {
+          status: nextStatus,
+          visibility: nextVisibility,
+          recommended: nextRecommended,
+          aiReview: visibilityChanged ? pendingAiReview(article.aiReview, timestamp) : normalizeAiReview(article.aiReview, timestamp),
           updatedAt: timestamp
         });
         return projectArticle(article);

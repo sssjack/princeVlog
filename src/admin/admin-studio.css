@@ -1,0 +1,1557 @@
+/* ==========================================================================
+   Curator Studio 2.0 · Redesigned Museum Admin Control Room
+   Unified Paper & Darkroom tokens, zero double-header clutter, tactile UI
+   ========================================================================== */
+
+/* ── 0. Public Announcement Bar (driven by Admin Settings) ── */
+.site-announcement-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 7px 16px;
+  background: #122622;
+  color: #fdfaf3;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-bottom: 1.5px solid #0e1512;
+}
+
+.site-announcement-bar svg {
+  color: #f4d58d;
+  flex-shrink: 0;
+}
+
+.site-announcement-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 213, 141, 0.45);
+  background: rgba(244, 213, 141, 0.14);
+  color: #f4d58d;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.site-announcement-link:hover {
+  background: #e05a2b;
+  border-color: #e05a2b;
+  color: #fff;
+}
+
+.site-announcement-close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: rgba(253, 250, 243, 0.72);
+  cursor: pointer;
+}
+
+.site-announcement-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+/* ── 1. Studio Shell Semantic Tokens (Paper & Darkroom) ── */
+.admin-shell.curator-studio {
+  --studio-bg: #f3ede0;
+  --studio-surface: #fdfaf3;
+  --studio-surface-2: #f6f0e3;
+  --studio-surface-elevated: #fffdf8;
+  --studio-border: #d5cbb9;
+  --studio-border-strong: #17211d;
+  --studio-ink: #17211d;
+  --studio-muted: #526059;
+  --studio-subtle: #78847d;
+  --studio-accent: #e05a2b;
+  --studio-accent-hover: #bf4419;
+  --studio-accent-soft: #fde8df;
+  --studio-teal: #0f766e;
+  --studio-teal-soft: #dff4f1;
+  --studio-amber: #b45309;
+  --studio-amber-soft: #fef3c7;
+  --studio-danger: #be123c;
+  --studio-danger-soft: #ffe4e6;
+  --studio-shadow: 4px 4px 0 rgba(23, 33, 29, 0.12);
+  --studio-shadow-hover: 5px 5px 0 rgba(23, 33, 29, 0.2);
+
+  /* Override base admin vars cleanly */
+  --admin-primary: var(--studio-accent);
+  --admin-primary-hover: var(--studio-accent-hover);
+  --admin-primary-pressed: var(--studio-accent-hover);
+  --admin-primary-soft: var(--studio-accent-soft);
+  --admin-primary-line: color-mix(in srgb, var(--studio-accent) 42%, transparent);
+  --admin-bg: var(--studio-bg);
+  --admin-card: var(--studio-surface);
+  --admin-card-solid: var(--studio-surface);
+  --admin-card-muted: var(--studio-surface-2);
+  --admin-line: var(--studio-border);
+  --admin-line-strong: var(--studio-border-strong);
+  --admin-text: var(--studio-ink);
+  --admin-muted: var(--studio-muted);
+  --admin-subtle: var(--studio-subtle);
+  --admin-danger: var(--studio-danger);
+  --admin-info: var(--studio-teal);
+  --admin-success: #15803d;
+  --admin-warning: #d97706;
+  --admin-radius: 9px;
+  --admin-radius-lg: 14px;
+}
+
+.admin-shell.curator-studio[data-studio-mode="darkroom"] {
+  --studio-bg: #0f1917;
+  --studio-surface: #162421;
+  --studio-surface-2: #1c2e2a;
+  --studio-surface-elevated: #1f332e;
+  --studio-border: #2c443e;
+  --studio-border-strong: #466960;
+  --studio-ink: #f3ede0;
+  --studio-muted: #a9bdb6;
+  --studio-subtle: #7f978f;
+  --studio-accent: #eb6b3d;
+  --studio-accent-hover: #f27e54;
+  --studio-accent-soft: rgba(235, 107, 61, 0.18);
+  --studio-teal: #2dd4bf;
+  --studio-teal-soft: rgba(45, 212, 191, 0.16);
+  --studio-amber: #fbbf24;
+  --studio-amber-soft: rgba(251, 191, 36, 0.16);
+  --studio-danger: #fb7185;
+  --studio-danger-soft: rgba(251, 113, 133, 0.16);
+  --studio-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  --studio-shadow-hover: 0 10px 26px rgba(0, 0, 0, 0.36);
+}
+
+/* ── 2. Eliminate Double Header on Desktop & Mobile + Fix Sticky & Sidebar Layout ── */
+.admin-shell.curator-studio {
+  overflow: clip;
+}
+
+@media (min-width: 761px) {
+  .admin-shell.curator-studio .admin-mobile-bar {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .admin-shell.curator-studio .curator-command-strip {
+    display: none;
+  }
+}
+
+.admin-shell.curator-studio .admin-mobile-bar {
+  background: var(--studio-surface);
+  border-bottom: 1.5px solid var(--studio-border);
+  color: var(--studio-ink);
+}
+
+.admin-shell.curator-studio .admin-mobile-bar strong {
+  color: var(--studio-ink);
+}
+
+.admin-shell.curator-studio .admin-menu-toggle,
+.admin-shell.curator-studio .admin-home-button {
+  background: var(--studio-surface-2);
+  border-color: var(--studio-border);
+  color: var(--studio-ink);
+}
+
+.admin-shell.curator-studio .curator-command-strip {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--studio-surface) 92%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1.5px solid var(--studio-border);
+}
+
+.admin-shell.curator-studio .admin-aside {
+  width: 268px;
+  gap: 10px;
+}
+
+.admin-shell.curator-studio .admin-logout.icon-button {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(253, 250, 243, 0.22);
+  color: rgba(253, 250, 243, 0.85);
+}
+
+.admin-shell.curator-studio .admin-logout.icon-button:hover {
+  background: rgba(225, 29, 72, 0.16);
+  border-color: rgba(251, 113, 133, 0.55);
+  color: #fecdd3;
+  box-shadow: none;
+}
+
+.studio-nav-group {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.studio-nav-group-label {
+  padding: 4px 10px 2px;
+  font-family: var(--mono-font);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(244, 213, 141, 0.56);
+}
+
+/* Fix the 3-column nav button bug from V5.0 */
+.admin-shell.curator-studio .admin-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
+}
+
+.admin-shell.curator-studio .admin-nav button {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  color: rgba(253, 250, 243, 0.8);
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+}
+
+.admin-shell.curator-studio .admin-nav button svg {
+  flex-shrink: 0;
+}
+
+.admin-shell.curator-studio .admin-nav button .studio-nav-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.admin-shell.curator-studio .admin-nav button .studio-nav-copy strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.admin-shell.curator-studio .admin-nav button .studio-nav-copy small {
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.studio-nav-badge {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #e05a2b;
+  color: #fff !important;
+  font-family: var(--mono-font);
+  font-size: 10.5px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.studio-nav-badge.is-muted {
+  background: rgba(244, 213, 141, 0.22);
+  color: #f4d58d !important;
+}
+
+.admin-shell.curator-studio .admin-nav button.active .studio-nav-badge.is-muted {
+  background: #17211d;
+  color: #f4d58d !important;
+}
+
+/* ── 3. Universal Surface, Input, Table & Card Rules (Paper + Darkroom) ── */
+.admin-shell.curator-studio .admin-main {
+  padding: 24px 28px 48px;
+}
+
+.admin-shell.curator-studio .admin-section > header {
+  margin-bottom: 18px;
+}
+
+.admin-shell.curator-studio .admin-section > header span {
+  font-family: var(--mono-font);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--studio-accent);
+}
+
+.admin-shell.curator-studio .admin-section h1 {
+  margin: 4px 0 6px;
+  font-family: var(--serif-font, 'Noto Serif SC', Georgia, serif);
+  font-size: 26px;
+  color: var(--studio-ink);
+}
+
+.admin-shell.curator-studio .admin-section > header p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--studio-muted);
+}
+
+.admin-shell.curator-studio .stat-card,
+.admin-shell.curator-studio .analytics-card,
+.admin-shell.curator-studio .data-table,
+.admin-shell.curator-studio .engagement-list,
+.admin-shell.curator-studio .album-admin,
+.admin-shell.curator-studio .admin-row,
+.admin-shell.curator-studio .admin-form,
+.admin-shell.curator-studio .studio-card,
+.admin-shell.curator-studio .backup-panel,
+.admin-shell.curator-studio .library-editor {
+  background: var(--studio-surface);
+  border: 1.5px solid var(--studio-border);
+  border-radius: 11px;
+  color: var(--studio-ink);
+  box-shadow: var(--studio-shadow);
+}
+
+.admin-shell.curator-studio .stat-card {
+  border-color: var(--studio-border);
+}
+
+.admin-shell.curator-studio .stat-card strong {
+  color: var(--studio-ink);
+}
+
+.admin-shell.curator-studio .stat-card small {
+  display: block;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--studio-muted);
+}
+
+.admin-shell.curator-studio .data-table h3,
+.admin-shell.curator-studio .engagement-list h3,
+.admin-shell.curator-studio .album-admin h3 {
+  background: var(--studio-surface-2);
+  color: var(--studio-ink);
+  border-bottom-color: var(--studio-border);
+}
+
+.admin-shell.curator-studio table th {
+  background: var(--studio-surface-2);
+  color: var(--studio-muted);
+  border-bottom: 1px solid var(--studio-border);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.admin-shell.curator-studio .studio-analytics-tables {
+  grid-template-columns: minmax(0, 1.85fr) minmax(280px, 1fr);
+}
+
+@media (max-width: 1240px) {
+  .admin-shell.curator-studio .studio-analytics-tables {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-shell.curator-studio table td {
+  color: var(--studio-ink);
+  border-bottom: 1px solid color-mix(in srgb, var(--studio-border) 65%, transparent);
+  font-size: 12.5px;
+}
+
+.admin-shell.curator-studio .trend-chart-track,
+.admin-shell.curator-studio .bar-chart-track,
+.admin-shell.curator-studio .composition-stack {
+  background: var(--studio-surface-2);
+}
+
+.admin-shell.curator-studio input,
+.admin-shell.curator-studio textarea,
+.admin-shell.curator-studio select {
+  background: var(--studio-surface-elevated);
+  border: 1.5px solid var(--studio-border);
+  color: var(--studio-ink);
+  border-radius: 8px;
+}
+
+.admin-shell.curator-studio input::placeholder,
+.admin-shell.curator-studio textarea::placeholder {
+  color: var(--studio-subtle);
+}
+
+.admin-shell.curator-studio input:focus,
+.admin-shell.curator-studio textarea:focus,
+.admin-shell.curator-studio select:focus {
+  border-color: var(--studio-accent);
+  box-shadow: 0 0 0 3px var(--studio-accent-soft);
+  outline: none;
+}
+
+.admin-shell.curator-studio .admin-secondary-button,
+.admin-shell.curator-studio .admin-modal-close,
+.admin-shell.curator-studio .file-button,
+.admin-shell.curator-studio .row-actions button,
+.admin-shell.curator-studio .studio-chip-btn {
+  background: var(--studio-surface-elevated);
+  border: 1.5px solid var(--studio-border);
+  color: var(--studio-ink);
+  cursor: pointer;
+}
+
+.admin-shell.curator-studio .admin-secondary-button:hover,
+.admin-shell.curator-studio .admin-modal-close:hover,
+.admin-shell.curator-studio .file-button:hover,
+.admin-shell.curator-studio .row-actions button:hover,
+.admin-shell.curator-studio .studio-chip-btn:hover {
+  border-color: var(--studio-accent);
+  color: var(--studio-accent);
+  background: var(--studio-accent-soft);
+}
+
+.admin-shell.curator-studio .admin-primary-button,
+.admin-shell.curator-studio .icon-button:not(.ghost) {
+  background: var(--studio-accent);
+  border: 1.5px solid var(--studio-border-strong);
+  color: #fff;
+  font-weight: 700;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.admin-shell.curator-studio .admin-primary-button:hover,
+.admin-shell.curator-studio .icon-button:not(.ghost):hover {
+  background: var(--studio-accent-hover);
+  box-shadow: 3px 3px 0 rgba(23, 33, 29, 0.25);
+}
+
+.admin-shell.curator-studio .admin-toolbar > div:first-child span {
+  background: var(--studio-surface);
+  border-color: var(--studio-border);
+  color: var(--studio-muted);
+}
+
+.admin-shell.curator-studio .admin-modal {
+  background: var(--studio-surface);
+  border-color: var(--studio-border-strong);
+  color: var(--studio-ink);
+}
+
+.admin-shell.curator-studio .admin-modal-head {
+  background: var(--studio-surface-2);
+  border-bottom-color: var(--studio-border);
+}
+
+.admin-shell.curator-studio .admin-modal-head h2 {
+  color: var(--studio-ink);
+}
+
+.admin-shell.curator-studio .admin-modal-head p {
+  color: var(--studio-muted);
+}
+
+.admin-shell.curator-studio .admin-modal-form {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+/* ── 4. Actionable Dashboard (Todos + Quick Actions + AI Health) ── */
+.studio-action-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  border: 1.5px solid var(--studio-border);
+  background: var(--studio-surface);
+  box-shadow: var(--studio-shadow);
+}
+
+.studio-todo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-todo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--studio-border);
+  background: var(--studio-surface-2);
+  color: var(--studio-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.studio-todo-chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--studio-accent);
+  color: var(--studio-accent);
+}
+
+.studio-todo-chip.is-alert {
+  border-color: color-mix(in srgb, var(--studio-accent) 50%, transparent);
+  background: var(--studio-accent-soft);
+  color: var(--studio-accent);
+}
+
+.studio-todo-chip.is-ok {
+  border-color: color-mix(in srgb, var(--studio-teal) 45%, transparent);
+  background: var(--studio-teal-soft);
+  color: var(--studio-teal);
+}
+
+.studio-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.studio-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  transition: all 0.14s ease;
+}
+
+.studio-chip-btn.is-primary {
+  background: var(--studio-accent);
+  border-color: var(--studio-border-strong);
+  color: #fff;
+}
+
+.studio-chip-btn.is-primary:hover {
+  background: var(--studio-accent-hover);
+  color: #fff;
+}
+
+.studio-chip-btn.is-danger {
+  color: var(--studio-danger);
+  border-color: color-mix(in srgb, var(--studio-danger) 42%, transparent);
+}
+
+.studio-chip-btn.is-danger:hover {
+  background: var(--studio-danger-soft);
+  color: var(--studio-danger);
+  border-color: var(--studio-danger);
+}
+
+.studio-chip-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* AI Engine Health Panel */
+.studio-ai-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  border-radius: 11px;
+  border: 1.5px solid var(--studio-border);
+  background: var(--studio-surface);
+  box-shadow: var(--studio-shadow);
+}
+
+.studio-ai-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.studio-ai-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: var(--studio-teal-soft);
+  color: var(--studio-teal);
+  flex-shrink: 0;
+}
+
+.studio-ai-head strong {
+  display: block;
+  font-size: 14px;
+  color: var(--studio-ink);
+}
+
+.studio-ai-head small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--studio-muted);
+}
+
+.studio-ai-meter {
+  display: grid;
+  gap: 6px;
+}
+
+.studio-ai-meter-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--studio-muted);
+}
+
+.studio-ai-meter-top strong {
+  color: var(--studio-ink);
+}
+
+.studio-progress-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--studio-surface-2);
+  overflow: hidden;
+}
+
+.studio-progress-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--studio-teal), var(--studio-accent));
+  transition: width 0.3s ease;
+}
+
+.studio-ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ── 5. Filter Bar & Badges ── */
+.studio-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  border: 1.5px solid var(--studio-border);
+  background: var(--studio-surface);
+}
+
+.studio-search-box {
+  position: relative;
+  flex: 1;
+  min-width: 200px;
+}
+
+.studio-search-box svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--studio-subtle);
+  pointer-events: none;
+}
+
+.studio-search-box input {
+  width: 100%;
+  min-height: 38px !important;
+  padding: 6px 12px 6px 34px !important;
+  font-size: 13px;
+}
+
+.studio-filter-bar select {
+  min-height: 38px !important;
+  padding: 0 10px !important;
+  font-size: 12.5px;
+}
+
+.studio-pill-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.studio-pill-tabs button {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--studio-border);
+  background: var(--studio-surface-2);
+  color: var(--studio-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.studio-pill-tabs button.active {
+  background: var(--studio-accent);
+  border-color: var(--studio-border-strong);
+  color: #fff;
+}
+
+.studio-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid var(--studio-border);
+  background: var(--studio-surface-2);
+  color: var(--studio-muted);
+  white-space: nowrap;
+}
+
+.studio-badge.is-pub {
+  background: var(--studio-teal-soft);
+  border-color: color-mix(in srgb, var(--studio-teal) 40%, transparent);
+  color: var(--studio-teal);
+}
+
+.studio-badge.is-draft {
+  background: var(--studio-amber-soft);
+  border-color: color-mix(in srgb, var(--studio-amber) 40%, transparent);
+  color: var(--studio-amber);
+}
+
+.studio-badge.is-private {
+  background: var(--studio-danger-soft);
+  border-color: color-mix(in srgb, var(--studio-danger) 35%, transparent);
+  color: var(--studio-danger);
+}
+
+.studio-badge.is-rec {
+  background: var(--studio-accent-soft);
+  border-color: color-mix(in srgb, var(--studio-accent) 40%, transparent);
+  color: var(--studio-accent);
+}
+
+/* ── 6. Article Row & Rich Split Markdown Editor ── */
+.studio-article-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 16px;
+}
+
+.studio-article-thumb {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--studio-border);
+  background: var(--studio-surface-2);
+  display: grid;
+  place-items: center;
+  color: var(--studio-muted);
+  font-family: var(--mono-font);
+  font-size: 11px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.studio-article-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.studio-article-meta {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.studio-article-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-article-title-line strong {
+  font-size: 15px;
+  color: var(--studio-ink);
+}
+
+.studio-article-sub {
+  font-size: 12.5px;
+  color: var(--studio-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.studio-article-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.studio-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.studio-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1.5px solid var(--studio-border);
+  background: var(--studio-surface-elevated);
+  color: var(--studio-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.studio-icon-btn:hover {
+  border-color: var(--studio-accent);
+  color: var(--studio-accent);
+  background: var(--studio-accent-soft);
+}
+
+.studio-icon-btn.is-active {
+  border-color: var(--studio-accent);
+  background: var(--studio-accent-soft);
+  color: var(--studio-accent);
+}
+
+.studio-icon-btn.is-teal {
+  border-color: color-mix(in srgb, var(--studio-teal) 45%, transparent);
+  background: var(--studio-teal-soft);
+  color: var(--studio-teal);
+}
+
+.studio-icon-btn.is-danger:hover {
+  border-color: var(--studio-danger);
+  background: var(--studio-danger-soft);
+  color: var(--studio-danger);
+}
+
+/* Form Field Grid with Proper Labels */
+.studio-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+
+.studio-field {
+  display: grid;
+  gap: 6px;
+}
+
+.studio-field.is-full {
+  grid-column: 1 / -1;
+}
+
+.studio-field > span,
+.studio-field > label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--studio-ink);
+}
+
+.studio-field small {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--studio-muted);
+}
+
+.studio-field-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-field-inline input {
+  flex: 1;
+}
+
+.studio-cover-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 9px;
+  border: 1.5px dashed var(--studio-border);
+  background: var(--studio-surface-2);
+}
+
+.studio-cover-preview img {
+  width: 96px;
+  height: 60px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid var(--studio-border);
+}
+
+/* Split Markdown Editor */
+.studio-md-shell {
+  border: 1.5px solid var(--studio-border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--studio-surface-elevated);
+}
+
+.studio-md-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--studio-border);
+  background: var(--studio-surface-2);
+}
+
+.studio-md-tools,
+.studio-md-modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.studio-md-tools button,
+.studio-md-tools label,
+.studio-md-modes button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--studio-border);
+  background: var(--studio-surface);
+  color: var(--studio-ink);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.studio-md-tools input[type="file"] {
+  display: none;
+}
+
+.studio-md-modes button.active {
+  background: var(--studio-accent);
+  border-color: var(--studio-accent);
+  color: #fff;
+}
+
+.studio-md-panes {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
+.studio-md-panes.is-split {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.studio-md-panes textarea {
+  min-height: 320px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  resize: vertical;
+  padding: 14px;
+  font-family: var(--mono-font, ui-monospace, monospace);
+  font-size: 13.5px;
+  line-height: 1.75;
+}
+
+.studio-md-preview {
+  min-height: 320px;
+  max-height: 520px;
+  overflow: auto;
+  padding: 14px 18px;
+  border-left: 1px solid var(--studio-border);
+  background: var(--studio-surface);
+  color: var(--studio-ink);
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.studio-md-preview img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+
+.studio-md-foot {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 12px;
+  border-top: 1px solid var(--studio-border);
+  background: var(--studio-surface-2);
+  font-family: var(--mono-font);
+  font-size: 11px;
+  color: var(--studio-muted);
+}
+
+.admin-modal.xl {
+  width: min(1120px, 100%);
+}
+
+/* ── 7. Album Grid & Batch Upload Preview ── */
+.studio-album-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.studio-album-cover-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--studio-border);
+  background: var(--studio-surface-2);
+  display: grid;
+  place-items: center;
+  color: var(--studio-muted);
+  flex-shrink: 0;
+}
+
+.studio-album-cover-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.studio-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 12px;
+  padding: 14px;
+}
+
+.studio-photo-card {
+  display: flex;
+  flex-direction: column;
+  border: 1.5px solid var(--studio-border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--studio-surface-elevated);
+}
+
+.studio-photo-card-img {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: var(--studio-surface-2);
+  overflow: hidden;
+}
+
+.studio-photo-card-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.studio-photo-card-body {
+  padding: 10px;
+  display: grid;
+  gap: 6px;
+}
+
+.studio-photo-card-body strong {
+  font-size: 13px;
+  color: var(--studio-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.studio-photo-card-body small {
+  font-size: 11.5px;
+  color: var(--studio-muted);
+}
+
+.studio-batch-thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid var(--studio-border);
+}
+
+.studio-batch-row {
+  display: grid;
+  grid-template-columns: 48px minmax(110px, 0.8fr) minmax(130px, 1fr) minmax(130px, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--studio-border);
+  border-radius: 9px;
+  background: var(--studio-surface-elevated);
+}
+
+/* ── 8. Engagement Inline Reply Cards ── */
+.studio-engagement-card {
+  margin: 12px;
+  padding: 14px 16px;
+  border: 1.5px solid var(--studio-border);
+  border-radius: 10px;
+  background: var(--studio-surface-elevated);
+  display: grid;
+  gap: 8px;
+}
+
+.studio-engagement-card.is-unreplied {
+  border-left: 4px solid var(--studio-accent);
+}
+
+.studio-engagement-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.studio-engagement-top strong {
+  font-size: 14px;
+  color: var(--studio-ink);
+}
+
+.studio-engagement-top time {
+  font-family: var(--mono-font);
+  font-size: 11.5px;
+  color: var(--studio-subtle);
+}
+
+.studio-engagement-body {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--studio-ink);
+  white-space: pre-wrap;
+}
+
+.studio-reply-bubble {
+  margin: 2px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border-left: 3px solid var(--studio-teal);
+  background: var(--studio-teal-soft);
+  color: var(--studio-ink);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.studio-reply-bubble small {
+  display: block;
+  margin-bottom: 3px;
+  font-weight: 700;
+  color: var(--studio-teal);
+}
+
+.studio-inline-reply {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--studio-border);
+}
+
+.studio-inline-reply textarea {
+  min-height: 76px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.studio-inline-reply-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ── 9. Configurator (Settings) Tabs, Toggle Cards & Repeaters ── */
+.studio-settings-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.studio-settings-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 15px;
+  border-radius: 9px;
+  border: 1.5px solid var(--studio-border);
+  background: var(--studio-surface);
+  color: var(--studio-muted);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.studio-settings-tabs button.active {
+  background: var(--studio-accent);
+  border-color: var(--studio-border-strong);
+  color: #fff;
+  box-shadow: 3px 3px 0 rgba(23, 33, 29, 0.22);
+}
+
+.studio-settings-card {
+  padding: 20px 22px;
+  border-radius: 12px;
+  border: 1.5px solid var(--studio-border);
+  background: var(--studio-surface);
+  box-shadow: var(--studio-shadow);
+  display: grid;
+  gap: 18px;
+}
+
+.studio-settings-card h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  color: var(--studio-ink);
+}
+
+.studio-settings-card > header p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--studio-muted);
+}
+
+.studio-toggle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.studio-toggle-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1.5px solid var(--studio-border);
+  background: var(--studio-surface-elevated);
+  cursor: pointer;
+}
+
+.studio-toggle-card strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--studio-ink);
+}
+
+.studio-toggle-card small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--studio-muted);
+}
+
+.studio-switch {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.studio-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+.studio-switch span {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--studio-border);
+  transition: background 0.18s ease;
+}
+
+.studio-switch span::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.18s ease;
+}
+
+.studio-switch input:checked + span {
+  background: var(--studio-teal);
+}
+
+.studio-switch input:checked + span::after {
+  transform: translateX(20px);
+}
+
+.studio-repeater {
+  display: grid;
+  gap: 8px;
+}
+
+.studio-repeater-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-repeater-row input {
+  flex: 1;
+}
+
+.studio-tag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.studio-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--studio-border);
+  background: var(--studio-surface-2);
+  color: var(--studio-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.studio-tag-chip button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--studio-muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.studio-tag-chip button:hover {
+  color: var(--studio-danger);
+}
+
+.studio-save-bar {
+  position: sticky;
+  bottom: 14px;
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  border: 1.5px solid var(--studio-border-strong);
+  background: var(--studio-surface-elevated);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14);
+}
+
+/* ── 10. Backup & Library Harmonization ── */
+.studio-health-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.admin-shell.curator-studio .library-tabs {
+  margin: 0 0 16px;
+}
+
+.admin-shell.curator-studio .library-tabs button {
+  background: var(--studio-surface);
+  border: 1.5px solid var(--studio-border);
+  color: var(--studio-muted);
+  font-weight: 700;
+}
+
+.admin-shell.curator-studio .library-tabs button.active {
+  background: var(--studio-accent);
+  border-color: var(--studio-border-strong);
+  color: #fff;
+}
+
+.admin-shell.curator-studio .draft-notice {
+  background: var(--studio-teal-soft);
+  color: var(--studio-ink);
+  border: 1px solid color-mix(in srgb, var(--studio-teal) 35%, transparent);
+}
+
+.admin-shell.curator-studio .draft-notice button,
+.admin-shell.curator-studio .revision-history button {
+  background: var(--studio-surface);
+  border-color: var(--studio-border);
+  color: var(--studio-ink);
+}
+
+.admin-shell.curator-studio .revision-history,
+.admin-shell.curator-studio .relation-picker {
+  border-color: var(--studio-border);
+  background: var(--studio-surface-elevated);
+  color: var(--studio-ink);
+}
+
+/* ── 11. Global Admin Toast & Confirm Dialog ── */
+.studio-toast-stack {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 950;
+  display: grid;
+  gap: 8px;
+  max-width: min(380px, calc(100vw - 28px));
+}
+
+.studio-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1.5px solid #17211d;
+  background: #17211d;
+  color: #fdfaf3;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 4px 4px 0 rgba(23, 33, 29, 0.35);
+}
+
+.studio-toast.is-success {
+  background: #122622;
+  border-color: #2dd4bf;
+}
+
+.studio-toast.is-error {
+  background: #4c0519;
+  border-color: #fb7185;
+}
+
+.studio-confirm-modal {
+  width: min(440px, 100%) !important;
+}
+
+.studio-confirm-copy {
+  margin: 0 0 18px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--studio-muted);
+}
+
+.studio-error-banner {
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1.5px solid var(--studio-danger);
+  background: var(--studio-danger-soft);
+  color: var(--studio-danger);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ── 12. Responsive Tweaks ── */
+@media (max-width: 1020px) {
+  .studio-ai-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-health-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .studio-toggle-grid,
+  .studio-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-md-panes.is-split {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-md-preview {
+    border-left: 0;
+    border-top: 1px solid var(--studio-border);
+  }
+}
+
+@media (max-width: 760px) {
+  .admin-shell.curator-studio .admin-main {
+    padding: 16px 14px 36px;
+  }
+
+  .studio-article-row {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-article-thumb {
+    display: none;
+  }
+
+  .studio-row-actions {
+    justify-content: flex-start;
+  }
+
+  .studio-batch-row {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-health-grid {
+    grid-template-columns: 1fr;
+  }
+}
