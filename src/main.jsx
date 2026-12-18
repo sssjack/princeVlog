@@ -732,6 +732,35 @@ function AboutPage({ soundEnabled = false, onNotify }) {
         </div>
       </div>
       <AboutMeSection />
+      <section className="feature-width about-dossier" aria-label="馆主档案卡片">
+        <div className="about-dossier-grid">
+          <article className="about-dossier-card">
+            <small>01 · FOOTPRINT</small>
+            <h3>城市迁徙航线</h3>
+            <p>威海起步，三赴深圳打拼，奔波湖南完成考试，如今驾车迁往济南开启下一段日常。</p>
+          </article>
+          <article className="about-dossier-card">
+            <small>02 · LONG-TERMISM</small>
+            <h3>八年十万字复盘</h3>
+            <p>从 2018 到 2026，每年年底都会坐下来写一封长信，不美化弯路，也不辜负微小的进步。</p>
+          </article>
+          <article className="about-dossier-card">
+            <small>03 · BREAKTHROUGH</small>
+            <h3>慢但笃定的闯关</h3>
+            <p>靠一台二手 ThinkPad 推开技术大门，在兜里剩 900 块时转行写代码，历时五年拿齐工学学士学位。</p>
+          </article>
+          <article className="about-dossier-card">
+            <small>04 · OFFLINE LIFE</small>
+            <h3>代码之外的风</h3>
+            <p>喜欢徒步与爬山——走过雨夜黄山、22 小时登顶峨眉；也爱吹吹十孔口琴，记录糖糖和果果。</p>
+          </article>
+        </div>
+        <div className="about-quick-routes">
+          <SiteLink to="/articles" className="solid-link">走进思想森林 <ArrowUpRight size={15} /></SiteLink>
+          <SiteLink to="/timeline" className="hero-ghost-link">查看 2018–2026 时间轴</SiteLink>
+          <SiteLink to="/bazaar" className="hero-ghost-link">去不正经集市逛逛</SiteLink>
+        </div>
+      </section>
       <ProjectsPreview />
     </div>
   );
@@ -746,25 +775,26 @@ function AboutMeSection() {
         <div className="about-avatar-frame">
           <img src={aboutAvatarUrl} alt="PrinceVlog 个人头像" />
         </div>
-        <span><Sun size={14} className="solar-spin" aria-hidden="true" />正在加载阳光能量</span>
+        <span><Sun size={14} className="solar-spin" aria-hidden="true" />馆主 Prince · 威海 → 深圳 → 济南</span>
       </div>
       <div className="about-copy">
-        <span className="about-kicker"><Sparkles size={16} />About me</span>
-        <h2>阳光小简历</h2>
+        <span className="about-kicker"><Sparkles size={16} />CURATOR PROFILE · 阳光小简历</span>
+        <h2>你好，我是 Prince</h2>
         <p>
-          嗨，我是 Prince。一个一边赶路、一边把生活写进年终总结的人。
-          这些年我在考试、工作、城市迁移、爬山和自我修复之间来回闯关：
-          有时认真到冒烟，有时快乐到起飞，但总体方向一直是向前、向亮、向更大的世界。
+          一个写代码、也认真给生活做档案的普通人。从 2018 年借钱买下第一台二手 ThinkPad 开始，我在流水线、客服、创业、退租转行、三次深漂和五年自考之间一路闯关——踩过不少坑，但也靠着笨办法和一点点不服输，把很多当年觉得够不着的目标一点点变成了现实。
         </p>
         <p>
-          我喜欢把生活拆成文章、照片和时间轴，也喜欢在复盘里给自己递一杯热乎乎的鼓励。
-          人生进度条偶尔卡顿，但我会笑着继续加载；如果今天还没变厉害，那就先变可爱一点。
+          这座「人生群岛」不是一份光鲜的履历表，而是我持续扩建的私人数字博物馆：里面收着 2018 到 2026 的十万余字年终总结、沿途照片、爬过的山，以及那些当时觉得天塌了、回头看却忍不住发笑的弯路。
+        </p>
+        <p className="about-motto-quote">
+          人生就像旅行者 1 号，一场不能回头的深空探测之旅；走得慢一点没关系，只要还在诚实记录、继续出发，普通人也能把路越走越宽。
         </p>
         <div className="about-tags" aria-label="我的关键词">
-          <span style={{ '--tag-index': 0 }}>年终总结收藏家</span>
-          <span style={{ '--tag-index': 1 }}>考试副本挑战中</span>
-          <span style={{ '--tag-index': 2 }}>会爬山也会重启</span>
-          <span style={{ '--tag-index': 3 }}>太阳能补电型选手</span>
+          <span style={{ '--tag-index': 0 }}>写代码也写生活</span>
+          <span style={{ '--tag-index': 1 }}>八年年终总结作者</span>
+          <span style={{ '--tag-index': 2 }}>长期主义与复盘控</span>
+          <span style={{ '--tag-index': 3 }}>徒步爬山爱好者</span>
+          <span style={{ '--tag-index': 4 }}>人生群岛馆主</span>
         </div>
         <div className="about-social-links" aria-label="社交帐号">
           <a href="https://github.com/sssjack" target="_blank" rel="noreferrer">
