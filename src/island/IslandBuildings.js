@@ -92,24 +92,93 @@ function makePalmTree() {
 function makeCollectibleToken(exhibitId, color) {
   const g = new THREE.Group();
   g.name = `Collectible-${exhibitId}`;
-  const mat = new THREE.MeshStandardMaterial({
+
+  const gem = new THREE.Group();
+  const mainMat = new THREE.MeshStandardMaterial({
     color,
     emissive: color,
-    emissiveIntensity: 0.75,
-    roughness: 0.2,
-    metalness: 0.45,
+    emissiveIntensity: 0.65,
+    roughness: 0.26,
+    metalness: 0.42,
   });
-  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), mat);
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: '#fff4cc',
+    emissive: '#ffd166',
+    emissiveIntensity: 0.35,
+    roughness: 0.3,
+    metalness: 0.35,
+  });
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#1f2937', roughness: 0.35, metalness: 0.55 });
+
+  if (exhibitId === 'golden-ticket') {
+    const card = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 0.055), mainMat);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.25, 0.065), trimMat);
+    stripe.position.x = 0.1;
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), trimMat);
+    star.position.set(-0.08, 0, 0.04);
+    gem.add(card, stripe, star);
+  } else if (exhibitId === 'mini-camera') {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.26, 0.2), darkMat);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.14), trimMat);
+    top.position.set(-0.02, 0.16, 0);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.1, 0.14, 12), mainMat);
+    lens.rotation.x = Math.PI / 2;
+    lens.position.set(0, -0.01, 0.14);
+    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.05, 8), new THREE.MeshStandardMaterial({ color: '#f97316', emissive: '#f97316', emissiveIntensity: 0.5 }));
+    btn.position.set(-0.13, 0.15, 0.02);
+    gem.add(body, top, lens, btn);
+  } else if (exhibitId === 'hidden-notebook') {
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.34), mainMat);
+    const left = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.32), trimMat);
+    left.position.set(-0.12, 0.05, 0);
+    left.rotation.z = 0.35;
+    const right = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.32), trimMat);
+    right.position.set(0.12, 0.05, 0);
+    right.rotation.z = -0.35;
+    const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.02), new THREE.MeshStandardMaterial({ color: '#e55c38', emissive: '#e55c38', emissiveIntensity: 0.45 }));
+    ribbon.position.set(0, -0.04, 0.16);
+    gem.add(spine, left, right, ribbon);
+  } else if (exhibitId === 'mist-key') {
+    const brass = new THREE.MeshStandardMaterial({ color: '#f5b82e', emissive: '#14b8a6', emissiveIntensity: 0.5, roughness: 0.25, metalness: 0.65 });
+    const bow = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.036, 8, 16), brass);
+    bow.position.y = 0.16;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.34, 8), brass);
+    shaft.position.y = -0.1;
+    const tooth1 = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.045, 0.04), brass);
+    tooth1.position.set(0.06, -0.2, 0);
+    const tooth2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.045, 0.04), brass);
+    tooth2.position.set(0.05, -0.12, 0);
+    gem.add(bow, shaft, tooth1, tooth2);
+  } else if (exhibitId === 'flashlight-2024') {
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.07, 0.34, 10), mainMat);
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.08, 0.13, 10), darkMat);
+    head.position.y = 0.2;
+    const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.11, 10), new THREE.MeshBasicMaterial({ color: '#fef08a' }));
+    bulb.rotation.x = -Math.PI / 2;
+    bulb.position.y = 0.27;
+    const glow = new THREE.Mesh(
+      new THREE.ConeGeometry(0.22, 0.28, 10, 1, true),
+      new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false })
+    );
+    glow.rotation.x = Math.PI;
+    glow.position.y = 0.41;
+    gem.rotation.z = -0.42;
+    gem.add(barrel, head, bulb, glow);
+  } else {
+    gem.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), mainMat));
+  }
   g.add(gem);
+
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(0.36, 0.028, 6, 18),
+    new THREE.TorusGeometry(0.38, 0.026, 6, 20),
     new THREE.MeshBasicMaterial({ color: '#fff3b0', transparent: true, opacity: 0.85 })
   );
   ring.rotation.x = Math.PI / 2;
+  ring.position.y = -0.18;
   g.add(ring);
 
   const hit = new THREE.Mesh(
-    new THREE.SphereGeometry(0.62, 8, 8),
+    new THREE.SphereGeometry(0.65, 8, 8),
     new THREE.MeshBasicMaterial({ visible: false })
   );
   hit.userData = { interactType: 'treasure', exhibitId };
@@ -150,7 +219,7 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
   const woodDarkMat = new THREE.MeshStandardMaterial({ color: '#6b4228', roughness: 0.86 });
   const ironMat = new THREE.MeshStandardMaterial({ color: '#2b3440', roughness: 0.5, metalness: 0.6 });
   const whiteMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55 });
-  const makeWindowMat = (color = '#ffd470') => {
+  const makeWindowMat = (color = '#ffd470', staggerIdx = windowMats.length) => {
     const m = new THREE.MeshStandardMaterial({
       color,
       emissive: color,
@@ -158,11 +227,15 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
       roughness: 0.25,
       metalness: 0.1,
     });
+    m.userData = {
+      delay: (staggerIdx % 8) * 0.22,
+      phase: staggerIdx * 1.37,
+    };
     windowMats.push(m);
     return m;
   };
-  const winMat = makeWindowMat('#ffd269');
-  const winBlueMat = makeWindowMat('#8be3ff');
+  const winMat = makeWindowMat('#ffd269', 0);
+  const winBlueMat = makeWindowMat('#8be3ff', 2);
 
   // =========================================================================
   // A. 中央码头 (Central Dock)
@@ -253,6 +326,11 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
   notice.position.set(1.22, 0.66, -0.25);
   notice.rotation.y = -0.35;
   dock.add(notice);
+  const noticeHit = new THREE.Mesh(new THREE.SphereGeometry(0.46, 8, 8), new THREE.MeshBasicMaterial({ visible: false }));
+  noticeHit.position.set(1.22, 0.66, -0.2);
+  noticeHit.userData = { interactType: 'egg', eggId: 'notice' };
+  dock.add(noticeHit);
+  extraHits.push(noticeHit);
   [-0.24, 0.24].forEach((nx) => {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.45, 5), woodDarkMat);
     leg.position.set(1.22 + nx * 0.9, 0.22, -0.25 + nx * 0.35);
@@ -400,6 +478,11 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
   clockMesh.rotation.x = Math.PI / 2;
   clockMesh.position.set(0, 2.24, 0.58);
   lighthouse.add(clockMesh);
+  const clockHit = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ visible: false }));
+  clockHit.position.set(0, 2.24, 0.72);
+  clockHit.userData = { interactType: 'egg', eggId: 'clock' };
+  lighthouse.add(clockHit);
+  extraHits.push(clockHit);
 
   // Adjacent mini glass display pedestals
   [[-1.35, 0.55], [1.32, 0.45]].forEach(([px, pz], idx) => {
@@ -450,13 +533,13 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
   libDormer.position.set(-0.62, 1.38, 0.52);
   libDormer.rotation.y = -0.65;
   forest.add(libDormer);
-  const libWin = new THREE.Mesh(new THREE.CircleGeometry(0.18, 10), winMat);
+  const libWin = new THREE.Mesh(new THREE.CircleGeometry(0.18, 10), makeWindowMat('#ffd875', 3));
   libWin.position.set(-0.82, 1.38, 0.76);
   libWin.rotation.y = -0.65;
   forest.add(libWin);
   for (let i = 0; i < 4; i += 1) {
     const a = (i / 4) * Math.PI * 2 + 0.4;
-    const w = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.42, 0.08), winMat);
+    const w = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.42, 0.08), makeWindowMat('#ffd269', 4 + i));
     w.position.set(Math.cos(a) * 1.1, 0.58, Math.sin(a) * 1.1);
     w.rotation.y = -a + Math.PI / 2;
     forest.add(w);
@@ -464,6 +547,21 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
   const chimney = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.58, 0.24), coralDarkMat));
   chimney.position.set(0.55, 1.98, -0.25);
   forest.add(chimney);
+
+  // Soft rising chimney smoke puffs
+  const smokePuffs = [];
+  const smokeCount = isMobile ? 3 : 5;
+  const smokeGeo = new THREE.IcosahedronGeometry(0.11, 1);
+  for (let i = 0; i < smokeCount; i += 1) {
+    const sm = new THREE.Mesh(
+      smokeGeo,
+      new THREE.MeshBasicMaterial({ color: '#fff8ec', transparent: true, opacity: 0.5, depthWrite: false })
+    );
+    sm.position.set(0.55, 2.34, -0.25);
+    sm.userData = { phase: i / smokeCount };
+    forest.add(sm);
+    smokePuffs.push(sm);
+  }
 
   // Orbiting floating open books
   const bookColors = ['#e55c38', '#f2b705', '#2b8cbe'];
@@ -709,6 +807,11 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
     gondolas.push(car);
   }
   ferris.add(wheelPivot);
+  const ferrisHit = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 8), new THREE.MeshBasicMaterial({ visible: false }));
+  ferrisHit.position.set(0, 1.46, 0.35);
+  ferrisHit.userData = { interactType: 'egg', eggId: 'ferris' };
+  ferris.add(ferrisHit);
+  extraHits.push(ferrisHit);
   bazaar.add(ferris);
 
   // Retro capsule vending machine
@@ -729,6 +832,13 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
   zoneGroups.bazaar = bazaar;
   zoneHits.push(bazaarHit);
   root.add(bazaar);
+
+  // Collectible #9: Night-climb Flashlight near Whimsical Bazaar southwest shore
+  const torchToken = makeCollectibleToken('flashlight-2024', '#b91c1c');
+  torchToken.group.position.set(-5.15, 1.92, 3.85);
+  torchToken.baseY = 1.92;
+  root.add(torchToken.group);
+  collectibles.push(torchToken);
 
   // =========================================================================
   // F. 西部：迷雾收藏岛 (Mist Vault Island)
@@ -793,11 +903,55 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
     swayingTrees.push(t);
   });
 
-  // Base Y storage for hover floating feedback
+  // Base Y storage & active-zone ground highlight halos
   const zoneBaseY = {};
+  const zoneHalos = {};
+  const haloSpecs = {
+    dock: { r: 2.05, color: '#e05a2b' },
+    lighthouse: { r: 1.95, color: '#dc4a2d' },
+    forest: { r: 2.35, color: '#15803d' },
+    bay: { r: 2.1, color: '#0284c7' },
+    bazaar: { r: 2.05, color: '#d97706' },
+    mist: { r: 1.95, color: '#0f766e' },
+  };
   Object.entries(zoneGroups).forEach(([id, grp]) => {
     zoneBaseY[id] = grp.position.y;
+    const spec = haloSpecs[id];
+    if (spec) {
+      const haloMat = new THREE.MeshBasicMaterial({
+        color: spec.color,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const halo = new THREE.Mesh(new THREE.RingGeometry(spec.r - 0.16, spec.r, 36), haloMat);
+      halo.rotation.x = -Math.PI / 2;
+      halo.position.y = 0.05;
+      grp.add(halo);
+      zoneHalos[id] = { mesh: halo, mat: haloMat };
+    }
   });
+
+  // Precompute approximate world XZ of trees for travelling wind-wave sway
+  swayingTrees.forEach((t) => {
+    const parentPos = t.parent ? t.parent.position : { x: 0, z: 0 };
+    t.userData.windOffset = (t.position.x + parentPos.x + t.position.z + parentPos.z) * 0.32;
+  });
+
+  let clockSpin = 0;
+  let ferrisBoost = 0;
+  let ferrisAngle = 0;
+  let noticeWobble = 0;
+  let beamPulse = 0;
+  let beamAngle = 0;
+  let lastPeriodId = null;
+  let periodChangeElapsed = 0;
+
+  function triggerClockSpin() { clockSpin = 2.6; }
+  function triggerFerrisBoost() { ferrisBoost = 3.2; }
+  function triggerNoticeWobble() { noticeWobble = 1.6; }
+  function triggerLighthousePulse() { beamPulse = 2.2; }
 
   function syncCollectibles(foundSet) {
     collectibles.forEach((c) => {
@@ -809,22 +963,49 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
 
   const tmpScale = new THREE.Vector3();
 
-  function update(elapsed, dt, { period, hoveredZone = null, unlocked = false, reducedMotion = false } = {}) {
+  function update(elapsed, dt, { period, hoveredZone = null, highlightedZone = null, unlocked = false, reducedMotion = false } = {}) {
+    if (period.id !== lastPeriodId) {
+      lastPeriodId = period.id;
+      periodChangeElapsed = elapsed;
+    }
+    const sinceChange = elapsed - periodChangeElapsed;
     const k = Math.min(1, dt * 3.2);
-    windowMats.forEach((m) => {
-      m.emissiveIntensity = THREE.MathUtils.lerp(m.emissiveIntensity, period.windowEmissive, k);
-    });
-    beamMat.opacity = THREE.MathUtils.lerp(beamMat.opacity, period.beamOpacity, k);
 
-    // Zone hover lift & subtle scale feedback
+    // Staggered warm window illumination & gentle night flicker
+    windowMats.forEach((m) => {
+      const delay = m.userData?.delay || 0;
+      const phase = m.userData?.phase || 0;
+      const ready = period.windowEmissive <= 0.25 || sinceChange >= delay;
+      if (ready) {
+        const flicker = period.windowEmissive > 0.6 && !reducedMotion
+          ? Math.sin(elapsed * 2.1 + phase) * 0.09
+          : 0;
+        m.emissiveIntensity = THREE.MathUtils.lerp(m.emissiveIntensity, Math.max(0, period.windowEmissive + flicker), k * 0.85);
+      }
+    });
+
+    beamPulse = Math.max(0, beamPulse - dt * 1.3);
+    const targetBeamOpacity = Math.min(0.68, period.beamOpacity + (beamPulse > 0 ? Math.sin(beamPulse * Math.PI) * 0.28 + 0.16 : 0));
+    beamMat.opacity = THREE.MathUtils.lerp(beamMat.opacity, targetBeamOpacity, k * 1.4);
+
+    // Zone hover lift, subtle scale feedback & ground highlight halo
     Object.entries(zoneGroups).forEach(([id, grp]) => {
       const isHovered = hoveredZone === id;
-      const targetScale = isHovered ? 1.055 : 1.0;
+      const isHighlighted = highlightedZone === id;
+      const targetScale = isHovered ? 1.055 : isHighlighted ? 1.028 : 1.0;
       const mistBob = id === 'mist' ? Math.sin(elapsed * 0.85 + 1.2) * 0.12 : 0;
-      const targetY = zoneBaseY[id] + mistBob + (isHovered ? 0.18 : 0);
+      const targetY = zoneBaseY[id] + mistBob + (isHovered ? 0.18 : isHighlighted ? 0.08 : 0);
       tmpScale.set(targetScale, targetScale, targetScale);
       grp.scale.lerp(tmpScale, Math.min(1, dt * 9));
       grp.position.y = THREE.MathUtils.lerp(grp.position.y, targetY, Math.min(1, dt * 9));
+
+      const halo = zoneHalos[id];
+      if (halo) {
+        const targetOp = isHovered || isHighlighted ? 0.62 + Math.sin(elapsed * 3.4) * 0.14 : 0;
+        halo.mat.opacity = THREE.MathUtils.lerp(halo.mat.opacity, targetOp, Math.min(1, dt * 8));
+        const hs = isHovered || isHighlighted ? 1 + Math.sin(elapsed * 2.8) * 0.045 : 0.92;
+        halo.mesh.scale.setScalar(hs);
+      }
     });
 
     // Mist Island fog dispersal when unlocked
@@ -840,48 +1021,81 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
 
     if (reducedMotion) return;
 
-    // Lighthouse beam spin
-    beamPivot.rotation.y = elapsed * 0.65;
+    // Slower, grander lighthouse beam spin (speeds up softly during time-warp pulse)
+    beamAngle += dt * (0.46 + beamPulse * 0.95);
+    beamPivot.rotation.y = beamAngle;
 
-    // Ferris wheel rotation (gondolas stay upright)
-    wheelPivot.rotation.z = elapsed * 0.42;
+    // Clock spin Easter egg
+    if (clockSpin > 0) {
+      clockSpin = Math.max(0, clockSpin - dt);
+      clockMesh.rotation.y -= dt * (4.5 * (clockSpin / 2.6) + 1.2);
+    }
+
+    // Noticeboard wobble Easter egg
+    if (noticeWobble > 0) {
+      noticeWobble = Math.max(0, noticeWobble - dt);
+      notice.rotation.z = Math.sin(noticeWobble * 22) * 0.16 * (noticeWobble / 1.6);
+    } else {
+      notice.rotation.z = THREE.MathUtils.lerp(notice.rotation.z, 0, Math.min(1, dt * 8));
+    }
+
+    // Ferris wheel rotation (with smooth boost egg; gondolas stay upright)
+    ferrisBoost = Math.max(0, ferrisBoost - dt);
+    const wheelSpeed = 0.4 + (ferrisBoost > 0 ? Math.min(1, ferrisBoost / 0.8) * 1.45 : 0);
+    ferrisAngle += dt * wheelSpeed;
+    wheelPivot.rotation.z = ferrisAngle;
     gondolas.forEach((car) => {
-      car.rotation.z = -wheelPivot.rotation.z;
+      car.rotation.z = -ferrisAngle;
     });
 
     // Floating books orbit library
     floatingBooks.forEach((book, i) => {
-      const a = book.userData.angle + elapsed * 0.55;
+      const a = book.userData.angle + elapsed * 0.52;
       book.position.set(
         Math.cos(a) * book.userData.radius,
-        book.userData.baseY + Math.sin(elapsed * 1.9 + i * 2) * 0.14,
+        book.userData.baseY + Math.sin(elapsed * 1.85 + i * 2) * 0.14,
         Math.sin(a) * book.userData.radius
       );
       book.rotation.y = -a + Math.PI / 2;
-      book.rotation.x = Math.sin(elapsed * 1.5 + i) * 0.18;
+      book.rotation.x = Math.sin(elapsed * 1.45 + i) * 0.18;
     });
 
-    // Gentle tree sway
+    // Chimney smoke puffs rising & drifting softly
+    smokePuffs.forEach((sm) => {
+      const t = (elapsed * 0.24 + sm.userData.phase) % 1;
+      sm.position.set(
+        0.55 + Math.sin(t * 4.5 + elapsed * 0.5) * 0.12 + t * 0.28,
+        2.32 + t * 1.25,
+        -0.25 + Math.cos(t * 3.8) * 0.08
+      );
+      const sc = 0.55 + t * 1.35;
+      sm.scale.setScalar(sc);
+      sm.material.opacity = Math.sin(t * Math.PI) * 0.42;
+    });
+
+    // Travelling wind-wave tree sway (staggered across island coordinates)
     swayingTrees.forEach((t) => {
-      t.rotation.z = Math.sin(elapsed * 1.35 + t.userData.phase) * 0.032;
+      const wave = Math.sin(elapsed * 0.9 - (t.userData.windOffset || 0));
+      const gust = 0.72 + Math.sin(elapsed * 0.31) * 0.28;
+      t.rotation.z = wave * 0.036 * gust;
     });
 
     // Vault golden ring orbit
-    vaultRing.rotation.z = elapsed * 0.45;
-    vaultRing.rotation.y = elapsed * 0.3;
+    vaultRing.rotation.z = elapsed * 0.42;
+    vaultRing.rotation.y = elapsed * 0.28;
 
     // Moored rowboat & drift bottle bobbing
-    rowboat.position.y = -0.95 + Math.sin(elapsed * 2.3) * 0.055;
-    rowboat.rotation.z = Math.sin(elapsed * 2.1) * 0.08;
-    bottle.position.y = -0.14 + Math.sin(elapsed * 2.4 + 1.0) * 0.06;
-    bottle.rotation.z = 0.65 + Math.sin(elapsed * 1.9) * 0.18;
+    rowboat.position.y = -0.95 + Math.sin(elapsed * 2.2) * 0.055;
+    rowboat.rotation.z = Math.sin(elapsed * 2.0) * 0.08;
+    bottle.position.y = -0.14 + Math.sin(elapsed * 2.3 + 1.0) * 0.06;
+    bottle.rotation.z = 0.65 + Math.sin(elapsed * 1.8) * 0.18;
 
     // Floating spinning collectibles
     collectibles.forEach((c, i) => {
       if (!c.group.visible) return;
-      c.group.position.y = c.baseY + Math.sin(elapsed * 3.1 + i * 1.4) * 0.16;
-      c.gem.rotation.y = elapsed * 2.4;
-      c.ring.rotation.z = elapsed * 1.8;
+      c.group.position.y = c.baseY + Math.sin(elapsed * 2.9 + i * 1.4) * 0.16;
+      c.gem.rotation.y = elapsed * 2.1 + i * 0.8;
+      c.ring.rotation.z = elapsed * 1.6;
     });
   }
 
@@ -892,6 +1106,10 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
     collectibles,
     extraHits,
     syncCollectibles,
+    triggerClockSpin,
+    triggerFerrisBoost,
+    triggerNoticeWobble,
+    triggerLighthousePulse,
     update,
   };
 }

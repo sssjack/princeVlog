@@ -10,13 +10,55 @@ import {
   Download,
   Clock3,
   Sparkles,
+  Shuffle,
+  History,
+  MapPin,
+  ChevronDown,
 } from 'lucide-react';
 import './features.css';
 import { createSpotlightHandlers, createTiltHandlers, useReveal } from './motion.js';
-import { getCuratedArticle, getCuratedYear } from './island/yearChronicle.js';
+import { YEAR_CHRONICLE, getCuratedArticle, getCuratedYear } from './island/yearChronicle.js';
 import { ISLAND_ZONES } from './island/config.js';
 import { HiddenRelicButton } from './island/HiddenRelicButton.jsx';
-import { useTreasureGame } from './island/treasure.js';
+import { getRelicForYear, useRecentReads, useTreasureGame } from './island/treasure.js';
+import { MuseumRadio } from './island/MuseumRadio.jsx';
+import { DailyExhibit } from './island/DailyExhibit.jsx';
+
+function goToRoute(to) {
+  window.history.pushState(null, '', `${BASE}${to}`);
+  const popEvent = typeof PopStateEvent === 'function' ? new PopStateEvent('popstate') : new Event('popstate');
+  window.dispatchEvent(popEvent);
+  window.scrollTo?.({ top: 0, behavior: 'smooth' });
+}
+
+/** Orphan-free spans for a 6-column grid: 3 per row, remainder 1 -> full-width, remainder 2 -> halves. */
+export function getArchiveSpan(idx, total) {
+  const rem = total % 3;
+  if (rem === 1 && idx === total - 1) return 'span-6';
+  if (rem === 2 && idx >= total - 2) return 'span-3';
+  return 'span-2';
+}
+
+function pickCardVariant(article) {
+  const meta = getCuratedArticle(article);
+  if (meta.isAnnual) return 'annual';
+  if (article.coverUrl) return 'photo';
+  return 'manuscript';
+}
+
+const ARCHIVE_THEMES = [
+  { id: 'shenzhen', label: '深漂三部曲', re: /深圳|深漂|南下|南方/ },
+  { id: 'degree', label: '学历长征', re: /自考|学历|本科|学位|学士|毕业/ },
+  { id: 'code', label: '转行与技术', re: /代码|程序员|编程|Python|Java|转行|服务器|网站|ThinkPad/i },
+  { id: 'home', label: '归乡与出发', re: /威海|济南|返威|回威海|返乡|告别/ },
+];
+
+function articleThemeText(article) {
+  const meta = getCuratedArticle(article);
+  return [article.title, article.subtitle, article.excerpt, meta.subtitle, meta.hook, (meta.tags || []).join(' '), meta.city]
+    .filter(Boolean)
+    .join(' ');
+}
 
 const BASE = (import.meta.env.BASE_URL || '/princevlog/').replace(/\/$/, '');
 export async function request(endpoint, options = {}) {
@@ -181,7 +223,7 @@ export function Cover({ article, detail = false }) {
     </div>
   );
 }
-export function StoryCard({ article, index = 0 }) {
+export function StoryCard({ article, index = 0, variant = '', spanClass = '', exhibitCode = '' }) {
   const tilt = useMemo(() => createTiltHandlers(3.2), []);
   const meta = getCuratedArticle(article, index);
   const accentStyle = meta.palette
@@ -189,7 +231,8 @@ export function StoryCard({ article, index = 0 }) {
     : undefined;
   return (
     <article
-      className="story-card tilt-card spotlight-card"
+      className={`story-card tilt-card spotlight-card ${variant ? `variant-${variant}` : ''} ${spanClass}`}
+      data-exhibit={exhibitCode || undefined}
       style={{ '--stagger': `${Math.min(index, 6) * 60}ms`, ...accentStyle }}
       {...tilt}
     >
@@ -242,7 +285,14 @@ const MARQUEE_ITEMS = [
   'CURATOR · 岛岛',
 ];
 
-export function HomeExperience({ children, heroSlot = null, onOpenCodex }) {
+export function HomeExperience({
+  children,
+  heroSlot = null,
+  onOpenCodex,
+  onLocateZone,
+  onActiveZoneChange,
+  onOpenTimeMachine,
+}) {
   const state = useLoad('/public/library');
   const bootstrap = useLoad('/public/bootstrap');
   const [mottoIndex, setMottoIndex] = useState(0);
@@ -252,6 +302,37 @@ export function HomeExperience({ children, heroSlot = null, onOpenCodex }) {
   const treasure = useTreasureGame();
   const mottoCount = bootstrap.data?.settings?.mottoes?.length || 0;
   const hasLatestMoment = Boolean(state.data?.moments?.[0]);
+  const dataReady = Boolean(state.data && bootstrap.data);
+  const activeZoneRef = useRef(null);
+
+  // Scroll-spy: highlight the island zone matching the section in view
+  useEffect(() => {
+    if (!dataReady || !onActiveZoneChange || typeof IntersectionObserver === 'undefined') return undefined;
+    const nodes = Array.from(document.querySelectorAll('.museum-hall [data-island-zone]'));
+    if (!nodes.length) return undefined;
+    const ratios = new Map();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => ratios.set(entry.target, entry.isIntersecting ? entry.intersectionRatio : 0));
+        let best = null;
+        let bestRatio = 0;
+        ratios.forEach((ratio, node) => {
+          if (ratio > bestRatio) {
+            bestRatio = ratio;
+            best = node;
+          }
+        });
+        const zoneId = best ? best.getAttribute('data-island-zone') : null;
+        if (zoneId && zoneId !== activeZoneRef.current) {
+          activeZoneRef.current = zoneId;
+          onActiveZoneChange(zoneId);
+        }
+      },
+      { threshold: [0, 0.15, 0.35, 0.6], rootMargin: '-20% 0px -35% 0px' }
+    );
+    nodes.forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
+  }, [dataReady, onActiveZoneChange]);
 
   useEffect(() => {
     if (hasLatestMoment || mottoCount <= 1 || notePaused) return undefined;
@@ -298,7 +379,7 @@ export function HomeExperience({ children, heroSlot = null, onOpenCodex }) {
     if (zoneId === 'lighthouse') return `${years.length} 个年度 · ${totalEvents} 节点`;
     if (zoneId === 'forest') return `${articles.length || stats.articles} 篇藏品`;
     if (zoneId === 'bay') return `${albums.length} 本相册 · ${totalPhotos} 张`;
-    if (zoneId === 'bazaar') return '5 件弯路展品';
+    if (zoneId === 'bazaar') return '5 件弯路展品 · 1 件隐藏';
     if (zoneId === 'mist') return treasure.unlocked ? '已解锁' : `${treasure.count}/${treasure.total} 展品`;
     return '';
   }
@@ -323,7 +404,7 @@ export function HomeExperience({ children, heroSlot = null, onOpenCodex }) {
       </div>
 
       <div id="museum-hall" className="museum-hall">
-        <section className="feature-hero feature-width">
+        <section className="feature-hero feature-width" data-island-zone="dock">
           <div className="hero-copy">
             <div className="hero-masthead hero-stagger-1">
               <span className="feature-eyebrow">
@@ -404,16 +485,69 @@ export function HomeExperience({ children, heroSlot = null, onOpenCodex }) {
           </div>
         </section>
 
+        <div className="feature-width museum-radio-wrap">
+          <MuseumRadio />
+        </div>
+
+        <DailyExhibit
+          articles={articles.length ? articles : latestArticles}
+          albums={albums}
+          LinkComponent={SiteLink}
+        />
+
         {/* Six-Zone Exhibition Directory */}
-        <Reveal as="section" className="feature-width feature-section zone-directory-section">
+        <Reveal as="section" className="feature-width feature-section zone-directory-section" data-island-zone="dock">
           <SectionTitle
             index="00 / DIRECTORY"
             title="六大展区导览"
-            description="既可以直接点击上方 3D 岛屿登门，也可以从这里的馆藏名录直达。"
+            description={onLocateZone
+              ? '点击展签，镜头会飞到岛上对应的位置；想直接进门，点右下角「直达」。'
+              : '既可以直接点击上方 3D 岛屿登门，也可以从这里的馆藏名录直达。'}
           />
           <div className="zone-directory">
             {ISLAND_ZONES.map((z) => {
               const locked = z.id === 'mist' && !treasure.unlocked;
+              const body = (
+                <>
+                  <span className="zone-dir-code">{z.code}</span>
+                  <div className="zone-dir-body">
+                    <strong>{z.name}</strong>
+                    <small>{z.enName}</small>
+                    <p>{locked ? `集齐 ${treasure.total} 件失踪展品即可解锁这片西侧迷雾岛屿。` : z.shortDesc}</p>
+                  </div>
+                </>
+              );
+              if (onLocateZone) {
+                return (
+                  <div
+                    key={z.id}
+                    className={`zone-dir-item is-locatable ${locked ? 'is-locked' : ''}`}
+                    style={{ '--dir-accent': z.accent }}
+                  >
+                    <button
+                      type="button"
+                      className="zone-dir-locate"
+                      aria-label={`在岛上定位${z.name}`}
+                      onClick={() => onLocateZone(z.id)}
+                    >
+                      {body}
+                      <span className="zone-dir-locate-hint"><MapPin size={12} /> 在岛上定位</span>
+                    </button>
+                    <span className="zone-dir-count">
+                      {zoneCountLabel(z.id)}
+                      {locked ? (
+                        <button type="button" className="zone-dir-direct" onClick={() => onOpenCodex?.()}>
+                          看线索 <ArrowRight size={13} />
+                        </button>
+                      ) : (
+                        <SiteLink to={z.route} className="zone-dir-direct">
+                          直达 <ArrowRight size={13} />
+                        </SiteLink>
+                      )}
+                    </span>
+                  </div>
+                );
+              }
               return (
                 <SiteLink
                   key={z.id}
@@ -421,12 +555,7 @@ export function HomeExperience({ children, heroSlot = null, onOpenCodex }) {
                   className={`zone-dir-item ${locked ? 'is-locked' : ''}`}
                   style={{ '--dir-accent': z.accent }}
                 >
-                  <span className="zone-dir-code">{z.code}</span>
-                  <div className="zone-dir-body">
-                    <strong>{z.name}</strong>
-                    <small>{z.enName}</small>
-                    <p>{locked ? '集齐 5 件失踪展品即可解锁这片西侧迷雾岛屿。' : z.shortDesc}</p>
-                  </div>
+                  {body}
                   <span className="zone-dir-count">
                     {zoneCountLabel(z.id)}
                     <ArrowRight size={15} />
@@ -437,7 +566,7 @@ export function HomeExperience({ children, heroSlot = null, onOpenCodex }) {
           </div>
         </Reveal>
 
-        <Reveal as="section" className="feature-width feature-section">
+        <Reveal as="section" className="feature-width feature-section" data-island-zone="forest">
           <SectionTitle
             index="01 / THOUGHT FOREST"
             title="精选故事"
@@ -452,7 +581,7 @@ export function HomeExperience({ children, heroSlot = null, onOpenCodex }) {
           {!latestArticles.length && <p>故事正在整理中。</p>}
         </Reveal>
 
-        <Reveal as="section" className="feature-width feature-section" delay={50}>
+        <Reveal as="section" className="feature-width feature-section" delay={50} data-island-zone="forest">
           <SectionTitle
             index="02 / CATALOG LEDGER"
             title="最近更新"
@@ -496,7 +625,7 @@ export function HomeExperience({ children, heroSlot = null, onOpenCodex }) {
           </div>
         </Reveal>
 
-        <Reveal as="section" className="feature-width feature-section" delay={70}>
+        <Reveal as="section" className="feature-width feature-section" delay={70} data-island-zone="lighthouse">
           <SectionTitle
             index="03 / TIME LIGHTHOUSE"
             title="一年，一页"
@@ -539,12 +668,19 @@ export function HomeExperience({ children, heroSlot = null, onOpenCodex }) {
               );
             })}
           </div>
-          <SiteLink className="quiet-link" to="/timeline">
-            登上时间灯塔 · 查看完整时间轴与 AI 复盘 <ArrowRight size={15} />
-          </SiteLink>
+          <div className="yearbook-actions">
+            {onOpenTimeMachine ? (
+              <button type="button" className="solid-link tm-launch-btn" onClick={onOpenTimeMachine}>
+                <History size={16} /> 启动时间机器
+              </button>
+            ) : null}
+            <SiteLink className="quiet-link" to="/timeline">
+              登上时间灯塔 · 查看完整时间轴与 AI 复盘 <ArrowRight size={15} />
+            </SiteLink>
+          </div>
         </Reveal>
 
-        <Reveal as="section" className="feature-width feature-section" delay={80}>
+        <Reveal as="section" className="feature-width feature-section" delay={80} data-island-zone="bay">
           <SectionTitle
             index="04 / MEMORY BAY"
             title="沿途风景"
@@ -575,7 +711,7 @@ export function HomeExperience({ children, heroSlot = null, onOpenCodex }) {
           </SiteLink>
         </Reveal>
 
-        <Reveal className="feature-width home-extras" delay={60}>{children}</Reveal>
+        <Reveal className="feature-width home-extras" delay={60} data-island-zone="bazaar">{children}</Reveal>
       </div>
     </div>
   );
@@ -589,7 +725,9 @@ export function SearchArticles({ soundEnabled = false, onNotify } = {}) {
     category: initial.get('category') || '',
   });
   const [query, setQuery] = useState(initial.toString());
+  const [activeTheme, setActiveTheme] = useState('');
   const state = useLoad(`/public/articles?${query}`);
+  const recent = useRecentReads();
   function apply(event) {
     event.preventDefault();
     const params = new URLSearchParams();
@@ -607,8 +745,26 @@ export function SearchArticles({ soundEnabled = false, onNotify } = {}) {
   function clear() {
     setFilters({ search: '', year: '', category: '' });
     setQuery('');
+    setActiveTheme('');
     window.history.replaceState({}, '', `${BASE}/articles`);
   }
+  const allArticles = state.data?.articles || [];
+  const themeCounts = ARCHIVE_THEMES.map((t) => ({
+    ...t,
+    count: allArticles.filter((a) => t.re.test(articleThemeText(a))).length,
+  })).filter((t) => t.count >= 2);
+  const themeDef = ARCHIVE_THEMES.find((t) => t.id === activeTheme);
+  const visibleArticles = themeDef ? allArticles.filter((a) => themeDef.re.test(articleThemeText(a))) : allArticles;
+  const storylineYears = Object.keys(YEAR_CHRONICLE).sort();
+
+  function readRandom() {
+    const pool = visibleArticles.length ? visibleArticles : allArticles;
+    if (!pool.length) return;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    onNotify?.(`岛岛替你抽中了《${pick.title}》，祝阅读愉快！`, 3600);
+    goToRoute(`/article/${pick.slug}`);
+  }
+
   return (
     <section className="page-shell">
       <div className="exhibit-top-bar">
@@ -669,17 +825,92 @@ export function SearchArticles({ soundEnabled = false, onNotify } = {}) {
       <Status state={state} />
       {state.data && (
         <>
+          <nav className="archive-storyline" aria-label="年度故事线">
+            <span className="archive-storyline-label"><History size={13} /> 年度故事线</span>
+            <div className="archive-storyline-track">
+              {storylineYears.map((y) => {
+                const meta = YEAR_CHRONICLE[y];
+                return (
+                  <SiteLink
+                    key={y}
+                    to={`/year/${y}`}
+                    className="storyline-node"
+                    style={{ '--node-accent': meta.palette?.accent || 'var(--accent)' }}
+                    title={meta.subtitle}
+                  >
+                    <i aria-hidden="true" />
+                    <strong>{y}</strong>
+                    <small>{meta.era.split(' · ')[1] || meta.era}</small>
+                  </SiteLink>
+                );
+              })}
+            </div>
+            <SiteLink className="archive-years-link" to="/years">年度档案总览 →</SiteLink>
+          </nav>
+
+          {themeCounts.length > 0 ? (
+            <div className="archive-themes" role="group" aria-label="主题关联线索">
+              <span className="archive-themes-label">主题关联线索</span>
+              {themeCounts.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`archive-theme-pill ${activeTheme === t.id ? 'active' : ''}`}
+                  aria-pressed={activeTheme === t.id}
+                  onClick={() => setActiveTheme((cur) => (cur === t.id ? '' : t.id))}
+                >
+                  {t.label} <em>{t.count}</em>
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {recent.items.length > 0 ? (
+            <div className="archive-recent" aria-label="最近阅读">
+              <span className="archive-recent-label"><Clock3 size={13} /> 最近阅读</span>
+              <div className="archive-recent-list">
+                {recent.items.slice(0, 4).map((item) => (
+                  <SiteLink key={item.slug} to={`/article/${item.slug}`} className="archive-recent-item">
+                    {item.year ? <small>{item.year}</small> : null}
+                    <span>{item.title}</span>
+                  </SiteLink>
+                ))}
+              </div>
+              <button type="button" className="archive-recent-clear" onClick={recent.clear}>清空记录</button>
+            </div>
+          ) : null}
+
           <div className="archive-result-bar">
-            <p aria-live="polite">找到 {state.data.articles.length} 篇文章</p>
-            <HiddenRelicButton exhibitId="hidden-notebook" soundEnabled={soundEnabled} onNotify={onNotify} />
+            <p aria-live="polite">
+              找到 {visibleArticles.length} 篇文章
+              {themeDef ? <span className="archive-theme-note"> · 主题「{themeDef.label}」</span> : null}
+            </p>
+            <div className="archive-result-actions">
+              {allArticles.length > 0 ? (
+                <button type="button" className="archive-random-btn" onClick={readRandom}>
+                  <Shuffle size={14} /> 随机读一篇
+                </button>
+              ) : null}
+              <HiddenRelicButton exhibitId="hidden-notebook" soundEnabled={soundEnabled} onNotify={onNotify} />
+            </div>
           </div>
-          <div className="story-grid">
-            {state.data.articles.map((a, idx) => (
-              <StoryCard key={a.id} article={a} index={idx} />
+          <div className="story-grid is-balanced">
+            {visibleArticles.map((a, idx) => (
+              <StoryCard
+                key={a.id}
+                article={a}
+                index={idx}
+                variant={pickCardVariant(a)}
+                spanClass={getArchiveSpan(idx, visibleArticles.length)}
+                exhibitCode={`EXH-${String(idx + 1).padStart(3, '0')}`}
+              />
             ))}
           </div>
-          {!state.data.articles.length && (
-            <p className="feature-status">没有匹配的文章，试试减少筛选条件。</p>
+          {!visibleArticles.length && (
+            <div className="museum-empty-state">
+              <strong>这个展柜暂时是空的</strong>
+              <p className="feature-status">没有匹配的文章，试试减少筛选条件。</p>
+            </div>
           )}
         </>
       )}
@@ -920,9 +1151,10 @@ export function TripLinks({ trips = [] }) {
   ) : null;
 }
 
-export function LibraryPage({ path, Markdown, soundEnabled = false, onNotify }) {
+export function LibraryPage({ path, Markdown, soundEnabled = false, onNotify, onOpenTimeMachine }) {
   const state = useLoad('/public/library');
   const [month, setMonth] = useState('');
+  const [showAllEvents, setShowAllEvents] = useState(false);
   if (!state.data) return <Status state={state} />;
   const data = state.data;
   if (path === '/moments') {
@@ -972,7 +1204,10 @@ export function LibraryPage({ path, Markdown, soundEnabled = false, onNotify }) 
           </section>
         ))}
         {!months.length && (
-          <p className="feature-status">第一条短记，留给下一个想记录的瞬间。</p>
+          <div className="museum-empty-state">
+            <strong>这个展厅还在整理中</strong>
+            <p className="feature-status">第一条短记，留给下一个想记录的瞬间。</p>
+          </div>
         )}
       </section>
     );
@@ -990,7 +1225,14 @@ export function LibraryPage({ path, Markdown, soundEnabled = false, onNotify }) 
           <p>留住当时的自己，也写下今天的新理解。</p>
         </div>
         <div className="gallery-toolbar-row">
-          <SiteLink className="quiet-link" to="/timeline">完整时间轴与 AI 复盘 →</SiteLink>
+          <div className="years-toolbar-left">
+            {onOpenTimeMachine ? (
+              <button type="button" className="solid-link tm-launch-btn" onClick={onOpenTimeMachine}>
+                <History size={16} /> 启动时间机器
+              </button>
+            ) : null}
+            <SiteLink className="quiet-link" to="/timeline">完整时间轴与 AI 复盘 →</SiteLink>
+          </div>
           <HiddenRelicButton exhibitId="mist-key" soundEnabled={soundEnabled} onNotify={onNotify} />
         </div>
         <div className="year-previews">
@@ -1041,11 +1283,23 @@ export function LibraryPage({ path, Markdown, soundEnabled = false, onNotify }) 
         </section>
       );
     const meta = getCuratedYear(year);
+    const sortedYears = data.years.map((y) => String(y.year)).sort();
+    const yearPos = sortedYears.indexOf(String(year.year));
+    const prevYear = yearPos > 0 ? sortedYears[yearPos - 1] : null;
+    const nextYear = yearPos >= 0 && yearPos < sortedYears.length - 1 ? sortedYears[yearPos + 1] : null;
+    const yearMoments = (data.moments || []).filter((m) => String(m.date || '').startsWith(String(year.year)));
+    const yearRelic = getRelicForYear(year.year);
+    const featuredEvents = year.events.filter((e) => e.featured);
+    const highlightEvents = (featuredEvents.length >= 3 ? featuredEvents : year.events).slice(0, 8);
+    const shownEvents = showAllEvents ? year.events : highlightEvents;
     return (
       <section className="page-shell year-detail">
         <div className="exhibit-top-bar">
           <SiteLink className="back-pill-link" to="/years">← 年度档案</SiteLink>
-          {meta.city ? <span className="exhibit-zone-tag" style={{ '--tag-color': meta.palette?.accent || '#dc4a2d' }}>{meta.code} · {meta.city}</span> : null}
+          <div className="exhibit-top-right">
+            {yearRelic ? <HiddenRelicButton exhibitId={yearRelic} soundEnabled={soundEnabled} onNotify={onNotify} /> : null}
+            {meta.city ? <span className="exhibit-zone-tag" style={{ '--tag-color': meta.palette?.accent || '#dc4a2d' }}>{meta.code} · {meta.city}</span> : null}
+          </div>
         </div>
         <div className="year-title" style={{ '--plate-accent': meta.palette?.accent || 'var(--accent)' }}>
           <span>{year.year}</span>
@@ -1060,14 +1314,31 @@ export function LibraryPage({ path, Markdown, soundEnabled = false, onNotify }) 
             </div>
           ) : null}
         </div>
+        <dl className="year-stats-strip" style={{ '--plate-accent': meta.palette?.accent || 'var(--accent)' }}>
+          <div><dt>当年文章</dt><dd>{year.articles.length}</dd></div>
+          <div><dt>时间节点</dt><dd>{year.events.length}</dd></div>
+          <div><dt>年度影像</dt><dd>{year.photos.length}</dd></div>
+          <div><dt>生活短记</dt><dd>{yearMoments.length}</dd></div>
+        </dl>
         {year.content && (
           <section>
             <h2>这一年的重要经历</h2>
             <Markdown content={year.content} />
           </section>
         )}
+        {year.events.length > 0 ? (
+          <div className="year-events-head">
+            <h2>{showAllEvents ? `全部 ${year.events.length} 个时间节点` : '年度重点时刻'}</h2>
+            {year.events.length > highlightEvents.length ? (
+              <button type="button" className="year-events-toggle" aria-expanded={showAllEvents} onClick={() => setShowAllEvents((v) => !v)}>
+                {showAllEvents ? '收起，只看重点' : `展开全部 ${year.events.length} 个节点`}
+                <ChevronDown size={14} className={showAllEvents ? 'is-flipped' : ''} />
+              </button>
+            ) : null}
+          </div>
+        ) : null}
         <div className="year-events">
-          {year.events.slice(0, 8).map((e) => (
+          {shownEvents.map((e) => (
             <SiteLink key={e.id} to={`/article/${e.articleSlug}`}>
               <time>{e.dateLabel}</time>
               <h3>{e.title}</h3>
@@ -1075,11 +1346,30 @@ export function LibraryPage({ path, Markdown, soundEnabled = false, onNotify }) 
             </SiteLink>
           ))}
         </div>
+        {yearMoments.length > 0 ? (
+          <section className="feature-section">
+            <h2>当年的生活短记</h2>
+            <div className="year-moments">
+              {yearMoments.slice(0, 6).map((m) => (
+                <article className="moment-card" key={m.id}>
+                  <time>{m.date}</time>
+                  <p>{m.content}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+        ) : null}
         <section className="feature-section">
           <h2>当时的记录</h2>
-          <div className="story-grid">
+          <div className="story-grid is-balanced">
             {year.articles.map((a, idx) => (
-              <StoryCard key={a.id} article={a} index={idx} />
+              <StoryCard
+                key={a.id}
+                article={a}
+                index={idx}
+                variant={pickCardVariant(a)}
+                spanClass={getArchiveSpan(idx, year.articles.length)}
+              />
             ))}
           </div>
         </section>
@@ -1097,6 +1387,22 @@ export function LibraryPage({ path, Markdown, soundEnabled = false, onNotify }) 
             <p>当时的记录已经留下，新的理解，等我慢慢补上。</p>
           )}
         </section>
+        <nav className="year-adjacent-nav" aria-label="相邻年份">
+          {prevYear ? (
+            <SiteLink to={`/year/${prevYear}`} className="year-adjacent-link is-prev">
+              <small>← 上一年</small>
+              <strong>{prevYear}</strong>
+              <span>{YEAR_CHRONICLE[prevYear]?.subtitle || '年度档案'}</span>
+            </SiteLink>
+          ) : <span className="year-adjacent-link is-empty">已是最早的一年</span>}
+          {nextYear ? (
+            <SiteLink to={`/year/${nextYear}`} className="year-adjacent-link is-next">
+              <small>下一年 →</small>
+              <strong>{nextYear}</strong>
+              <span>{YEAR_CHRONICLE[nextYear]?.subtitle || '年度档案'}</span>
+            </SiteLink>
+          ) : <span className="year-adjacent-link is-empty">未来的一年正在书写</span>}
+        </nav>
       </section>
     );
   }

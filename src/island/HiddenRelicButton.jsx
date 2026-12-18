@@ -1,5 +1,17 @@
-import React from 'react';
-import { BookOpen, Camera, Check, KeyRound, Sparkles, Ticket } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  BookOpen,
+  Camera,
+  Check,
+  Coins,
+  Flashlight,
+  KeyRound,
+  Laptop,
+  Mountain,
+  Music,
+  Sparkles,
+  Ticket,
+} from 'lucide-react';
 import { playIslandChime } from './config.js';
 import { TREASURE_EXHIBITS, useTreasureGame } from './treasure.js';
 
@@ -9,10 +21,16 @@ const ICONS = {
   book: BookOpen,
   sparkles: Sparkles,
   key: KeyRound,
+  laptop: Laptop,
+  coins: Coins,
+  music: Music,
+  flashlight: Flashlight,
+  mountain: Mountain,
 };
 
 export function HiddenRelicButton({ exhibitId, soundEnabled = false, onNotify }) {
   const treasure = useTreasureGame();
+  const [justCollected, setJustCollected] = useState(false);
   const exhibit = TREASURE_EXHIBITS.find((e) => e.id === exhibitId);
   if (!exhibit) return null;
   const found = treasure.has(exhibitId);
@@ -22,10 +40,12 @@ export function HiddenRelicButton({ exhibitId, soundEnabled = false, onNotify })
     if (found) return;
     const res = treasure.collect(exhibitId);
     if (!res.added) return;
+    setJustCollected(true);
+    window.setTimeout(() => setJustCollected(false), 900);
     playIslandChime(res.unlockedNow ? 'unlock' : 'collect', soundEnabled);
     onNotify?.(
       res.unlockedNow
-        ? '恭喜集齐 5 件展品！「迷雾收藏岛」已解锁！'
+        ? `恭喜集齐 ${treasure.total} 件展品！「迷雾收藏岛」已解锁！`
         : `发现失踪展品「${exhibit.name}」（${res.count}/${treasure.total}）`
     );
   }
@@ -33,7 +53,7 @@ export function HiddenRelicButton({ exhibitId, soundEnabled = false, onNotify })
   return (
     <button
       type="button"
-      className={`hidden-relic-btn ${found ? 'is-found' : ''}`}
+      className={`hidden-relic-btn ${found ? 'is-found' : ''} ${justCollected ? 'just-collected' : ''}`}
       style={{ '--relic-color': exhibit.color }}
       onClick={handleClick}
       disabled={found}

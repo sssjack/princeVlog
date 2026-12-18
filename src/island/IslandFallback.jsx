@@ -9,6 +9,7 @@ export function IslandFallback({
   periodId = 'afternoon',
   unlocked = false,
   found = [],
+  highlightedZoneId = null,
   onHoverZone = () => {},
   onSelectZone = () => {},
   onCollectExhibit = () => {},
@@ -200,21 +201,28 @@ export function IslandFallback({
         {!foundSet.has('mini-camera') && (
           <circle cx="696" cy="458" r="11" fill="#0284c7" stroke="#fff" strokeWidth="2.5" className="svg-zone" onClick={() => onCollectExhibit('mini-camera')} />
         )}
+        {!foundSet.has('flashlight-2024') && (
+          <circle cx="275" cy="462" r="11" fill="#b91c1c" stroke="#fff" strokeWidth="2.5" className="svg-zone" onClick={() => onCollectExhibit('flashlight-2024')} />
+        )}
 
         {/* Crisp clickable map labels */}
         {ISLAND_ZONES.map((zone) => {
           const pin = pins[zone.id];
           if (!pin) return null;
+          const isActive = highlightedZoneId === zone.id;
           return (
             <g
               key={zone.id}
-              className="svg-pin"
+              className={`svg-pin ${isActive ? 'is-active' : ''}`}
               transform={`translate(${pin.x}, ${pin.y})`}
               onMouseEnter={() => onHoverZone(zone.id)}
               onMouseLeave={() => onHoverZone(null)}
               onClick={() => onSelectZone(zone.id)}
             >
-              <rect x="-66" y="-26" width="132" height="28" rx="14" fill="#182924" opacity="0.88" />
+              {isActive ? (
+                <ellipse cx="0" cy="-12" rx="76" ry="22" fill="none" stroke={zone.accent} strokeWidth="3.5" opacity="0.9" className="svg-pin-pulse" />
+              ) : null}
+              <rect x="-66" y="-26" width="132" height="28" rx="14" fill={isActive ? zone.accent : '#182924'} opacity="0.92" />
               <text x="0" y="-8" textAnchor="middle" fill="#fffdf7" fontSize="13" fontWeight="700">
                 {zone.name}
               </text>

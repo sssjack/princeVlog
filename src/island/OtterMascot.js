@@ -5,8 +5,65 @@ import * as THREE from 'three';
  * Built with distinct sculpted multi-part geometry: caramel body, cream belly,
  * plump snout, blinking glossy eyes, rosy cheeks, explorer hat with gold pin,
  * leather crossbody satchel, articulated limbs, and wagging tail.
- * States: idle | walk | wave | point | happy | sleep | surprise | celebrate
+ * States: idle | walk | wave | point | happy | yawn | sleep | surprise | celebrate
+ * Includes autonomous patrol along non-clipping island waypoints and 3 idle sub-behaviors.
  */
+const WAYPOINTS = {
+  dock: { pos: [0.05, 1.0, 2.52], zone: 'dock', face: 0.25 },
+  dockPier: { pos: [-0.08, 0.98, 4.02], zone: 'dock', face: 0.1 },
+  bayEdge: { pos: [1.85, 0.98, 2.98], zone: 'bay', face: 0.9 },
+  eastTurn: { pos: [2.25, 0.98, 1.48], zone: 'forest', face: 1.2 },
+  forestPath: { pos: [2.32, 0.98, 0.12], zone: 'forest', face: 1.45 },
+  northTurn: { pos: [1.48, 0.98, -1.62], zone: 'lighthouse', face: -0.6 },
+  lighthouseStep: { pos: [0.15, 1.56, -2.08], zone: 'lighthouse', face: 0.15 },
+  bazaarEdge: { pos: [-1.92, 0.98, 2.58], zone: 'bazaar', face: -0.85 },
+  westTurn: { pos: [-2.35, 0.98, 0.82], zone: 'mist', face: -1.3 },
+  mistBridge: { pos: [-4.25, 0.98, -0.62], zone: 'mist', face: -1.65 },
+};
+
+const WAYPOINT_GRAPH = {
+  dock: ['dockPier', 'bayEdge', 'eastTurn', 'bazaarEdge'],
+  dockPier: ['dock', 'bayEdge', 'bazaarEdge'],
+  bayEdge: ['dock', 'dockPier', 'eastTurn'],
+  eastTurn: ['dock', 'bayEdge', 'forestPath'],
+  forestPath: ['eastTurn', 'northTurn'],
+  northTurn: ['forestPath', 'lighthouseStep'],
+  lighthouseStep: ['northTurn'],
+  bazaarEdge: ['dock', 'dockPier', 'westTurn'],
+  westTurn: ['bazaarEdge', 'mistBridge'],
+  mistBridge: ['westTurn'],
+};
+
+const ZONE_TO_WAYPOINT = {
+  dock: 'dock',
+  lighthouse: 'lighthouseStep',
+  forest: 'forestPath',
+  bay: 'bayEdge',
+  bazaar: 'bazaarEdge',
+  mist: 'mistBridge',
+};
+
+const PATROL_DESTINATIONS = ['dock', 'dockPier', 'bayEdge', 'forestPath', 'lighthouseStep', 'bazaarEdge', 'mistBridge'];
+
+function findWaypointPath(fromKey, toKey) {
+  if (!WAYPOINTS[fromKey] || !WAYPOINTS[toKey] || fromKey === toKey) return [];
+  const queue = [[fromKey]];
+  const visited = new Set([fromKey]);
+  while (queue.length > 0) {
+    const path = queue.shift();
+    const last = path[path.length - 1];
+    const neighbors = WAYPOINT_GRAPH[last] || [];
+    for (let i = 0; i < neighbors.length; i += 1) {
+      const next = neighbors[i];
+      if (next === toKey) return [...path.slice(1), next];
+      if (!visited.has(next)) {
+        visited.add(next);
+        queue.push([...path, next]);
+      }
+    }
+  }
+  return [toKey];
+}
 export function buildOtterMascot() {
   const root = new THREE.Group();
   root.name = 'OtterMascot';
@@ -83,6 +140,14 @@ export function buildOtterMascot() {
   nose.scale.set(1.25, 0.85, 0.9);
   nose.position.set(0, 0.0, 0.36);
   head.add(nose);
+
+  // Cute oval mouth (opens during yawn / surprise / celebrate)
+  const mouthMat = new THREE.MeshBasicMaterial({ color: '#4a1d1f' });
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), mouthMat);
+  mouth.scale.set(0.85, 0.08, 0.45);
+  mouth.position.set(0, -0.095, 0.345);
+  mouth.visible = false;
+  head.add(mouth);
 
   // Expressive eyes (scaleY animates for blink / sleep)
   const eyes = [];
@@ -190,24 +255,181 @@ export function buildOtterMascot() {
 
   let state = 'idle';
   let stateTimer = 0;
+  let afterState = null;
   let targetYaw = 0.25;
   let blinkClock = 2.4;
 
-  function setState(next, duration = 0, lookAtPos = null) {
+  // Idle sub-behavior state machine
+  let idleSub = 'none';
+  let idleSubTimer = 4.5 + Math.random() * 4;
+  let idleSubClock = 0;
+
+  // Autonomous patrol state
+  let anchorKey = 'dock';
+  let activeZone = 'dock';
+  let pathQueue = [];
+  let patrolCooldown = 14 + Math.random() * 8;
+  let nightSleepTimer = 26;
+  const walkSpeed = 1.68;
+
+  function setState(next, duration = 0, lookAtPos = null, nextAfter = null) {
     state = next;
     stateTimer = duration;
+    afterState = nextAfter;
+    if (next !== 'walk') {
+      pathQueue = [];
+    }
+    if (next !== 'idle') {
+      idleSub = 'none';
+      idleSubClock = 0;
+    }
     if (lookAtPos) {
       const dx = lookAtPos[0] - root.position.x;
       const dz = lookAtPos[2] - root.position.z;
-      targetYaw = Math.atan2(dx, dz);
+      if (dx * dx + dz * dz > 0.001) {
+        targetYaw = Math.atan2(dx, dz);
+      }
     }
   }
 
-  function update(elapsed, dt, { isNight = false } = {}) {
+  function startPathTo(destKey) {
+    if (!WAYPOINTS[destKey]) return;
+    if (destKey === anchorKey && pathQueue.length === 0) {
+      targetYaw = WAYPOINTS[destKey].face;
+      return;
+    }
+    let nearest = anchorKey;
+    let bestD = Infinity;
+    Object.entries(WAYPOINTS).forEach(([k, wp]) => {
+      const d = Math.hypot(wp.pos[0] - root.position.x, wp.pos[2] - root.position.z);
+      if (d < bestD) {
+        bestD = d;
+        nearest = k;
+      }
+    });
+    const route = findWaypointPath(nearest, destKey);
+    pathQueue = route.length === 0 ? [destKey] : route;
+    state = 'walk';
+    stateTimer = 0;
+    afterState = null;
+    idleSub = 'none';
+  }
+
+  function walkToZone(zoneId) {
+    const destKey = ZONE_TO_WAYPOINT[zoneId];
+    if (!destKey) return;
+    nightSleepTimer = 28;
+    patrolCooldown = 20;
+    if (state === 'sleep' || state === 'yawn') {
+      setState('surprise', 0.45, null, 'idle');
+    }
+    startPathTo(destKey);
+  }
+
+  function wake() {
+    nightSleepTimer = 32;
+    patrolCooldown = 16;
+    setState('surprise', 0.55, [root.position.x + 0.6, root.position.y, root.position.z + 2], 'wave');
+  }
+
+  function isSleeping() {
+    return state === 'sleep' || state === 'yawn';
+  }
+
+  function update(elapsed, dt, { isNight = false, isIdleTimeout = false, focused = false, reducedMotion = false } = {}) {
+    if (isNight && !focused && state === 'idle') {
+      nightSleepTimer -= dt;
+    } else if (!isNight) {
+      nightSleepTimer = 26;
+    }
+
     if (stateTimer > 0) {
       stateTimer -= dt;
       if (stateTimer <= 0) {
-        state = isNight ? 'sleep' : 'idle';
+        if (afterState) {
+          const follow = afterState;
+          afterState = null;
+          if (follow === 'wave') {
+            setState('wave', 2.0);
+          } else if (follow === 'sleep') {
+            state = 'sleep';
+            stateTimer = 0;
+          } else {
+            state = follow;
+            stateTimer = 0;
+          }
+        } else {
+          state = 'idle';
+        }
+      }
+    }
+
+    // Trigger yawn -> sleep on idle timeout or quiet night
+    if (state === 'idle' && !focused && (isIdleTimeout || nightSleepTimer <= 0)) {
+      setState('yawn', 2.35, null, 'sleep');
+    }
+
+    // Autonomous island patrol when relaxed, awake, and not focused
+    if (state === 'idle' && !focused && !isNight && !isIdleTimeout && !reducedMotion) {
+      patrolCooldown -= dt;
+      if (patrolCooldown <= 0) {
+        patrolCooldown = 15 + Math.random() * 8;
+        const choices = PATROL_DESTINATIONS.filter((k) => k !== anchorKey);
+        const returnHome = anchorKey !== 'dock' && Math.random() < 0.36;
+        const nextKey = returnHome ? 'dock' : choices[Math.floor(Math.random() * choices.length)];
+        startPathTo(nextKey);
+      }
+    }
+
+    // Advance along patrol waypoint queue
+    if (state === 'walk' && pathQueue.length > 0) {
+      const nextKey = pathQueue[0];
+      const wp = WAYPOINTS[nextKey];
+      const dx = wp.pos[0] - root.position.x;
+      const dy = wp.pos[1] - root.position.y;
+      const dz = wp.pos[2] - root.position.z;
+      const horizDist = Math.hypot(dx, dz);
+      if (horizDist < 0.08) {
+        root.position.set(wp.pos[0], wp.pos[1], wp.pos[2]);
+        anchorKey = nextKey;
+        activeZone = wp.zone;
+        pathQueue.shift();
+        if (pathQueue.length === 0) {
+          targetYaw = wp.face;
+          if (Math.random() < 0.45) {
+            setState('wave', 1.9);
+          } else {
+            state = 'idle';
+          }
+        }
+      } else {
+        const step = Math.min(horizDist, walkSpeed * dt);
+        const ratio = step / horizDist;
+        root.position.x += dx * ratio;
+        root.position.z += dz * ratio;
+        root.position.y += dy * Math.min(1, ratio * 1.35 + dt * 4);
+        targetYaw = Math.atan2(dx, dz);
+      }
+    } else if (state === 'walk') {
+      state = 'idle';
+    }
+
+    // Alternating idle sub-behaviors: lookAround, tipHat, sniff
+    if (state === 'idle' && !reducedMotion) {
+      if (idleSub === 'none') {
+        idleSubTimer -= dt;
+        if (idleSubTimer <= 0) {
+          const subs = ['lookAround', 'tipHat', 'sniff'];
+          idleSub = subs[Math.floor(Math.random() * subs.length)];
+          idleSubClock = 0;
+        }
+      } else {
+        idleSubClock += dt;
+        const dur = idleSub === 'lookAround' ? 2.6 : idleSub === 'tipHat' ? 1.5 : 1.7;
+        if (idleSubClock >= dur) {
+          idleSub = 'none';
+          idleSubTimer = 4.2 + Math.random() * 4.8;
+        }
       }
     }
 
@@ -224,14 +446,36 @@ export function buildOtterMascot() {
     let rigY = 0;
     let rigScaleY = 1 + Math.sin(elapsed * 2.6) * 0.02;
     let headPitch = Math.sin(elapsed * 1.4) * 0.04;
+    let headYaw = 0;
     let headRoll = Math.sin(elapsed * 1.1) * 0.05;
     let leftArmZ = 0;
+    let leftArmX = 0;
     let rightArmZ = 0;
     let rightArmX = 0;
     let hatY = 0.24;
+    let hatRoll = -0.09;
     let footSwing = 0;
+    let mouthScaleY = 0.08;
+    let mouthVisible = false;
 
     zGroup.visible = active === 'sleep';
+
+    if (active === 'idle' && idleSub !== 'none') {
+      if (idleSub === 'lookAround') {
+        headYaw = Math.sin(idleSubClock * Math.PI * 0.95) * 0.42;
+        headRoll = headYaw * 0.18;
+      } else if (idleSub === 'tipHat') {
+        const p = Math.sin((idleSubClock / 1.5) * Math.PI);
+        rightArmZ = p * 2.25;
+        rightArmX = -p * 0.35;
+        hatY = 0.24 + p * 0.08;
+        hatRoll = -0.09 + p * 0.22;
+        headPitch = p * 0.08;
+      } else if (idleSub === 'sniff') {
+        headPitch = -0.18 + Math.sin(idleSubClock * 18) * 0.05;
+        rigScaleY = 1.02 + Math.sin(idleSubClock * 18) * 0.01;
+      }
+    }
 
     if (active === 'wave') {
       rightArmZ = 2.15 + Math.sin(elapsed * 12) * 0.38;
@@ -252,17 +496,31 @@ export function buildOtterMascot() {
       leftArmZ = -2.2;
       rightArmZ = 2.2;
       hatY = 0.36;
+      mouthVisible = true;
+      mouthScaleY = 0.9;
     } else if (active === 'celebrate') {
       rigY = Math.abs(Math.sin(elapsed * 11)) * 0.34;
       bodyRig.rotation.y += dt * 5.2;
       leftArmZ = -2.4 + Math.sin(elapsed * 14) * 0.25;
       rightArmZ = 2.4 - Math.sin(elapsed * 14) * 0.25;
       hatY = 0.26 + rigY * 0.35;
+      mouthVisible = true;
+      mouthScaleY = 0.78;
     } else if (active === 'walk') {
-      footSwing = Math.sin(elapsed * 10) * 0.1;
-      rigY = Math.abs(Math.sin(elapsed * 10)) * 0.06;
-      leftArmZ = Math.sin(elapsed * 10) * 0.35;
-      rightArmZ = -Math.sin(elapsed * 10) * 0.35;
+      footSwing = Math.sin(elapsed * 10) * 0.11;
+      rigY = Math.abs(Math.sin(elapsed * 10)) * 0.065;
+      headRoll = Math.sin(elapsed * 10) * 0.06;
+      leftArmZ = Math.sin(elapsed * 10) * 0.38;
+      rightArmZ = -Math.sin(elapsed * 10) * 0.38;
+    } else if (active === 'yawn') {
+      const t = Math.max(0, Math.min(1, 1 - stateTimer / 2.35));
+      const env = Math.sin(t * Math.PI);
+      headPitch = -0.34 * env + 0.14 * t;
+      rigScaleY = 1 + 0.06 * env;
+      leftArmZ = -1.35 * env;
+      leftArmX = -0.55 * env;
+      mouthVisible = env > 0.12;
+      mouthScaleY = 0.15 + env * 1.15;
     } else if (active === 'sleep') {
       headPitch = 0.34 + Math.sin(elapsed * 1.4) * 0.05;
       rigScaleY = 0.94 + Math.sin(elapsed * 1.4) * 0.03;
@@ -275,20 +533,27 @@ export function buildOtterMascot() {
     bodyRig.position.y = THREE.MathUtils.lerp(bodyRig.position.y, rigY, k);
     bodyRig.scale.y = THREE.MathUtils.lerp(bodyRig.scale.y, rigScaleY, k);
     head.rotation.x = THREE.MathUtils.lerp(head.rotation.x, headPitch, k);
+    head.rotation.y = THREE.MathUtils.lerp(head.rotation.y, headYaw, k);
     head.rotation.z = THREE.MathUtils.lerp(head.rotation.z, headRoll, k);
     leftArmPivot.rotation.z = THREE.MathUtils.lerp(leftArmPivot.rotation.z, leftArmZ, k);
+    leftArmPivot.rotation.x = THREE.MathUtils.lerp(leftArmPivot.rotation.x, leftArmX, k);
     rightArmPivot.rotation.z = THREE.MathUtils.lerp(rightArmPivot.rotation.z, rightArmZ, k);
     rightArmPivot.rotation.x = THREE.MathUtils.lerp(rightArmPivot.rotation.x, rightArmX, k);
     hat.position.y = THREE.MathUtils.lerp(hat.position.y, hatY, k);
+    hat.rotation.z = THREE.MathUtils.lerp(hat.rotation.z, hatRoll, k);
+    mouth.visible = mouthVisible;
+    mouth.scale.y = THREE.MathUtils.lerp(mouth.scale.y, mouthScaleY, Math.min(1, dt * 14));
     leftFoot.position.z = 0.08 + footSwing;
     rightFoot.position.z = 0.08 - footSwing;
-    tailPivot.rotation.y = Math.sin(elapsed * (active === 'happy' || active === 'celebrate' ? 11 : 3.2)) * 0.32;
+    tailPivot.rotation.y = Math.sin(elapsed * (active === 'happy' || active === 'celebrate' ? 11 : active === 'sleep' ? 1.1 : 3.2)) * (active === 'sleep' ? 0.1 : 0.32);
 
-    // Periodic blinking (or closed when sleeping)
+    // Periodic blinking (or closed when sleeping / squinting during yawn)
     blinkClock -= dt;
     let eyeScaleY = 1;
     if (active === 'sleep') {
       eyeScaleY = 0.14;
+    } else if (active === 'yawn') {
+      eyeScaleY = 0.24;
     } else if (blinkClock < 0) {
       eyeScaleY = 0.12;
       if (blinkClock < -0.14) blinkClock = 2.6 + Math.random() * 2.8;
@@ -298,5 +563,15 @@ export function buildOtterMascot() {
     });
   }
 
-  return { group: root, hit, setState, getState: () => state, update };
+  return {
+    group: root,
+    hit,
+    setState,
+    getState: () => state,
+    walkToZone,
+    wake,
+    isSleeping,
+    currentZone: () => activeZone,
+    update,
+  };
 }

@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import {
+  ArrowRight,
   ChevronDown,
+  Clock,
   Compass,
   Layers,
   Lock,
@@ -49,22 +51,28 @@ const PERIOD_ICONS = {
   night: Moon,
 };
 
-export function IslandViewport({
+export const IslandViewport = forwardRef(function IslandViewport({
   onEnterZone,
   onOpenCodex,
   onOpenTicket,
+  onOpenTimeMachine,
   soundEnabled,
   onToggleSound,
   onLogoEgg,
   onBroadcast,
+  onHeroVisibilityChange,
+  highlightedZoneId = null,
+  hasUnseenTicket = false,
   stats,
   styleSwitcherSlot,
-}) {
+}, ref) {
+  const stageRef = useRef(null);
   const mountRef = useRef(null);
   const sceneRef = useRef(null);
   const logoClicksRef = useRef({ count: 0, timer: 0 });
   const bubbleTimerRef = useRef(0);
   const lastBubbleAtRef = useRef(0);
+  const lastLineIdxRef = useRef(-1);
 
   const webglSupported = useMemo(() => (typeof window !== 'undefined' ? detectWebGL() : false), []);
   const [mode, setMode] = useState(webglSupported ? '3d' : '2d');
@@ -72,6 +80,7 @@ export function IslandViewport({
   const [sceneError, setSceneError] = useState(false);
   const [periodId, setPeriodId] = useState(() => detectLocalDayPeriod());
   const [hoveredZoneId, setHoveredZoneId] = useState(null);
+  const [previewedZoneId, setPreviewedZoneId] = useState(null);
   const [clock, setClock] = useState(() => new Date());
   const [bubble, setBubble] = useState('');
 
@@ -89,6 +98,48 @@ export function IslandViewport({
     window.clearTimeout(bubbleTimerRef.current);
     bubbleTimerRef.current = window.setTimeout(() => setBubble(''), duration);
   }, []);
+
+  useImperativeHandle(ref, () => ({
+    previewZone(zoneId) {
+      const zone = getZoneById(zoneId);
+      if (!zone) return;
+      setPreviewedZoneId(zoneId);
+      sceneRef.current?.previewZone(zoneId);
+      const patrolLine = DAODAO_LINES.patrol?.[zoneId];
+      if (patrolLine) showBubble(patrolLine, { force: true, duration: 5200 });
+    },
+    focusTimeLighthouse() {
+      setPreviewedZoneId(null);
+      sceneRef.current?.focusTimeLighthouse();
+    },
+    setHighlightedZone(zoneId) {
+      sceneRef.current?.setHighlightedZone(zoneId);
+    },
+    resetView() {
+      setPreviewedZoneId(null);
+      sceneRef.current?.resetView();
+    },
+    celebrate() {
+      sceneRef.current?.celebrate();
+      showBubble(DAODAO_LINES.celebrate, { force: true, duration: 9000 });
+    },
+  }), [showBubble]);
+
+  // Pause WebGL loop & report visibility when .island-stage scrolls out of view
+  useEffect(() => {
+    const node = stageRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const visible = Boolean(entry?.isIntersecting);
+        sceneRef.current?.setPaused(!visible);
+        onHeroVisibilityChange?.(visible);
+      },
+      { threshold: 0.08 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [onHeroVisibilityChange]);
 
   // Live clock (updates every 30s)
   useEffect(() => {
@@ -123,6 +174,7 @@ export function IslandViewport({
         return;
       }
       playIslandChime('tap', soundRef.current);
+      setPreviewedZoneId(null);
       sceneRef.current?.focusZone(zone.id);
       window.setTimeout(() => {
         onEnterZone?.(zone);
@@ -150,25 +202,40 @@ export function IslandViewport({
     [showBubble, treasure]
   );
 
-  const handleMascotClick = useCallback(() => {
+  const handleMascotClick = useCallback((info) => {
     playIslandChime('tap', soundRef.current);
+    if (info?.wokeUp) {
+      showBubble(DAODAO_LINES.wakeUp, { force: true, duration: 5500 });
+      return;
+    }
     const pool = DAODAO_LINES.random;
-    const line = pool[Math.floor(Math.random() * pool.length)];
-    showBubble(line, { force: true });
+    let nextIdx = Math.floor(Math.random() * pool.length);
+    if (nextIdx === lastLineIdxRef.current && pool.length > 1) {
+      nextIdx = (nextIdx + 1) % pool.length;
+    }
+    lastLineIdxRef.current = nextIdx;
+    showBubble(pool[nextIdx], { force: true });
   }, [showBubble]);
 
   const handleEggClick = useCallback(
     (eggId) => {
-      playIslandChime('egg', soundRef.current);
+      playIslandChime(eggId === 'clock' ? 'clock' : 'egg', soundRef.current);
       treasure.recordEgg(eggId);
       if (eggId === 'bottle') {
         const pool = DAODAO_LINES.bottleEgg;
         showBubble(pool[Math.floor(Math.random() * pool.length)], { force: true, duration: 7500 });
       } else if (eggId === 'balloon') {
         showBubble(DAODAO_LINES.balloonEgg, { force: true, duration: 5500 });
+      } else if (eggId === 'clock') {
+        showBubble(DAODAO_LINES.clockEgg, { force: true, duration: 6000 });
+      } else if (eggId === 'ferris') {
+        showBubble(DAODAO_LINES.ferrisEgg, { force: true, duration: 5500 });
+      } else if (eggId === 'notice') {
+        showBubble(DAODAO_LINES.noticeEgg, { force: true, duration: 4800 });
+        onBroadcast?.();
       }
     },
-    [showBubble, treasure]
+    [onBroadcast, showBubble, treasure]
   );
 
   // Lazy-load Three.js scene
@@ -192,7 +259,7 @@ export function IslandViewport({
             },
             onSelectZone: (id) => handleSelectZone(id),
             onCollectExhibit: (id) => handleCollect(id),
-            onMascotClick: () => handleMascotClick(),
+            onMascotClick: (info) => handleMascotClick(info),
             onEggClick: (id) => handleEggClick(id),
           });
           sceneRef.current = instance;
@@ -226,7 +293,12 @@ export function IslandViewport({
     sceneRef.current?.setFound(treasure.found);
   }, [treasure.found]);
 
+  useEffect(() => {
+    sceneRef.current?.setHighlightedZone(previewedZoneId || highlightedZoneId || hoveredZoneId);
+  }, [previewedZoneId, highlightedZoneId, hoveredZoneId]);
+
   function handleLogoClick() {
+    setPreviewedZoneId(null);
     sceneRef.current?.resetView();
     window.scrollTo?.({ top: 0, behavior: 'smooth' });
     const ref = logoClicksRef.current;
@@ -255,12 +327,14 @@ export function IslandViewport({
   }
 
   const hoveredZone = hoveredZoneId ? getZoneById(hoveredZoneId) : null;
+  const previewedZone = previewedZoneId ? getZoneById(previewedZoneId) : null;
   const period = DAY_PERIODS[periodId] || DAY_PERIODS.afternoon;
   const dateStr = `${clock.getFullYear()}.${String(clock.getMonth() + 1).padStart(2, '0')}.${String(clock.getDate()).padStart(2, '0')}`;
   const timeStr = `${String(clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}`;
 
   return (
     <section
+      ref={stageRef}
       className={`island-stage ${period.isDark ? 'is-night' : ''}`}
       aria-label="人生群岛 3D 交互地图"
     >
@@ -273,17 +347,29 @@ export function IslandViewport({
             periodId={periodId}
             unlocked={treasure.unlocked}
             found={treasure.found}
+            highlightedZoneId={previewedZoneId || highlightedZoneId || hoveredZoneId}
             onHoverZone={setHoveredZoneId}
             onSelectZone={handleSelectZone}
             onCollectExhibit={handleCollect}
-            onMascotClick={handleMascotClick}
+            onMascotClick={() => handleMascotClick({ wokeUp: false })}
             onEggClick={handleEggClick}
           />
         )}
         {!sceneReady && mode === '3d' ? (
           <div className="island-loading" role="status">
-            <Compass size={26} className="island-spin" />
-            <span>正在唤醒人生群岛…</span>
+            <Compass size={28} className="island-spin" />
+            <strong>正在唤醒人生群岛…</strong>
+            <span>加载 3D 地形、灯塔光束与馆长岛岛</span>
+            <button
+              type="button"
+              className="island-loading-switch"
+              onClick={() => {
+                setMode('2d');
+                setSceneReady(true);
+              }}
+            >
+              先看 2.5D 地图
+            </button>
           </div>
         ) : null}
       </div>
@@ -333,9 +419,10 @@ export function IslandViewport({
             })}
           </div>
 
-          <button type="button" className="island-hud-btn" onClick={onOpenTicket} aria-label="查看今日参观门票">
+          <button type="button" className="island-hud-btn has-dot-wrap" onClick={onOpenTicket} aria-label="查看今日参观门票">
             <Ticket size={15} />
             <span>门票</span>
+            {hasUnseenTicket ? <i className="unseen-dot" aria-hidden="true" /> : null}
           </button>
 
           <button
@@ -365,8 +452,69 @@ export function IslandViewport({
         </div>
       </div>
 
+      {/* Preview Zone Card (when located from below directory / minimap) */}
+      {previewedZone ? (
+        <aside className="island-preview-card" style={{ '--zone-accent': previewedZone.accent }} role="region" aria-label={`已定位到${previewedZone.name}`}>
+          <div className="island-preview-head">
+            <span>
+              {previewedZone.id === 'mist' && !treasure.unlocked ? <Lock size={12} /> : <Compass size={12} />}
+              已定位 · {previewedZone.code}
+            </span>
+            <button
+              type="button"
+              className="island-preview-close"
+              aria-label="关闭展区预览"
+              onClick={() => {
+                setPreviewedZoneId(null);
+                sceneRef.current?.resetView();
+              }}
+            >
+              <X size={13} />
+            </button>
+          </div>
+          <h3>「{previewedZone.name}」</h3>
+          <p>
+            {previewedZone.id === 'mist' && !treasure.unlocked
+              ? `西侧木桥尚未放下 · 已找到 ${treasure.count}/${treasure.total} 件失踪展品。`
+              : previewedZone.shortDesc}
+          </p>
+          <div className="island-preview-actions">
+            {previewedZone.id === 'mist' && !treasure.unlocked ? (
+              <button
+                type="button"
+                className="island-preview-enter"
+                onClick={() => {
+                  setPreviewedZoneId(null);
+                  onOpenCodex?.();
+                }}
+              >
+                <Sparkles size={14} /> 查看寻宝线索
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="island-preview-enter"
+                onClick={() => handleSelectZone(previewedZone.id)}
+              >
+                进入展区 <ArrowRight size={14} />
+              </button>
+            )}
+            <button
+              type="button"
+              className="island-preview-reset"
+              onClick={() => {
+                setPreviewedZoneId(null);
+                sceneRef.current?.resetView();
+              }}
+            >
+              <RotateCcw size={13} /> 返回全景
+            </button>
+          </div>
+        </aside>
+      ) : null}
+
       {/* Hover Zone Floating Tooltip */}
-      {hoveredZone ? (
+      {hoveredZone && !previewedZone ? (
         <aside className="island-zone-tooltip" style={{ '--zone-accent': hoveredZone.accent }} aria-live="polite">
           <span className="tooltip-code">
             {hoveredZone.id === 'mist' && !treasure.unlocked ? <Lock size={12} /> : <Compass size={12} />}
@@ -405,7 +553,7 @@ export function IslandViewport({
           <button type="button" aria-label="缩小地图" onClick={() => sceneRef.current?.adjustZoom(-0.22)}>
             <Minus size={15} />
           </button>
-          <button type="button" aria-label="重置岛屿视角" title="返回全景" onClick={() => sceneRef.current?.resetView()}>
+          <button type="button" aria-label="重置岛屿视角" title="返回全景" onClick={() => { setPreviewedZoneId(null); sceneRef.current?.resetView(); }}>
             <RotateCcw size={14} />
           </button>
         </div>
@@ -445,6 +593,13 @@ export function IslandViewport({
               </span>
             </button>
 
+            {onOpenTimeMachine ? (
+              <button type="button" className="island-tm-btn" onClick={onOpenTimeMachine}>
+                <Clock size={14} />
+                <span>时间机器</span>
+              </button>
+            ) : null}
+
             <button type="button" className="island-random-btn" onClick={handleRandomExplore}>
               <Shuffle size={14} />
               <span>带我随便逛逛</span>
@@ -462,4 +617,4 @@ export function IslandViewport({
       </div>
     </section>
   );
-}
+});

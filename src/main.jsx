@@ -54,9 +54,11 @@ import { TreasureCodexModal, VisitorTicketModal } from './island/TreasureDrawer.
 import { BazaarPage } from './island/BazaarPage.jsx';
 import { MistVaultPage } from './island/MistVaultPage.jsx';
 import { HiddenRelicButton } from './island/HiddenRelicButton.jsx';
-import { getCuratedArticle } from './island/yearChronicle.js';
-import { RADIO_BROADCASTS } from './island/config.js';
-import { recordArticleRead, useTreasureGame } from './island/treasure.js';
+import { MiniIslandMap } from './island/MiniIslandMap.jsx';
+import { TimeMachineModal } from './island/TimeMachineModal.jsx';
+import { YEAR_CHRONICLE, getCuratedArticle } from './island/yearChronicle.js';
+import { RADIO_BROADCASTS, getZoneByPath, playIslandChime } from './island/config.js';
+import { getOrCreateVisitorTicket, getRelicForArticleSlug, recordArticleRead, useTreasureGame } from './island/treasure.js';
 import aboutAvatarUrl from './assets/about-avatar.jpg';
 
 const BASE_PATH = (import.meta.env.BASE_URL || '/princevlog/').replace(/\/$/, '');
@@ -302,14 +304,14 @@ function Shell({ route, navigate }) {
         <>
           {path === '/' && <HomePage navigate={navigate} ctx={ctx} />}
           {path === '/articles' && <SearchArticles key={route} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
-          {path === '/timeline' && <TimelinePage navigate={navigate} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
-          {path.startsWith('/article/') && <ArticleDetailPage key={path} identifier={decodeURIComponent(path.replace('/article/', ''))} />}
+          {path === '/timeline' && <TimelinePage navigate={navigate} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} onOpenTimeMachine={ctx.openTimeMachine} />}
+          {path.startsWith('/article/') && <ArticleDetailPage key={path} identifier={decodeURIComponent(path.replace('/article/', ''))} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
           {path === '/gallery' && <GalleryExperience key={route} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
-          {path === '/about' && <AboutPage />}
+          {path === '/about' && <AboutPage soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
           {path === '/bazaar' && <BazaarPage navigate={navigate} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
           {path === '/vault' && <MistVaultPage navigate={navigate} onOpenCodex={ctx.openCodex} />}
           {(['/moments', '/years', '/projects', '/trips'].includes(path) || path.startsWith('/year/') || path.startsWith('/trip/')) && (
-            <LibraryPage key={path} path={path} Markdown={Markdown} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />
+            <LibraryPage key={path} path={path} Markdown={Markdown} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} onOpenTimeMachine={ctx.openTimeMachine} />
           )}
         </>
       )}
@@ -327,7 +329,13 @@ function PublicLayout({ children, navigate, path }) {
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [transitionZone, setTransitionZone] = useState(null);
   const [toast, setToast] = useState('');
-  const [peekMascot, setPeekMascot] = useState(false);
+  const [timeMachineOpen, setTimeMachineOpen] = useState(false);
+  const [timeMachineYears, setTimeMachineYears] = useState([]);
+  const [yearWarp, setYearWarp] = useState(null);
+  const [heroInView, setHeroInView] = useState(true);
+  const [scrollZoneId, setScrollZoneId] = useState(null);
+  const [hasUnseenTicket, setHasUnseenTicket] = useState(false);
+  const islandRef = useRef(null);
   const toastTimerRef = useRef(0);
   const logoTapRef = useRef({ count: 0, timer: 0 });
   const treasure = useTreasureGame();
@@ -339,6 +347,94 @@ function PublicLayout({ children, navigate, path }) {
   }, []);
 
   useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
+
+  // First-visit souvenir ticket (non-blocking: badge dot + gentle toast)
+  useEffect(() => {
+    const { ticket, isNew } = getOrCreateVisitorTicket();
+    if (!ticket.seen) setHasUnseenTicket(true);
+    if (!isNew) return undefined;
+    const timer = window.setTimeout(() => {
+      notify('岛岛给你留了一张登岛纪念票，点右上角「门票」就能领取保存～', 5200);
+    }, 3200);
+    return () => window.clearTimeout(timer);
+  }, [notify]);
+
+  // Reset hero visibility & scroll zone on route change
+  useEffect(() => {
+    setHeroInView(path === '/');
+    setScrollZoneId(null);
+  }, [path]);
+
+  const openTimeMachine = useCallback(() => {
+    setTimeMachineOpen(true);
+    if (timeMachineYears.length) return;
+    api('/public/library')
+      .then((data) => setTimeMachineYears(Array.isArray(data?.years) ? data.years : []))
+      .catch(() => {});
+  }, [timeMachineYears.length]);
+
+  const travelToYear = useCallback((yearKey) => {
+    const key = String(yearKey);
+    setTimeMachineOpen(false);
+    playIslandChime('warp', soundEnabled);
+    const meta = YEAR_CHRONICLE[key];
+    const onHome = path === '/';
+    if (onHome) {
+      window.scrollTo?.({ top: 0, behavior: 'smooth' });
+      islandRef.current?.focusTimeLighthouse();
+    }
+    const reduced = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+    window.setTimeout(() => {
+      setYearWarp({
+        year: key,
+        code: meta?.code,
+        era: meta?.era,
+        subtitle: meta?.subtitle,
+        city: meta?.city,
+        accent: meta?.palette?.accent,
+        bg: meta?.palette?.bg,
+      });
+      window.setTimeout(() => {
+        navigate(`/year/${key}`);
+        window.setTimeout(() => setYearWarp(null), reduced ? 120 : 420);
+      }, reduced ? 200 : 980);
+    }, onHome && !reduced ? 620 : 40);
+  }, [navigate, path, soundEnabled]);
+
+  const locateZone = useCallback((zoneId) => {
+    window.scrollTo?.({ top: 0, behavior: 'smooth' });
+    window.setTimeout(() => islandRef.current?.previewZone(zoneId), 260);
+  }, []);
+
+  const openFullMap = useCallback(() => {
+    if (path === '/') {
+      window.scrollTo?.({ top: 0, behavior: 'smooth' });
+      window.setTimeout(() => islandRef.current?.resetView(), 200);
+    } else {
+      navigate('/');
+    }
+  }, [navigate, path]);
+
+  const miniMapSelect = useCallback((zone) => {
+    if (path === '/') {
+      locateZone(zone.id);
+      return;
+    }
+    if (zone.id === 'mist' && !treasure.unlocked) {
+      setCodexOpen(true);
+      return;
+    }
+    navigate(zone.route);
+  }, [locateZone, navigate, path, treasure.unlocked]);
+
+  const navigateToClue = useCallback((exhibit) => {
+    if (!exhibit) return;
+    if (exhibit.onIsland && path === '/') {
+      locateZone(exhibit.zoneId === 'bazaar' ? 'bazaar' : exhibit.zoneId);
+      return;
+    }
+    navigate(exhibit.route);
+  }, [locateZone, navigate, path]);
 
   useEffect(() => {
     try {
@@ -364,13 +460,7 @@ function PublicLayout({ children, navigate, path }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [notify, treasure]);
 
-  // Gentle corner peek from Daodao on exhibition subpages
-  useEffect(() => {
-    setPeekMascot(false);
-    if (path === '/') return undefined;
-    const timer = window.setTimeout(() => setPeekMascot(true), 16000);
-    return () => window.clearTimeout(timer);
-  }, [path]);
+  // Gentle bottom-left minimap replaces the old corner peek on subpages
 
   useEffect(() => {
     let rafId = 0;
@@ -428,11 +518,20 @@ function PublicLayout({ children, navigate, path }) {
   const ctx = {
     openCodex: () => setCodexOpen(true),
     openTicket: () => setTicketOpen(true),
+    openTimeMachine,
     enterZone,
     soundEnabled,
     toggleSound: () => setSoundEnabled((v) => !v),
     notify,
+    islandRef,
+    locateZone,
+    hasUnseenTicket,
+    onHeroVisibilityChange: setHeroInView,
+    onActiveZoneChange: setScrollZoneId,
+    scrollZoneId,
   };
+  const pathZone = getZoneByPath(path);
+  const showMiniMap = !isHome || !heroInView;
 
   return (
     <div className={`public-shell museum-shell ${isHome ? 'is-home' : 'is-subpage'}`} data-theme={theme}>
@@ -473,8 +572,9 @@ function PublicLayout({ children, navigate, path }) {
               <Compass size={15} />
               <span>{treasure.count}/{treasure.total}</span>
             </button>
-            <button type="button" className="header-ticket-btn" onClick={() => setTicketOpen(true)} aria-label="今日门票">
+            <button type="button" className="header-ticket-btn has-dot-wrap" onClick={() => setTicketOpen(true)} aria-label="今日门票">
               <Ticket size={15} />
+              {hasUnseenTicket ? <i className="unseen-dot" aria-hidden="true" /> : null}
             </button>
             <StyleSwitcher theme={theme} onChange={setTheme} />
           </div>
@@ -483,7 +583,10 @@ function PublicLayout({ children, navigate, path }) {
       <main key={path} className="route-stage">
         {typeof children === 'function' ? children(ctx) : children}
       </main>
-      <Footer onSummonMascot={() => { setPeekMascot(true); notify('岛岛从角落探出了头：“还在认真逛展呀！”', 4200); }} />
+      <Footer onSummonMascot={() => {
+        const lines = ['岛岛从左下角的小地图里探出了头：“还在认真逛展呀！”', '岛岛：“到！馆长随叫随到，点左下角地图就能回岛。”', '岛岛打了个哈欠：“听到了听到了，继续带路！”'];
+        notify(lines[Math.floor(Math.random() * lines.length)], 4200);
+      }} />
 
       {toast ? (
         <div className="island-toast" role="status" aria-live="polite">
@@ -493,17 +596,14 @@ function PublicLayout({ children, navigate, path }) {
         </div>
       ) : null}
 
-      {peekMascot && !isHome ? (
-        <aside className="corner-daodao" aria-label="馆长岛岛">
-          <button type="button" className="corner-daodao-btn" onClick={() => navigate('/')}>
-            <span className="corner-otter-badge" aria-hidden="true">獭</span>
-            <span>岛岛：要不要回 3D 岛屿看看？</span>
-          </button>
-          <button type="button" className="corner-daodao-close" aria-label="隐藏岛岛" onClick={() => setPeekMascot(false)}>
-            <X size={12} />
-          </button>
-        </aside>
-      ) : null}
+      <MiniIslandMap
+        visible={showMiniMap}
+        isHome={isHome}
+        activeZoneId={isHome ? scrollZoneId : pathZone?.id || null}
+        unlocked={treasure.unlocked}
+        onOpenFullMap={openFullMap}
+        onSelectZone={miniMapSelect}
+      />
 
       <button
         type="button"
@@ -525,13 +625,20 @@ function PublicLayout({ children, navigate, path }) {
         <ArrowUp size={17} />
       </button>
 
-      <ZoneTransition zone={transitionZone} />
+      <ZoneTransition zone={transitionZone} yearWarp={yearWarp} />
+      <TimeMachineModal
+        open={timeMachineOpen}
+        onClose={() => setTimeMachineOpen(false)}
+        years={timeMachineYears}
+        onTravelYear={travelToYear}
+      />
       <TreasureCodexModal
         open={codexOpen}
         onClose={() => setCodexOpen(false)}
         found={treasure.found}
         unlocked={treasure.unlocked}
         onVisitVault={() => navigate('/vault')}
+        onNavigateToClue={navigateToClue}
         onReset={() => {
           treasure.reset();
           notify('探索进度已重置，祝你重新寻宝愉快！');
@@ -542,6 +649,8 @@ function PublicLayout({ children, navigate, path }) {
         onClose={() => setTicketOpen(false)}
         foundCount={treasure.count}
         unlocked={treasure.unlocked}
+        onTicketSeen={() => setHasUnseenTicket(false)}
+        onNotify={notify}
       />
     </div>
   );
@@ -612,12 +721,15 @@ function StyleSwitcher({ theme, onChange }) {
   );
 }
 
-function AboutPage() {
+function AboutPage({ soundEnabled = false, onNotify }) {
   return (
     <div className="about-page-shell">
       <div className="feature-width exhibit-top-bar">
         <SiteLink className="back-pill-link" to="/">← 返回人生群岛</SiteLink>
-        <span className="exhibit-zone-tag" style={{ '--tag-color': '#e05a2b' }}>EX-00 · CENTRAL DOCK</span>
+        <div className="exhibit-top-right">
+          <HiddenRelicButton exhibitId="golden-ticket" soundEnabled={soundEnabled} onNotify={onNotify} />
+          <span className="exhibit-zone-tag" style={{ '--tag-color': '#e05a2b' }}>EX-00 · CENTRAL DOCK</span>
+        </div>
       </div>
       <AboutMeSection />
       <ProjectsPreview />
@@ -670,15 +782,27 @@ function AboutMeSection() {
 function HomePage({ navigate, ctx }) {
   const hero = (
     <IslandViewport
+      ref={ctx?.islandRef}
       onEnterZone={(zone) => ctx?.enterZone ? ctx.enterZone(zone) : navigate(zone.route)}
       onOpenCodex={() => ctx?.openCodex?.()}
       onOpenTicket={() => ctx?.openTicket?.()}
+      onOpenTimeMachine={ctx?.openTimeMachine}
       soundEnabled={Boolean(ctx?.soundEnabled)}
       onToggleSound={() => ctx?.toggleSound?.()}
       onLogoEgg={() => ctx?.notify?.('触发馆长 5 连击彩蛋！全岛星雨降落中！')}
+      onBroadcast={() => ctx?.notify?.(RADIO_BROADCASTS[Math.floor(Math.random() * RADIO_BROADCASTS.length)], 6400)}
+      onHeroVisibilityChange={ctx?.onHeroVisibilityChange}
+      highlightedZoneId={ctx?.scrollZoneId || null}
+      hasUnseenTicket={Boolean(ctx?.hasUnseenTicket)}
     />
   );
-  return <HomeExperience heroSlot={hero} onOpenCodex={() => ctx?.openCodex?.()}>
+  return <HomeExperience
+    heroSlot={hero}
+    onOpenCodex={() => ctx?.openCodex?.()}
+    onLocateZone={ctx?.locateZone}
+    onActiveZoneChange={ctx?.onActiveZoneChange}
+    onOpenTimeMachine={ctx?.openTimeMachine}
+  >
     <details className="home-extra">
       <summary>
         <span className="drawer-summary-left">
@@ -874,12 +998,17 @@ function ProfileAiChat({ navigate }) {
   );
 }
 
-function TimelinePage({ navigate, soundEnabled = false, onNotify }) {
+function TimelinePage({ navigate, soundEnabled = false, onNotify, onOpenTimeMachine }) {
   return (
     <section className="page-shell timeline-page">
       <div className="exhibit-top-bar">
         <SiteLink className="back-pill-link" to="/">← 返回人生群岛</SiteLink>
         <div className="exhibit-top-right">
+          {onOpenTimeMachine ? (
+            <button type="button" className="tm-inline-btn" onClick={onOpenTimeMachine}>
+              <Clock3 size={14} /> 时间机器
+            </button>
+          ) : null}
           <HiddenRelicButton exhibitId="mist-key" soundEnabled={soundEnabled} onNotify={onNotify} />
           <span className="exhibit-zone-tag" style={{ '--tag-color': '#dc4a2d' }}>EX-01 · TIME LIGHTHOUSE</span>
         </div>
@@ -1083,16 +1212,24 @@ function ArticleListPage({ navigate }) {
   );
 }
 
-function ArticleDetailPage({ identifier }) {
+function ArticleDetailPage({ identifier, soundEnabled = false, onNotify }) {
   const [comment, setComment] = useState({ author: '', content: '' });
   const [refreshKey, setRefreshKey] = useState(0);
   const { loading, error, data } = usePageData(() => api(`/public/articles/${encodeURIComponent(identifier)}`), [identifier, refreshKey]);
   const article = data?.article;
   const headings = useMemo(() => extractArticleHeadings(article?.content || ''), [article?.content]);
   const curated = useMemo(() => getCuratedArticle(article), [article]);
+  const articleRelic = getRelicForArticleSlug(article?.slug);
 
   useEffect(() => {
-    if (article?.slug) recordArticleRead(article.slug);
+    if (article?.slug) {
+      recordArticleRead({
+        slug: article.slug,
+        title: article.title,
+        year: article.year || curated?.yearKey || '',
+        categoryName: article.categoryName,
+      });
+    }
   }, [article?.slug]);
 
   async function submitComment(event) {
@@ -1138,6 +1275,12 @@ function ArticleDetailPage({ identifier }) {
         <ArticleTableOfContents headings={headings} />
         <div className="article-reading-main">
           <Markdown content={article.content} headings={headings} />
+          {articleRelic ? (
+            <div className="article-relic-strip">
+              <span>读到这里，你在纸页间发现了一件闪光的小东西……</span>
+              <HiddenRelicButton exhibitId={articleRelic} soundEnabled={soundEnabled} onNotify={onNotify} />
+            </div>
+          ) : null}
           <AiReviewBlock review={article.aiReview} />
           <RelatedReading data={data} />
           <section className="comment-section">

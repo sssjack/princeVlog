@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { DAY_PERIODS, getZoneById } from './config.js';
+import { TOTAL_TREASURE_COUNT } from './treasure.js';
 import { buildIslandTerrain } from './IslandTerrain.js';
 import { buildOceanEnvironment } from './OceanEnvironment.js';
 import { buildIslandBuildings } from './IslandBuildings.js';
@@ -119,7 +120,7 @@ export function createIslandScene(container, options = {}) {
   scene.add(buildings.group);
 
   const mascot = buildOtterMascot();
-  mascot.group.position.set(0.05, 1.0, 2.38);
+  mascot.group.position.set(0.05, 1.0, 2.52);
   mascot.group.scale.setScalar(isMobile ? 0.86 : 0.96);
   mascot.setState('wave', 3.4);
   scene.add(mascot.group);
@@ -163,11 +164,18 @@ export function createIslandScene(container, options = {}) {
   const raycaster = new THREE.Raycaster();
   const rayPointer = new THREE.Vector2();
   let hoveredZone = null;
+  let highlightedZone = null;
   let isDragging = false;
   let dragStartX = 0;
   let dragStartAz = baseAzimuth;
   let dragMoved = 0;
   let focused = false;
+  let paused = false;
+  let lastInteractionAt = performance.now();
+
+  function markInteracted() {
+    lastInteractionAt = performance.now();
+  }
 
   function updateRay(clientX, clientY) {
     const rect = renderer.domElement.getBoundingClientRect();
@@ -189,6 +197,7 @@ export function createIslandScene(container, options = {}) {
 
   function onPointerDown(e) {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+    markInteracted();
     isDragging = true;
     dragStartX = e.clientX;
     dragStartAz = desiredAzimuth;
@@ -197,6 +206,7 @@ export function createIslandScene(container, options = {}) {
 
   function onPointerMove(e) {
     if (isDragging) {
+      markInteracted();
       const dx = e.clientX - dragStartX;
       dragMoved = Math.max(dragMoved, Math.abs(dx));
       if (dragMoved > 5 && !focused) {
@@ -204,13 +214,14 @@ export function createIslandScene(container, options = {}) {
       }
     }
     if (e.pointerType !== 'mouse' || e.target !== dom) return;
+    markInteracted();
     const hit = pick(e.clientX, e.clientY);
     const nextZone = hit?.interactType === 'zone' ? hit.zoneId : null;
     dom.style.cursor = hit ? 'pointer' : isDragging && dragMoved > 5 ? 'grabbing' : 'grab';
     if (nextZone !== hoveredZone) {
       hoveredZone = nextZone;
       onHoverZone(nextZone);
-      if (nextZone) {
+      if (nextZone && !mascot.isSleeping() && mascot.getState() !== 'walk') {
         const z = getZoneById(nextZone);
         if (z) mascot.setState('point', 2.0, z.position);
       }
@@ -221,6 +232,7 @@ export function createIslandScene(container, options = {}) {
     const wasTap = isDragging && dragMoved < 8;
     isDragging = false;
     if (!wasTap) return;
+    markInteracted();
     const hit = pick(e.clientX, e.clientY);
     if (!hit) return;
     if (hit.interactType === 'treasure') {
@@ -229,11 +241,19 @@ export function createIslandScene(container, options = {}) {
       mascot.setState('happy', 2.4);
       onCollectExhibit(hit.exhibitId);
     } else if (hit.interactType === 'mascot') {
-      mascot.setState('happy', 2.2);
-      onMascotClick();
+      if (mascot.isSleeping()) {
+        mascot.wake();
+        onMascotClick({ wokeUp: true, zoneId: mascot.currentZone() });
+      } else {
+        mascot.setState('happy', 2.2);
+        onMascotClick({ wokeUp: false, zoneId: mascot.currentZone() });
+      }
     } else if (hit.interactType === 'egg') {
       if (hit.eggId === 'balloon') ocean.triggerBalloonBoost();
-      mascot.setState('surprise', 1.8);
+      else if (hit.eggId === 'clock') buildings.triggerClockSpin();
+      else if (hit.eggId === 'ferris') buildings.triggerFerrisBoost();
+      else if (hit.eggId === 'notice') buildings.triggerNoticeWobble();
+      if (!mascot.isSleeping()) mascot.setState('surprise', 1.7);
       onEggClick(hit.eggId);
     } else if (hit.interactType === 'zone') {
       onSelectZone(hit.zoneId);
@@ -241,6 +261,7 @@ export function createIslandScene(container, options = {}) {
   }
 
   function onWheel(e) {
+    markInteracted();
     if (!e.ctrlKey && Math.abs(e.deltaY) > 0) {
       // Allow Ctrl+wheel or gentle hover zoom when Shift/Alt or within canvas,
       // while letting normal page scrolling stay effortless unless already zoomed.
@@ -258,14 +279,53 @@ export function createIslandScene(container, options = {}) {
   function focusZone(zoneId) {
     const z = getZoneById(zoneId);
     if (!z) return;
+    markInteracted();
     focused = true;
+    highlightedZone = zoneId;
     desiredTarget.set(...z.cameraTarget);
     desiredZoom = z.zoom || 1.9;
     mascot.setState('point', 2.5, z.position);
   }
 
+  function previewZone(zoneId) {
+    const z = getZoneById(zoneId);
+    if (!z) return;
+    markInteracted();
+    focused = true;
+    highlightedZone = zoneId;
+    desiredTarget.set(...z.cameraTarget);
+    desiredZoom = Math.max(1.45, (z.zoom || 1.9) * 0.88);
+    if (zoneId === 'lighthouse') buildings.triggerLighthousePulse();
+    mascot.walkToZone(zoneId);
+  }
+
+  function focusTimeLighthouse() {
+    const z = getZoneById('lighthouse');
+    if (!z) return;
+    markInteracted();
+    focused = true;
+    highlightedZone = 'lighthouse';
+    desiredTarget.set(...z.cameraTarget);
+    desiredZoom = 2.05;
+    buildings.triggerLighthousePulse();
+    mascot.setState('point', 2.6, z.position);
+  }
+
+  function setHighlightedZone(zoneId) {
+    highlightedZone = zoneId || null;
+  }
+
+  function setPaused(nextPaused) {
+    paused = Boolean(nextPaused);
+    if (!paused) {
+      lastTime = performance.now();
+    }
+  }
+
   function resetView() {
+    markInteracted();
     focused = false;
+    highlightedZone = null;
     desiredTarget.copy(baseTarget);
     desiredAzimuth = baseAzimuth;
     desiredZoom = 1.0;
@@ -326,7 +386,7 @@ export function createIslandScene(container, options = {}) {
   function animate(now) {
     if (disposed) return;
     rafId = window.requestAnimationFrame(animate);
-    if (!isVisible) return;
+    if (!isVisible || paused) return;
 
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
@@ -351,11 +411,12 @@ export function createIslandScene(container, options = {}) {
     currentZoom = THREE.MathUtils.lerp(currentZoom, desiredZoom, ck);
     applyCamera();
 
-    const unlocked = foundSet.size >= 5;
+    const unlocked = foundSet.size >= TOTAL_TREASURE_COUNT;
+    const isIdleTimeout = now - lastInteractionAt > 38000;
     ocean.update(elapsed, dt, activePeriod, reducedMotion);
     terrain.update(elapsed, { unlocked, dt });
-    buildings.update(elapsed, dt, { period: activePeriod, hoveredZone, unlocked, reducedMotion });
-    mascot.update(elapsed, dt, { isNight: activePeriod.isDark });
+    buildings.update(elapsed, dt, { period: activePeriod, hoveredZone, highlightedZone, unlocked, reducedMotion });
+    mascot.update(elapsed, dt, { isNight: activePeriod.isDark, isIdleTimeout, focused, reducedMotion });
 
     // Confetti physics
     confettiMeshes.forEach((m) => {
@@ -377,6 +438,10 @@ export function createIslandScene(container, options = {}) {
 
   return {
     focusZone,
+    previewZone,
+    focusTimeLighthouse,
+    setHighlightedZone,
+    setPaused,
     resetView,
     adjustZoom,
     setPeriod,

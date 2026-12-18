@@ -83,6 +83,15 @@ function createHotAirBalloon() {
     g.add(new THREE.Line(geo, ropeMat));
   });
 
+  // Warm burner flame (pulsing when boosted)
+  const flame = new THREE.Mesh(
+    new THREE.ConeGeometry(0.14, 0.34, 8),
+    new THREE.MeshBasicMaterial({ color: '#ffae2b', transparent: true, opacity: 0.92 })
+  );
+  flame.position.y = 0.36;
+  flame.visible = false;
+  g.add(flame);
+
   // Invisible generous hit sphere for Easter egg click
   const hit = new THREE.Mesh(
     new THREE.SphereGeometry(1.15, 8, 8),
@@ -91,7 +100,7 @@ function createHotAirBalloon() {
   hit.position.y = 1.0;
   hit.userData = { interactType: 'egg', eggId: 'balloon' };
   g.add(hit);
-  return { group: g, hit };
+  return { group: g, hit, flame };
 }
 
 function createBird() {
@@ -217,9 +226,14 @@ export function buildOceanEnvironment(initialPeriod, { isMobile = false } = {}) 
     clouds.push(c);
   });
 
-  // ── Orbiting Sailboat ──
+  // ── Orbiting Sailboat + Second Calm Dinghy ──
   const sailboat = createSailboat();
   root.add(sailboat);
+
+  const dinghy = createSailboat();
+  dinghy.scale.setScalar(0.68);
+  dinghy.position.set(-8.5, -0.16, 5.6);
+  root.add(dinghy);
 
   // ── Floating Hot Air Balloon (interactive Easter egg) ──
   const balloon = createHotAirBalloon();
@@ -307,24 +321,49 @@ export function buildOceanEnvironment(initialPeriod, { isMobile = false } = {}) 
     });
 
     // Sailboat gentle cruise in southern ocean
-    const boatAngle = elapsed * 0.11 + 1.05;
+    const boatAngle = elapsed * 0.1 + 1.05;
     const bx = Math.cos(boatAngle) * 10.6;
     const bz = Math.sin(boatAngle) * 8.6 + 1.6;
-    sailboat.position.set(bx, -0.14 + Math.sin(elapsed * 2.2) * 0.05, bz);
+    sailboat.position.set(bx, -0.14 + Math.sin(elapsed * 2.1) * 0.05, bz);
     sailboat.rotation.y = -boatAngle;
-    sailboat.rotation.z = Math.sin(elapsed * 2.0) * 0.07;
+    sailboat.rotation.z = Math.sin(elapsed * 1.95) * 0.07;
 
-    // Hot-air balloon bob + boost Easter egg
-    balloon.boost = Math.max(0, balloon.boost - dt * 1.4);
-    balloon.group.position.y = 4.6 + Math.sin(elapsed * 0.9) * 0.35 + balloon.boost;
-    balloon.group.rotation.y = elapsed * 0.22;
+    // Second calm dinghy drifting in southwestern lagoon (staggered phase)
+    const dinghyAngle = elapsed * 0.055 + 2.4;
+    dinghy.position.set(
+      -8.5 + Math.cos(dinghyAngle) * 0.9,
+      -0.16 + Math.sin(elapsed * 1.85 + 1.9) * 0.045,
+      5.6 + Math.sin(dinghyAngle) * 0.65
+    );
+    dinghy.rotation.y = 0.8 + Math.sin(elapsed * 0.4) * 0.35;
+    dinghy.rotation.z = Math.sin(elapsed * 1.7 + 1.2) * 0.065;
 
-    // Birds circle lazily
+    // Hot-air balloon bob + gentle horizontal drift + boost flame
+    balloon.boost = Math.max(0, balloon.boost - dt * 1.35);
+    balloon.group.position.x = 8.6 + Math.sin(elapsed * 0.28) * 0.42;
+    balloon.group.position.z = -2.5 + Math.cos(elapsed * 0.22) * 0.32;
+    balloon.group.position.y = 4.6 + Math.sin(elapsed * 0.82 + 0.5) * 0.36 + balloon.boost;
+    balloon.group.rotation.y = elapsed * 0.2;
+    if (balloon.flame) {
+      const firing = balloon.boost > 0.12 || Math.sin(elapsed * 0.75) > 0.92;
+      balloon.flame.visible = firing;
+      if (firing) {
+        const pulse = 0.85 + Math.sin(elapsed * 26) * 0.28 + balloon.boost * 0.22;
+        balloon.flame.scale.set(0.85 + pulse * 0.15, pulse, 0.85 + pulse * 0.15);
+      }
+    }
+
+    // Birds circle with staggered flap-and-glide rhythm (4 flaps, then smooth glide)
     birds.forEach((b) => {
       const a = elapsed * b.speed + b.phase;
-      b.group.position.set(Math.cos(a) * b.radius, b.height + Math.sin(elapsed * 1.6 + b.phase) * 0.25, Math.sin(a) * b.radius);
+      b.group.position.set(
+        Math.cos(a) * b.radius,
+        b.height + Math.sin(elapsed * 1.45 + b.phase) * 0.24,
+        Math.sin(a) * b.radius
+      );
       b.group.rotation.y = -a;
-      const flap = Math.sin(elapsed * 6.5 + b.phase * 2) * 0.45;
+      const cycle = (elapsed + b.phase * 1.7) % 4.6;
+      const flap = cycle < 2.1 ? Math.sin(cycle * 11.8) * 0.48 : 0.14 + Math.sin(elapsed * 1.8 + b.phase) * 0.05;
       b.left.rotation.z = flap;
       b.right.rotation.z = -flap;
     });

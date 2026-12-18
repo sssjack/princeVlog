@@ -94,7 +94,7 @@ export function BazaarPage({ navigate, soundEnabled = false, onNotify }) {
       playIslandChime(res.unlockedNow ? 'unlock' : 'collect', soundEnabled);
       onNotify?.(
         res.unlockedNow
-          ? '集齐 5 件展品！迷雾收藏岛已正式解锁！'
+          ? `集齐 ${treasure.total} 件展品！迷雾收藏岛已正式解锁！`
           : `发现失踪展品「“按了也没用”铜徽章」（${res.count}/${treasure.total}）`
       );
     } else {

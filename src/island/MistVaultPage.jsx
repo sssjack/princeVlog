@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Award, Compass, Lock, MapPin, Sparkles } from 'lucide-react';
+import { ArrowRight, Award, Compass, Lock, MapPin, Sparkles, Trophy } from 'lucide-react';
 import { YEAR_CHRONICLE } from './yearChronicle.js';
-import { useTreasureGame } from './treasure.js';
+import { TREASURE_EXHIBITS, useTreasureGame } from './treasure.js';
+import { RELIC_ICONS } from './TreasureDrawer.jsx';
 
 const BASE = (import.meta.env.BASE_URL || '/princevlog/').replace(/\/$/, '');
 
@@ -53,7 +54,7 @@ export function MistVaultPage({ navigate, onOpenCodex }) {
           <span>BRIDGE CLOSED · 迷雾尚未散去</span>
           <h1>迷雾收藏岛暂未开放</h1>
           <p>
-            西侧的木桥还停在半空。请先在 3D 岛屿与各大展厅中寻找「失踪的五件展品」，集齐后木桥会自动放下，解锁这份专属的秘密馆藏。
+            西侧的木桥还停在半空。请先在 3D 岛屿与各大展厅中寻找「失踪的十件展品」，集齐后木桥会自动放下，解锁这份专属的秘密馆藏。
           </p>
           <div className="vault-progress-pill">
             当前进度：<strong>{treasure.count} / {treasure.total}</strong>
@@ -75,9 +76,24 @@ export function MistVaultPage({ navigate, onOpenCodex }) {
             </span>
             <h1>迷雾收藏室</h1>
             <p>
-              恭喜你集齐了全部五件失踪展品！西侧的薄雾已为你散去。这里珍藏着 Prince 八年十万余字航海日志的全景地图与馆长私信。
+              恭喜你集齐了全部十件失踪展品！西侧的薄雾已为你散去。这里珍藏着 Prince 八年十万余字航海日志的全景地图、十件纪念勋章与馆长私信。
             </p>
           </header>
+
+          <section className="vault-trophies" aria-label="十件已集齐展品陈列">
+            <span><Trophy size={14} /> 全部十件归位展品</span>
+            <div className="vault-trophy-strip">
+              {TREASURE_EXHIBITS.map((item) => {
+                const Icon = RELIC_ICONS[item.symbol] || Sparkles;
+                return (
+                  <div key={item.id} className="vault-trophy-chip" style={{ '--slot-color': item.color }} title={item.story}>
+                    <Icon size={15} />
+                    <span>{item.shortName}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
 
           <section className="vault-letter">
             <span><Sparkles size={14} /> 馆长 · 岛岛的致谢信</span>
