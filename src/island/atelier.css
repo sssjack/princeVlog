@@ -1131,6 +1131,15 @@
   .header-cmd-btn kbd {
     display: none;
   }
+
+  .header-cmd-btn,
+  .header-soundscape-btn,
+  .header-passport-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    flex: 0 0 auto;
+  }
 }
 
 @media (max-width: 560px) {

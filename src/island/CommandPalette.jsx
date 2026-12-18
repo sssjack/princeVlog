@@ -166,10 +166,14 @@ export function CommandPalette({
   }, [items, query]);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open) return;
     setQuery('');
     setActiveIdx(0);
     window.setTimeout(() => inputRef.current?.focus(), 20);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
     const onKey = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
