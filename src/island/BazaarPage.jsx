@@ -89,7 +89,7 @@ export function BazaarPage({ navigate, soundEnabled = false, onNotify }) {
   function pressUseless() {
     const next = pressCount + 1;
     setPressCount(next);
-    if (next === 5 && !treasure.has('odd-badge')) {
+    if (next >= 5 && !treasure.has('odd-badge')) {
       const res = treasure.collect('odd-badge');
       playIslandChime(res.unlockedNow ? 'unlock' : 'collect', soundEnabled);
       onNotify?.(

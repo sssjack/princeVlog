@@ -4235,6 +4235,16 @@
     gap: 8px;
   }
 
+  .archive-storyline .archive-years-link {
+    margin-left: auto;
+  }
+
+  .archive-storyline-track {
+    order: 3;
+    flex: 1 0 100%;
+    width: 100%;
+  }
+
   .island-preview-card {
     right: 12px;
     left: 12px;
