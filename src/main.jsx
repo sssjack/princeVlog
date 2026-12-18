@@ -19,6 +19,7 @@ import {
   FileText,
   Folder,
   Github,
+  Headphones,
   Home,
   ImagePlus,
   Layers,
@@ -27,14 +28,17 @@ import {
   Menu,
   MessageCircle,
   MessageSquare,
+  Moon,
   Palette,
   Plus,
   Reply,
   Save,
+  Search,
   Send,
   Settings,
   Shield,
   Sparkles,
+  Stamp,
   Star,
   Sun,
   Ticket,
@@ -47,6 +51,7 @@ import './styles.css';
 import './public.css';
 import { discardWorkingCopy, HomeExperience, SearchArticles, GalleryExperience, LibraryPage, Cover, ProjectsPreview, ReadingTools, RelatedReading, SiteLink, AdminLibrary, BackupPanel, DraftKeeper, RevisionHistory, ArticleOptions, VisibilitySelect } from './features.jsx';
 import './island/island.css';
+import './island/atelier.css';
 import { createTiltHandlers } from './motion.js';
 import { IslandViewport } from './island/IslandViewport.jsx';
 import { ZoneTransition } from './island/ZoneTransition.jsx';
@@ -56,6 +61,9 @@ import { MistVaultPage } from './island/MistVaultPage.jsx';
 import { HiddenRelicButton } from './island/HiddenRelicButton.jsx';
 import { MiniIslandMap } from './island/MiniIslandMap.jsx';
 import { TimeMachineModal } from './island/TimeMachineModal.jsx';
+import { CommandPalette } from './island/CommandPalette.jsx';
+import { SoundscapeModal } from './island/SoundscapeDock.jsx';
+import { PassportModal, recordZoneStamp } from './island/PassportModal.jsx';
 import { GlobalBackground } from './island/background/GlobalBackground.jsx';
 import { YEAR_CHRONICLE, getCuratedArticle } from './island/yearChronicle.js';
 import { RADIO_BROADCASTS, detectLocalDayPeriod, getZoneByPath, playIslandChime } from './island/config.js';
@@ -328,6 +336,10 @@ function PublicLayout({ children, navigate, path }) {
   const [showTop, setShowTop] = useState(false);
   const [codexOpen, setCodexOpen] = useState(false);
   const [ticketOpen, setTicketOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [soundscapeOpen, setSoundscapeOpen] = useState(false);
+  const [soundscapeActive, setSoundscapeActive] = useState(false);
+  const [passportOpen, setPassportOpen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [transitionZone, setTransitionZone] = useState(null);
   const [toast, setToast] = useState('');
@@ -361,11 +373,27 @@ function PublicLayout({ children, navigate, path }) {
     return () => window.clearTimeout(timer);
   }, [notify]);
 
-  // Reset hero visibility & scroll zone on route change
+  // Reset hero visibility, scroll zone & auto-stamp Passport on route change
   useEffect(() => {
     setHeroInView(path === '/');
     setScrollZoneId(null);
-  }, [path]);
+    const zone = getZoneByPath(path);
+    if (zone?.id && (zone.id !== 'mist' || treasure.unlocked)) {
+      recordZoneStamp(zone.id);
+    }
+  }, [path, treasure.unlocked]);
+
+  // Global Ctrl+K / Cmd+K Curator's Command Palette
+  useEffect(() => {
+    const onCmdKey = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onCmdKey);
+    return () => window.removeEventListener('keydown', onCmdKey);
+  }, []);
 
   const openTimeMachine = useCallback(() => {
     setTimeMachineOpen(true);
@@ -580,6 +608,22 @@ function PublicLayout({ children, navigate, path }) {
                 <UserRound size={15} /><span>关于我</span>
               </button>
             </nav>
+            <button type="button" className="header-cmd-btn" onClick={() => setCmdOpen(true)} aria-label="打开全岛指令台" title="全岛快速指令台 (Ctrl/⌘ + K)">
+              <Search size={14} />
+              <kbd>⌘K</kbd>
+            </button>
+            <button
+              type="button"
+              className={`header-soundscape-btn ${soundscapeActive ? 'is-playing' : ''}`}
+              onClick={() => setSoundscapeOpen(true)}
+              aria-label="群岛环境声景"
+              title="群岛自然白噪音混音台"
+            >
+              <Headphones size={15} />
+            </button>
+            <button type="button" className="header-passport-btn" onClick={() => setPassportOpen(true)} aria-label="登岛集章护照" title="我的登岛集章护照">
+              <Stamp size={15} />
+            </button>
             <button type="button" className="header-codex-btn" onClick={() => setCodexOpen(true)} aria-label="打开探索图鉴">
               <Compass size={15} />
               <span>{treasure.count}/{treasure.total}</span>
@@ -663,6 +707,34 @@ function PublicLayout({ children, navigate, path }) {
         unlocked={treasure.unlocked}
         onTicketSeen={() => setHasUnseenTicket(false)}
         onNotify={notify}
+      />
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        navigate={navigate}
+        onTravelYear={travelToYear}
+        onSetPeriod={(p) => { setPeriodId(p); notify(`全岛天色已切换为「${p === 'morning' ? '早晨' : p === 'afternoon' ? '下午' : p === 'dusk' ? '黄昏' : '夜晚'}」`); }}
+        onSetTheme={(t) => { setTheme(t); notify('全站纸张配色已切换'); }}
+        onOpenCodex={() => setCodexOpen(true)}
+        onOpenTicket={() => setTicketOpen(true)}
+        onOpenPassport={() => setPassportOpen(true)}
+        onOpenSoundscape={() => setSoundscapeOpen(true)}
+        unlocked={treasure.unlocked}
+      />
+      <SoundscapeModal
+        open={soundscapeOpen}
+        onClose={() => setSoundscapeOpen(false)}
+        onActiveChange={setSoundscapeActive}
+      />
+      <PassportModal
+        open={passportOpen}
+        onClose={() => setPassportOpen(false)}
+        navigate={navigate}
+        relicCount={treasure.count}
+        relicTotal={treasure.total}
+        eggCount={treasure.eggs.length}
+        unlocked={treasure.unlocked}
+        onOpenCodex={() => setCodexOpen(true)}
       />
     </div>
   );
@@ -1712,12 +1784,28 @@ function MessageBoard({ initialMessages = [] }) {
   );
 }
 
+function getStudioGreeting(date = new Date()) {
+  const h = date.getHours();
+  if (h >= 6 && h < 11) return '晨光策展时段 · 适合整理新灵感';
+  if (h >= 11 && h < 17) return '午后整理时段 · 岛屿运转平稳';
+  if (h >= 17 && h < 21) return '黄昏复盘时段 · 给今天留个注脚';
+  return '深夜暗房时段 · 慢下来写几行字';
+}
+
 function AdminApp({ navigate }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('analytics');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [clock, setClock] = useState(() => new Date());
+  const [studioMode, setStudioMode] = useState(() => {
+    try {
+      return window.localStorage.getItem('princevlog-studio-mode') === 'darkroom' ? 'darkroom' : 'paper';
+    } catch {
+      return 'paper';
+    }
+  });
 
   useEffect(() => {
     api('/admin/me')
@@ -1725,6 +1813,19 @@ function AdminApp({ navigate }) {
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(new Date()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('princevlog-studio-mode', studioMode);
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [studioMode]);
 
   async function logout() {
     await api('/admin/logout', { method: 'POST' });
@@ -1736,38 +1837,48 @@ function AdminApp({ navigate }) {
     setMenuOpen(false);
   }
 
-  if (loading) return <Loading label="正在进入后台" />;
+  if (loading) return <Loading label="正在进入策展工作室" />;
   if (!user) return <LoginView onLogin={setUser} error={error} setError={setError} navigate={navigate} />;
 
   const tabs = [
-    { key: 'analytics', Icon: BarChart3, label: '数据概览', hint: '访问、内容与地区' },
-    { key: 'articles', Icon: FileText, label: '文章管理', hint: 'Markdown 与发布状态' },
-    { key: 'categories', Icon: Layers, label: '分类管理', hint: '主题入口与归档' },
-    { key: 'albums', Icon: Camera, label: '相册管理', hint: '照片、文件夹与时间线' },
-    { key: 'messages', Icon: MessageSquare, label: '留言评论', hint: '回复访客互动' },
-    { key: 'library', Icon: Calendar, label: '生活内容', hint: '短记、年度、作品与旅行' },
-    { key: 'backup', Icon: Save, label: '数据备份', hint: '导出文字、历史与照片' },
-    { key: 'settings', Icon: Settings, label: '站点设置', hint: '首页文案与格言' }
+    { key: 'analytics', code: '01', Icon: BarChart3, label: '数据概览', hint: '访问、内容与地区' },
+    { key: 'articles', code: '02', Icon: FileText, label: '文章管理', hint: 'Markdown 与发布状态' },
+    { key: 'categories', code: '03', Icon: Layers, label: '分类管理', hint: '主题入口与归档' },
+    { key: 'albums', code: '04', Icon: Camera, label: '相册管理', hint: '照片、文件夹与时间线' },
+    { key: 'messages', code: '05', Icon: MessageSquare, label: '留言评论', hint: '回复访客互动' },
+    { key: 'library', code: '06', Icon: Calendar, label: '生活内容', hint: '短记、年度、作品与旅行' },
+    { key: 'backup', code: '07', Icon: Save, label: '数据备份', hint: '导出文字、历史与照片' },
+    { key: 'settings', code: '08', Icon: Settings, label: '站点设置', hint: '首页文案与格言' }
   ];
   const activeTab = tabs.find((item) => item.key === tab) || tabs[0];
+  const clockLabel = `${clock.getFullYear()}.${String(clock.getMonth() + 1).padStart(2, '0')}.${String(clock.getDate()).padStart(2, '0')} ${String(clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}`;
 
   return (
-    <div className="admin-shell">
+    <div className="admin-shell curator-studio" data-studio-mode={studioMode}>
       <aside className={`admin-aside ${menuOpen ? 'is-open' : ''}`}>
         <div className="admin-aside-head">
           <button className="brand admin-brand" onClick={() => navigate('/')}>
-            <span className="brand-mark">PV</span>
-            <span>PrinceVlog</span>
+            <span className="brand-mark">ML</span>
+            <span className="studio-brand-copy">
+              <strong>人生群岛</strong>
+              <small>CURATOR STUDIO</small>
+            </span>
           </button>
           <button className="admin-close" aria-label="关闭后台导航" onClick={() => setMenuOpen(false)}>
             <X size={18} />
           </button>
         </div>
 
+        <div className="studio-live-badge">
+          <i aria-hidden="true" />
+          <span>ONLINE · 馆长中控台</span>
+        </div>
+
         <nav className={`admin-nav ${menuOpen ? 'is-open' : ''}`} aria-label="后台导航">
-          {tabs.map(({ key, Icon, label, hint }) => (
+          {tabs.map(({ key, code, Icon, label, hint }) => (
             <button key={key} className={tab === key ? 'active' : ''} onClick={() => selectTab(key)}>
-              <Icon size={18} />
+              <span className="studio-nav-code">{code}</span>
+              <Icon size={17} />
               <span>
                 <strong>{label}</strong>
                 <small>{hint}</small>
@@ -1780,7 +1891,7 @@ function AdminApp({ navigate }) {
           <div className="admin-avatar"><UserRound size={19} /></div>
           <div>
             <strong>{user.username}</strong>
-            <span>Administrator</span>
+            <span>Chief Curator</span>
           </div>
         </div>
         <IconButton icon={LogOut} className="ghost admin-logout" onClick={logout}>退出登录</IconButton>
@@ -1795,11 +1906,34 @@ function AdminApp({ navigate }) {
           </button>
           <div>
             <span>{activeTab.label}</span>
-            <strong>PrinceVlog Admin</strong>
+            <strong>Museum Curator Studio</strong>
           </div>
           <button className="admin-home-button" aria-label="返回前台" onClick={() => navigate('/')}>
             <Home size={18} />
           </button>
+        </header>
+
+        <header className="curator-command-strip">
+          <div className="curator-strip-left">
+            <span className="curator-desk-pill">DESK {activeTab.code} · {activeTab.label}</span>
+            <p className="curator-strip-greeting">{getStudioGreeting(clock)}</p>
+          </div>
+          <div className="curator-strip-right">
+            <span className="curator-strip-clock">{clockLabel}</span>
+            <button
+              type="button"
+              className="curator-mode-btn"
+              onClick={() => setStudioMode((m) => (m === 'paper' ? 'darkroom' : 'paper'))}
+              aria-label={studioMode === 'paper' ? '切换到深夜暗房模式' : '切换到暖纸工作室模式'}
+            >
+              {studioMode === 'paper' ? <Moon size={14} /> : <Sun size={14} />}
+              <span>{studioMode === 'paper' ? '暗房' : '纸昼'}</span>
+            </button>
+            <button type="button" className="curator-preview-btn" onClick={() => navigate('/')}>
+              <Compass size={14} />
+              <span>预览人生群岛</span>
+            </button>
+          </div>
         </header>
 
         <section className="admin-main">
@@ -1819,6 +1953,12 @@ function AdminApp({ navigate }) {
 
 function LoginView({ onLogin, error, setError, navigate }) {
   const [form, setForm] = useState({ username: 'root', password: '' });
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   async function submit(event) {
     event.preventDefault();
@@ -1831,21 +1971,67 @@ function LoginView({ onLogin, error, setError, navigate }) {
     }
   }
 
+  const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
   return (
-    <div className="login-page">
-      <button className="brand" onClick={() => navigate('/')}>
-        <span className="brand-mark">PV</span>
-        <span>PrinceVlog</span>
-      </button>
-      <form className="login-panel" onSubmit={submit}>
-        <div className="login-icon"><Shield size={24} /></div>
-        <span>Admin Portal</span>
-        <h1>后台登录</h1>
-        <input value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} placeholder="账号" />
-        <input value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} placeholder="密码" type="password" />
-        {error ? <p className="form-error">{error}</p> : null}
-        <IconButton icon={Shield}>进入后台</IconButton>
-      </form>
+    <div className="login-page curator-gateway">
+      <div className="gateway-frame">
+        <aside className="gateway-atlas-pane" aria-hidden="false">
+          <svg className="gateway-radar-svg" viewBox="0 0 420 520" aria-hidden="true">
+            <g stroke="#e6c88a" fill="none" opacity="0.22">
+              <circle cx="210" cy="240" r="168" strokeDasharray="4 6" />
+              <circle cx="210" cy="240" r="118" />
+              <circle cx="210" cy="240" r="68" strokeDasharray="2 5" />
+              <line x1="20" y1="240" x2="400" y2="240" opacity="0.5" />
+              <line x1="210" y1="50" x2="210" y2="430" opacity="0.5" />
+              <path d="M126 254 C146 208, 224 186, 282 214 C318 232, 304 286, 250 296 C192 308, 114 290, 126 254 Z" strokeWidth="1.5" opacity="0.7" />
+              <path d="M154 252 C170 226, 222 212, 260 228 C282 238, 274 270, 238 278 C198 286, 146 272, 154 252 Z" strokeDasharray="3 4" opacity="0.55" />
+            </g>
+            <circle cx="210" cy="204" r="5" fill="#e05a2b" className="gateway-beacon" />
+            <circle cx="256" cy="244" r="3.5" fill="#eab308" />
+            <circle cx="174" cy="264" r="3.5" fill="#38bdf8" />
+          </svg>
+          <div className="gateway-atlas-top">
+            <button type="button" className="brand gateway-brand" onClick={() => navigate('/')}>
+              <span className="brand-mark">ML</span>
+              <span>人生群岛 · Museum</span>
+            </button>
+            <span className="gateway-clock">{timeStr}</span>
+          </div>
+          <div className="gateway-atlas-copy">
+            <span>CURATOR GATEWAY · 馆长航标站</span>
+            <h2>照看一座持续生长的私人数字博物馆</h2>
+            <p>
+              在这里维护 2018—2026 的文字档案、相册影像、时间节点、访客留言与全站备份。所有改动实时同步至群岛前台。
+            </p>
+            <div className="gateway-coords">
+              <span>37°30&apos;N WEIHAI</span>
+              <span>22°32&apos;N SHENZHEN</span>
+              <span>36°40&apos;N JINAN</span>
+            </div>
+          </div>
+        </aside>
+
+        <form className="login-panel gateway-form-pane" onSubmit={submit}>
+          <div className="login-icon"><Shield size={24} /></div>
+          <span className="gateway-kicker">CURATOR PASS · 策展人验证</span>
+          <h1>馆长控制台登录</h1>
+          <p className="gateway-sub">请输入管理员凭证以开启馆藏编辑与备份权限。</p>
+          <label className="gateway-field">
+            <span>管理员账号</span>
+            <input value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} placeholder="账号" />
+          </label>
+          <label className="gateway-field">
+            <span>通行密钥</span>
+            <input value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} placeholder="密码" type="password" />
+          </label>
+          {error ? <p className="form-error">{error}</p> : null}
+          <IconButton icon={Shield} className="gateway-submit-btn">签发通行证并进入</IconButton>
+          <button type="button" className="gateway-back-link" onClick={() => navigate('/')}>
+            ← 返回人生群岛前台
+          </button>
+        </form>
+      </div>
     </div>
   );
 }
