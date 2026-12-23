@@ -1,0 +1,164 @@
+.island-stage .island-chart {
+  --chart-light: none;
+  overflow: hidden;
+  isolation: isolate;
+  background: #10aeb8;
+}
+
+.island-chart[data-period="morning"] {
+  --chart-light: brightness(1.07) saturate(.91) sepia(.14);
+}
+
+.island-chart[data-period="dusk"] {
+  --chart-light: sepia(.48) saturate(1.28) hue-rotate(-22deg) brightness(.81);
+}
+
+.island-chart[data-period="night"] {
+  --chart-light: hue-rotate(38deg) saturate(.88) brightness(.48);
+}
+
+/* Extend the open-water portion on wide displays and behind the mobile sheet.
+   Keep the island itself in its original aspect ratio. */
+.island-chart::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url('../assets/island-chart.webp') left 40% / max(440cqw, 550cqh) auto no-repeat;
+  pointer-events: none;
+}
+
+.island-chart-world {
+  position: absolute;
+  width: min(100cqw, 169cqh);
+  aspect-ratio: 1586 / 992;
+  top: 50%;
+  right: max(0px, (100cqw - 169cqh) * .32);
+  transform: translateY(-50%);
+}
+
+.island-chart::before,
+.island-chart-world > img {
+  filter: var(--chart-light);
+  transition: filter .7s ease;
+}
+
+.island-chart-world > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mask-image: linear-gradient(to right, transparent, black 4%, black 97.5%, transparent),
+    linear-gradient(to bottom, transparent, black 3.5%, black 95%, transparent);
+  mask-composite: intersect;
+}
+
+.island-chart .chart-spot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 44%;
+  transform: translate(-50%, -50%);
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.island-chart .chart-spot:focus-visible {
+  outline: 3px solid #fffdf6;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px #17372b;
+}
+
+.island-chart .chart-spot span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  padding: 6px 10px;
+  width: max-content;
+  color: #fffdf6;
+  background: #152923;
+  border: 1px solid #fffdf6;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  box-shadow: 0 3px 6px #08181333;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 1px);
+  transition: opacity .18s, transform .18s;
+}
+
+.island-chart .chart-spot:is(:hover, :focus-visible, .is-active) {
+  z-index: 1;
+}
+
+.island-chart .chart-spot:is(:hover, :focus-visible, .is-active) span {
+  opacity: 1;
+  transform: translate(-50%, -5px);
+}
+
+.island-chart .chart-mist span,
+.island-chart .chart-lighthouse span {
+  bottom: auto;
+  top: calc(100% + 12px);
+}
+
+.chart-treasure > svg {
+  color: #fff;
+  fill: #ffd056;
+  filter: drop-shadow(0 1px 2px #944709) drop-shadow(0 0 4px #ffe386);
+  animation: chart-glint 3s ease-in-out infinite;
+}
+
+.chart-treasure:nth-of-type(even) > svg {
+  animation-delay: -1.2s;
+}
+
+.chart-bottle > svg {
+  color: #fffdf6;
+  fill: #70d2d5;
+  filter: drop-shadow(1px 2px 2px #075463);
+  transform: rotate(47deg);
+}
+
+@keyframes chart-glint {
+  50% { transform: scale(.74); opacity: .68; }
+}
+
+@container (max-width: 760px) or (aspect-ratio <= 106/100) {
+  .island-chart-world {
+    width: min(126cqw, 102cqh);
+    right: max(0px, (100cqw - 102cqh) / 2);
+    top: 35.5%;
+  }
+
+  .island-chart .chart-mist span {
+    left: 64%;
+  }
+
+  .chart-treasure > svg {
+    width: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .island-chart::before,
+  .island-chart-world > img,
+  .island-chart .chart-spot span {
+    transition: none;
+  }
+
+  .chart-treasure > svg {
+    animation: none;
+  }
+}

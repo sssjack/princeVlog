@@ -1,0 +1,305 @@
+/* Ground floor, below the interactive map. */
+.museum-hall {
+  scroll-margin-top: 78px;
+  display: flow-root;
+}
+
+.museum-hall .feature-section {
+  padding-block: clamp(24px, 3vw, 40px);
+}
+
+.museum-hall .feature-hero.feature-width {
+  padding-block: 8px 36px;
+  border: none;
+}
+
+.museum-hall .feature-hero h1 {
+  font-size: clamp(30px, 3.5vw, 48px);
+  text-wrap: balance;
+}
+
+.museum-hall .feature-hero .feature-eyebrow,
+.museum-hall .feature-hero .real-stats {
+  background: none;
+  box-shadow: none;
+  border: none;
+  padding: 0;
+  transform: none;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.museum-hall .feature-hero .feature-eyebrow {
+  color: #0f6b60;
+  letter-spacing: .09em;
+}
+
+.museum-hall .hero-masthead { margin-bottom: 12px; }
+.museum-hall .hero-copy .feature-actions { gap: 12px; margin-top: 20px; }
+.museum-hall .hero-copy .real-stats { margin-top: 18px; }
+.museum-hall .museum-radio-wrap { padding-top: 0; }
+
+.hall-directory {
+  margin-block: 16px;
+  border-block: 1px solid var(--line-strong);
+}
+
+.hall-directory summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  font: 700 18px/1.5 var(--display-font);
+  list-style: none;
+}
+
+.hall-directory summary::-webkit-details-marker { display: none; }
+.hall-directory summary svg:last-child { margin-left: auto; }
+.hall-directory[open] summary svg:last-child { transform: rotate(180deg); }
+.hall-directory[open] { border-bottom: 0; }
+.hall-directory summary:hover { color: var(--accent-hover); }
+
+.hall-heading,
+.hall-heading a,
+.hall-shelves {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2vw, 28px);
+}
+
+.hall-heading { margin-bottom: 22px; }
+.hall-heading h2 {
+  margin: 0;
+  font: 700 clamp(25px, 2.8vw, 36px)/1.35 var(--display-font);
+}
+
+.hall-heading a {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  gap: 5px;
+  min-height: 42px;
+}
+
+.hall-heading a:first-of-type { margin-left: auto; }
+.hall-heading a:hover { color: var(--accent-hover); }
+
+.hall-shelves button {
+  background: none;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.hall-shelves button[aria-pressed="true"],
+.hall-shelves button:hover {
+  border-bottom-color: currentColor;
+  color: var(--accent-hover);
+}
+
+.hall-reading .daily-exhibit-section {
+  padding-top: 0;
+  width: 100%;
+}
+
+.hall-reading .daily-photo-frame { position: absolute; inset: 0; }
+.hall-reading .daily-seed-note { display: none; }
+.hall-reading .story-grid { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+
+/* The time machine stays available even when no full annual archive is published. */
+.hall-chronicle {
+  display: flex;
+  gap: 10px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--line-strong);
+}
+
+.hall-launch {
+  position: relative;
+  isolation: isolate;
+  flex: 1.65;
+  min-width: 200px;
+  min-height: 220px;
+  display: grid;
+  place-content: end start;
+  gap: 22px;
+  padding: 18px;
+  overflow: hidden;
+  border: none;
+  background: #061e32;
+  color: #fff5df;
+}
+
+.hall-launch img {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 72% 30%;
+  transition: transform .35s ease;
+}
+
+.hall-launch:hover img { transform: scale(1.025); }
+.hall-launch:only-child {
+  place-content: center start;
+  padding: clamp(28px, 5vw, 76px);
+  min-height: min(340px, 30vw);
+}
+
+.hall-launch:only-child img { left: auto; width: 58%; }
+.hall-launch strong { font: 400 clamp(44px, 5vw, 78px)/1 var(--serif-font); }
+.hall-launch span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  border-radius: 5px;
+  background: #fff8e9;
+  color: #182735;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 11px 16px;
+}
+
+.hall-chronicle .hall-book {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  border-left: 5px solid var(--book-accent);
+  background: var(--book-paper);
+  color: var(--book-ink);
+  padding: 18px 14px;
+  box-shadow: 2px 2px 3px #38231121;
+  transition: transform .25s ease;
+}
+
+.hall-book:hover { transform: translateY(-6px); }
+.hall-book small { font: 600 12px/1.5 var(--mono-font); color: var(--book-accent); }
+.hall-book strong { font: 400 48px/1.2 var(--serif-font); }
+.hall-book p { margin: 6px 0 20px; font: 600 14px/1.6 var(--display-font); }
+.hall-book span { margin-top: auto; display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+
+.hall-prints {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 26px;
+}
+
+.hall-print {
+  background: var(--panel-solid);
+  padding: 12px;
+  box-shadow: 0 0 0 1px #3023161a, 0 5px 14px #30231612;
+}
+
+.hall-photo {
+  display: block;
+  position: relative;
+  perspective: 1100px;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.hall-photo-sheet {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  aspect-ratio: 4/3;
+  transform-style: preserve-3d;
+  transition: transform .5s ease;
+}
+
+.hall-photo[aria-pressed="true"] .hall-photo-sheet { transform: rotateY(180deg); }
+.hall-photo img,
+.hall-photo-note {
+  grid-area: 1/1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  backface-visibility: hidden;
+}
+
+.hall-photo-note {
+  display: grid;
+  align-content: center;
+  gap: 12px;
+  transform: rotateY(180deg);
+  background: var(--soft);
+  color: var(--ink);
+  padding: 24px 24px 52px;
+  font: 500 17px/1.7 var(--display-font);
+}
+
+.hall-photo-note span {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.hall-photo-note time { font: 13px var(--mono-font); color: var(--muted); }
+.hall-turn {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #fff9eeed;
+  color: #1a2a24;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hall-print a { display: flex; align-items: center; gap: 12px; padding: 16px 6px 6px; color: var(--ink); }
+.hall-print a:hover { color: var(--accent-hover); }
+.hall-print a strong { font: 700 20px/1.45 var(--display-font); }
+.hall-print a small { margin-left: auto; white-space: nowrap; color: var(--muted); }
+
+@media (min-width: 761px) {
+  .hall-reading .story-card:only-child > a { display: grid; grid-template-columns: 38% minmax(0, 1fr); }
+  .hall-reading .story-card:only-child :is(.cover-frame, .type-cover) { aspect-ratio: auto; height: 100%; }
+  .hall-reading .story-card:only-child .story-card-body { padding: clamp(24px, 3vw, 42px); }
+  .hall-reading .story-card:only-child h3 { font-size: clamp(22px, 2.1vw, 32px); }
+  .hall-print:only-child:has(.hall-photo) { display: grid; grid-template-columns: 56% 1fr; }
+  .hall-print:only-child .hall-photo-sheet { aspect-ratio: 2/1; }
+  .hall-print:only-child a { flex-direction: column; align-items: start; justify-content: center; padding: 24px 10%; }
+  .hall-print:only-child a strong { font-size: clamp(24px, 2.1vw, 34px); }
+  .hall-print:only-child a p { margin: 0; line-height: 1.7; }
+  .hall-print:only-child a small { margin: 0; }
+}
+
+@media (max-width: 980px) {
+  .hall-chronicle { flex-wrap: wrap; }
+  .hall-launch { flex-basis: 100%; }
+  .hall-launch img { object-position: 72% 8%; }
+  .hall-launch:only-child { min-height: 230px; }
+  .hall-reading .story-grid, .hall-prints { grid-template-columns: repeat(auto-fit, minmax(min(218px, 100%), 1fr)); gap: 18px; }
+}
+
+@media (max-width: 760px) {
+  .hall-heading { flex-wrap: wrap; gap: 6px 12px; margin-bottom: 14px; }
+  .hall-heading a { font-size: 13px; gap: 2px; }
+  .hall-shelves { order: 3; flex-basis: 100%; gap: 22px; }
+  .hall-chronicle .hall-book { flex: 1 0 42%; }
+  .hall-launch:only-child { align-content: space-between; padding: 20px; }
+  .hall-launch:only-child img { width: 100%; }
+  .hall-launch strong { text-shadow: 0 1px 5px #05142599; }
+  .hall-print a p { display: none; }
+  .hall-reading .story-grid, .hall-prints { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hall-photo-sheet, .hall-launch img, .hall-chronicle .hall-book { transition: none; }
+  .hall-launch:hover img, .hall-book:hover { transform: none; }
+}

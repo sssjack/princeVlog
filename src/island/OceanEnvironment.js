@@ -26,26 +26,39 @@ function createSailboat() {
   const mastMat = new THREE.MeshStandardMaterial({ color: '#8d5b3e', roughness: 0.8 });
   const sailMat = new THREE.MeshStandardMaterial({ color: '#fff8eb', roughness: 0.85, side: THREE.DoubleSide });
 
-  const hull = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.28, 0.56), hullMat);
+  const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.58, 0.24, 6), stripeMat);
+  hull.scale.z = 0.39;
   hull.castShadow = true;
   g.add(hull);
-  const bow = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.55, 4), stripeMat);
-  bow.rotation.z = -Math.PI / 2;
-  bow.rotation.x = Math.PI / 4;
-  bow.position.set(0.84, 0.02, 0);
-  g.add(bow);
+  const deck = new THREE.Mesh(new THREE.CylinderGeometry(0.81, 0.79, 0.06, 6), hullMat);
+  deck.scale.z = 0.39;
+  deck.position.y = 0.14;
+  g.add(deck);
   const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.35, 6), mastMat);
   mast.position.set(0, 0.72, 0);
   g.add(mast);
 
   const sailShape = new THREE.Shape();
   sailShape.moveTo(0, 0);
-  sailShape.lineTo(0.82, 0);
+  sailShape.lineTo(0.63, 0);
   sailShape.lineTo(0, 1.05);
   sailShape.closePath();
   const sail = new THREE.Mesh(new THREE.ShapeGeometry(sailShape), sailMat);
   sail.position.set(0.04, 0.28, 0);
   g.add(sail);
+  const jib = sail.clone();
+  jib.position.x = -0.04;
+  jib.rotation.y = Math.PI;
+  jib.scale.set(0.9, 0.75, 1);
+  g.add(jib);
+  const wake = new THREE.Mesh(
+    new THREE.RingGeometry(0.77, 0.83, 24, 1, -2.3, 4.6),
+    new THREE.MeshBasicMaterial({ color: '#e1fffa', transparent: true, opacity: 0.62, depthWrite: false })
+  );
+  wake.scale.set(1.6, 0.53, 1);
+  wake.rotation.x = -Math.PI / 2;
+  wake.position.set(-0.45, -0.005, 0);
+  g.add(wake);
   return g;
 }
 
@@ -153,6 +166,7 @@ export function buildOceanEnvironment(initialPeriod, { isMobile = false } = {}) 
     `,
   });
   const skyDome = new THREE.Mesh(skyGeo, skyMat);
+  skyDome.renderOrder = 1;
   root.add(skyDome);
 
   // ── Twinkling Starfield (visible at dusk & night) ──
@@ -180,28 +194,54 @@ export function buildOceanEnvironment(initialPeriod, { isMobile = false } = {}) 
 
   // ── Stylized Wave Ocean Plane ──
   const oceanSegs = isMobile ? 28 : 44;
-  const oceanGeo = new THREE.PlaneGeometry(130, 130, oceanSegs, oceanSegs);
+  const oceanGeo = new THREE.PlaneGeometry(50, 50, oceanSegs, oceanSegs);
   oceanGeo.rotateX(-Math.PI / 2);
-  const oceanBaseY = new Float32Array(oceanGeo.attributes.position.count);
+  const sea = oceanGeo.attributes.position;
+  const tint = [];
+  // Concentrate the wave grid in the visible shallows. Stretch only the
+  // outermost row to cover the far corners on very tall/wide screens.
+  for (let i = 0; i < sea.count; i++) {
+    let x = sea.getX(i);
+    let z = sea.getZ(i);
+    if (Math.abs(x) >= 25) x *= 3;
+    if (Math.abs(z) >= 25) z *= 3;
+    sea.setXYZ(i, x, 0, z);
+    const distance = Math.hypot(x * 0.92, z) + 0.7 * Math.cos(x + z);
+    const shoal = 1 - THREE.MathUtils.smoothstep(distance, 6.5, 13.8);
+    tint.push(0.24 + 0.65 * shoal, 0.52 + 0.64 * shoal, 0.65 + 0.32 * shoal);
+  }
+  oceanGeo.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+  sea.setUsage(THREE.DynamicDrawUsage);
   const oceanMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(initialPeriod.oceanShallow),
-    roughness: 0.34,
-    metalness: 0.16,
+    roughness: 0.56,
+    metalness: 0.06,
+    vertexColors: true,
     flatShading: true,
-    transparent: true,
-    opacity: 0.92,
   });
   const ocean = new THREE.Mesh(oceanGeo, oceanMat);
   ocean.position.y = -0.25;
   ocean.receiveShadow = true;
   root.add(ocean);
 
-  // Deep water floor beneath floating underside
-  const deepMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(initialPeriod.oceanDeep) });
-  const deepFloor = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), deepMat);
-  deepFloor.rotation.x = -Math.PI / 2;
-  deepFloor.position.y = -6.2;
-  root.add(deepFloor);
+  // Short, tapered flecks of sunlight scattered across the waves, drawn
+  // together to avoid adding a draw call for each reflection.
+  const glints = [];
+  for (let i = 1; i <= (isMobile ? 48 : 100); i++) {
+    const a = i * 2.4;
+    const r = 7.4 + (i % 17) * 0.58;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    const d = 0.045 + (i % 6) * 0.025;
+    glints.push(x - d, 0, z + d, x + d, 0, z - d, x, 0, z - 0.05);
+  }
+  const fleckGeo = new THREE.BufferGeometry();
+  fleckGeo.setAttribute('position', new THREE.Float32BufferAttribute(glints, 3));
+  const flecks = new THREE.Mesh(fleckGeo, new THREE.MeshBasicMaterial({
+    color: '#d3ffff', transparent: true, opacity: 0.55, depthWrite: false,
+  }));
+  flecks.position.y = -0.17;
+  root.add(flecks);
 
   // ── Drifting Clouds ──
   const clouds = [];
@@ -232,12 +272,12 @@ export function buildOceanEnvironment(initialPeriod, { isMobile = false } = {}) 
 
   const dinghy = createSailboat();
   dinghy.scale.setScalar(0.68);
-  dinghy.position.set(-8.5, -0.16, 5.6);
+  dinghy.position.set(-5.8, -0.16, 7.6);
   root.add(dinghy);
 
   // ── Floating Hot Air Balloon (interactive Easter egg) ──
   const balloon = createHotAirBalloon();
-  balloon.group.position.set(8.6, 4.6, -2.5);
+  balloon.group.position.set(7.4, 5.6, -2.0);
   balloon.boost = 0;
   root.add(balloon.group);
 
@@ -283,6 +323,7 @@ export function buildOceanEnvironment(initialPeriod, { isMobile = false } = {}) 
   const tmpBot = new THREE.Color();
   const tmpShallow = new THREE.Color();
   const tmpDeep = new THREE.Color();
+  let staticPoseReady = false;
 
   function triggerBalloonBoost() {
     balloon.boost = 2.6;
@@ -293,56 +334,58 @@ export function buildOceanEnvironment(initialPeriod, { isMobile = false } = {}) 
     skyUniforms.topColor.value.lerp(tmpTop.set(period.skyTop), k);
     skyUniforms.midColor.value.lerp(tmpMid.set(period.skyMid), k);
     skyUniforms.bottomColor.value.lerp(tmpBot.set(period.skyBottom), k);
-    oceanMat.color.lerp(tmpShallow.set(period.oceanShallow), k);
-    deepMat.color.lerp(tmpDeep.set(period.oceanDeep), k);
+    oceanMat.color.lerp(tmpShallow.set(period.oceanShallow).lerp(tmpDeep.set(period.oceanDeep), 0.12), k);
     starMat.opacity = THREE.MathUtils.lerp(starMat.opacity, period.starOpacity, k);
     moteMat.opacity = THREE.MathUtils.lerp(moteMat.opacity, period.isDark ? 0.92 : 0.42, k);
 
-    if (reducedMotion) return;
+    flecks.material.opacity = (period.isDark ? 0.12 : 0.56) + (reducedMotion ? 0 : Math.sin(elapsed * 1.9) * 0.055);
+    if (staticPoseReady && reducedMotion && balloon.boost <= 0) return;
+    staticPoseReady = reducedMotion;
+    if (reducedMotion) elapsed = 0;
+    flecks.position.x = Math.sin(elapsed * 0.77) * 0.24;
 
-    // Gentle ocean ripples
-    const pos = oceanGeo.attributes.position;
-    for (let i = 0; i < pos.count; i += 1) {
-      const x = pos.getX(i);
-      const z = pos.getZ(i);
+    // Flat shading derives its normals from screen-space derivatives.
+    // No CPU normal rebuild or per-frame normal upload is needed.
+    for (let i = 0; i < sea.count; i += 1) {
+      const x = sea.getX(i);
+      const z = sea.getZ(i);
       const wave =
-        Math.sin(x * 0.34 + elapsed * 1.15) * 0.085 +
-        Math.cos(z * 0.28 + elapsed * 0.92) * 0.075;
-      pos.setY(i, oceanBaseY[i] + wave);
+        Math.sin(x * 1.35 + z * 0.48 + elapsed * 1.15) * 0.036 +
+        Math.cos(z * 1.17 - x * 0.28 + elapsed * 0.92) * 0.031;
+      sea.setY(i, wave);
     }
-    pos.needsUpdate = true;
-    oceanGeo.computeVertexNormals();
+    sea.needsUpdate = true;
 
     // Clouds drift
     clouds.forEach((c) => {
-      c.position.x += c.userData.speed * dt;
+      if (!reducedMotion) c.position.x += c.userData.speed * dt;
       if (c.position.x > 18) c.position.x = -18;
       c.position.y = c.userData.baseY + Math.sin(elapsed * 0.5 + c.userData.phase) * 0.16;
     });
 
     // Sailboat gentle cruise in southern ocean
-    const boatAngle = elapsed * 0.1 + 1.05;
-    const bx = Math.cos(boatAngle) * 10.6;
-    const bz = Math.sin(boatAngle) * 8.6 + 1.6;
+    const boatAngle = 2.08 - elapsed * 0.066;
+    const bx = Math.cos(boatAngle) * 12.7;
+    const bz = Math.sin(boatAngle) * 10 + 1.85;
     sailboat.position.set(bx, -0.14 + Math.sin(elapsed * 2.1) * 0.05, bz);
-    sailboat.rotation.y = -boatAngle;
+    sailboat.rotation.y = Math.atan2(10 * Math.cos(boatAngle), 12.7 * Math.sin(boatAngle));
     sailboat.rotation.z = Math.sin(elapsed * 1.95) * 0.07;
 
     // Second calm dinghy drifting in southwestern lagoon (staggered phase)
     const dinghyAngle = elapsed * 0.055 + 2.4;
     dinghy.position.set(
-      -8.5 + Math.cos(dinghyAngle) * 0.9,
+      -5.8 + Math.cos(dinghyAngle) * 0.9,
       -0.16 + Math.sin(elapsed * 1.85 + 1.9) * 0.045,
-      5.6 + Math.sin(dinghyAngle) * 0.65
+      7.6 + Math.sin(dinghyAngle) * 0.65
     );
     dinghy.rotation.y = 0.8 + Math.sin(elapsed * 0.4) * 0.35;
     dinghy.rotation.z = Math.sin(elapsed * 1.7 + 1.2) * 0.065;
 
     // Hot-air balloon bob + gentle horizontal drift + boost flame
     balloon.boost = Math.max(0, balloon.boost - dt * 1.35);
-    balloon.group.position.x = 8.6 + Math.sin(elapsed * 0.28) * 0.42;
-    balloon.group.position.z = -2.5 + Math.cos(elapsed * 0.22) * 0.32;
-    balloon.group.position.y = 4.6 + Math.sin(elapsed * 0.82 + 0.5) * 0.36 + balloon.boost;
+    balloon.group.position.x = 7.4 + Math.sin(elapsed * 0.28) * 0.3;
+    balloon.group.position.z = -2 + Math.cos(elapsed * 0.22) * 0.26;
+    balloon.group.position.y = 5.6 + Math.sin(elapsed * 0.82 + 0.5) * 0.36 + balloon.boost;
     balloon.group.rotation.y = elapsed * 0.2;
     if (balloon.flame) {
       const firing = balloon.boost > 0.12 || Math.sin(elapsed * 0.75) > 0.92;

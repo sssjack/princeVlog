@@ -14,6 +14,8 @@ import {
   History,
   MapPin,
   ChevronDown,
+  FlipHorizontal2,
+  Map as MapIcon,
 } from 'lucide-react';
 import './features.css';
 import { createSpotlightHandlers, createTiltHandlers, useReveal } from './motion.js';
@@ -23,6 +25,9 @@ import { HiddenRelicButton } from './island/HiddenRelicButton.jsx';
 import { getRelicForYear, useRecentReads, useTreasureGame } from './island/treasure.js';
 import { MuseumRadio } from './island/MuseumRadio.jsx';
 import { DailyExhibit } from './island/DailyExhibit.jsx';
+import { RelicShowcase } from './island/RelicShowcase.jsx';
+import lighthouse from './assets/time-voyage.webp';
+import './homeHall.css';
 
 function goToRoute(to) {
   window.history.pushState(null, '', `${BASE}${to}`);
@@ -273,18 +278,6 @@ export function StoryCard({ article, index = 0, variant = '', spanClass = '', ex
   );
 }
 
-const MARQUEE_ITEMS = [
-  'MUSEUM OF MY LIFE',
-  '人生群岛',
-  '2018—2026',
-  '时间灯塔',
-  '思想森林',
-  '记忆海湾',
-  '不正经集市',
-  '迷雾收藏岛',
-  'CURATOR · 岛岛',
-];
-
 export function HomeExperience({
   children,
   heroSlot = null,
@@ -292,18 +285,25 @@ export function HomeExperience({
   onLocateZone,
   onActiveZoneChange,
   onOpenTimeMachine,
+  onOpenStory,
+  onLibraryReady,
 }) {
   const state = useLoad('/public/library');
   const bootstrap = useLoad('/public/bootstrap');
   const [mottoIndex, setMottoIndex] = useState(0);
   const [notePaused, setNotePaused] = useState(false);
   const noteTilt = useMemo(() => createTiltHandlers(4.5), []);
-  const spotlight = useMemo(() => createSpotlightHandlers(), []);
+  const [shelf, setShelf] = useState('featured');
+  const [flippedAlbum, setFlippedAlbum] = useState(null);
   const treasure = useTreasureGame();
   const mottoCount = bootstrap.data?.settings?.mottoes?.length || 0;
   const hasLatestMoment = Boolean(state.data?.moments?.[0]);
   const dataReady = Boolean(state.data && bootstrap.data);
   const activeZoneRef = useRef(null);
+
+  useEffect(() => {
+    if (state.data) onLibraryReady?.(state.data);
+  }, [state.data, onLibraryReady]);
 
   // Scroll-spy: highlight the island zone matching the section in view
   useEffect(() => {
@@ -332,10 +332,10 @@ export function HomeExperience({
     );
     nodes.forEach((node) => observer.observe(node));
     return () => observer.disconnect();
-  }, [dataReady, onActiveZoneChange]);
+  }, [dataReady, onActiveZoneChange, shelf]);
 
   useEffect(() => {
-    if (hasLatestMoment || mottoCount <= 1 || notePaused) return undefined;
+    if (hasLatestMoment || mottoCount <= 1 || notePaused || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return undefined;
     const timer = window.setInterval(() => {
       setMottoIndex((current) => (current + 1) % mottoCount);
     }, 6200);
@@ -366,13 +366,25 @@ export function HomeExperience({
     ? settings.mottoes
     : ['把时间花在热爱的事情上。'];
   const activeMotto = mottoes[mottoIndex % mottoes.length];
-  const featuredList = (recommendedArticles.length ? recommendedArticles : latestArticles).slice(0, 3);
-  const recentList = latestArticles
+  const recentList = (latestArticles.length ? latestArticles : articles)
     .slice()
     .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
     .slice(0, 5);
+  const featuredList = (recommendedArticles.length ? recommendedArticles : recentList).slice(0, 3);
   const totalEvents = (timeline?.years || []).reduce((sum, g) => sum + (g.events?.length || 0), 0);
   const totalPhotos = albums.reduce((sum, al) => sum + (al.photos?.length || 0), 0);
+  const hasUpdates = recentList.length > 0 && (
+    recentList.length !== featuredList.length || recentList.some((item, i) => item.slug !== featuredList[i].slug)
+  );
+  const hasDaily = settings.features?.dailyExhibit !== false && (
+    (articles.length ? articles : latestArticles).some((a) => a.slug && a.title)
+    || albums.some((album) => album.photos?.some((photo) => photo.imageUrl))
+  );
+  const shelves = [
+    { id: 'featured', name: '精选故事' },
+    ...(hasUpdates ? [{ id: 'recent', name: '最近更新' }] : []),
+    ...(hasDaily ? [{ id: 'daily', name: '每日展览' }] : []),
+  ];
 
   function zoneCountLabel(zoneId) {
     if (zoneId === 'dock') return '馆长接待处';
@@ -388,28 +400,13 @@ export function HomeExperience({
     <div className="home feature-home">
       {heroSlot}
 
-      <div className="hero-marquee" aria-hidden="true">
-        <div className="hero-marquee-track">
-          {[0, 1].map((dup) => (
-            <div className="hero-marquee-group" key={dup}>
-              {MARQUEE_ITEMS.map((item) => (
-                <span key={`${dup}-${item}`}>
-                  {item}
-                  <i className="marquee-dot" />
-                </span>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
-
       <div id="museum-hall" className="museum-hall">
+        {onOpenStory && <RelicShowcase onRead={onOpenStory} />}
         <section className="feature-hero feature-width" data-island-zone="dock">
           <div className="hero-copy">
             <div className="hero-masthead hero-stagger-1">
               <span className="feature-eyebrow">
-                <i className="live-pulse" aria-hidden="true" />
-                MUSEUM OF MY LIFE · 中央大厅
+                中央码头　/　馆长来信
               </span>
               <span className="hero-greeting-pill">{getTimeGreeting()}</span>
             </div>
@@ -417,9 +414,7 @@ export function HomeExperience({
             <p className="hero-stagger-3">
               {settings.heroSubtitle || (
                 <>
-                  我是 {settings.ownerName || 'Prince'}。把 2018 到 2026 的十万字年终总结、沿途照片与奇怪想法，
-                  <br />
-                  搬进一座持续扩建的私人数字岛屿。
+                  我是 {settings.ownerName || 'Prince'}。从 2018 年起，我把年终总结、沿途照片和一些奇怪的想法收进了这座岛。
                 </>
               )}
             </p>
@@ -495,23 +490,12 @@ export function HomeExperience({
           </div>
         ) : null}
 
-        {settings.features?.dailyExhibit !== false ? (
-          <DailyExhibit
-            articles={articles.length ? articles : latestArticles}
-            albums={albums}
-            LinkComponent={SiteLink}
-          />
-        ) : null}
-
-        {/* Six-Zone Exhibition Directory */}
-        <Reveal as="section" className="feature-width feature-section zone-directory-section" data-island-zone="dock">
-          <SectionTitle
-            index="00 / DIRECTORY"
-            title="六大展区导览"
-            description={onLocateZone
-              ? '点击展签，镜头会飞到岛上对应的位置；想直接进门，点右下角「直达」。'
-              : '既可以直接点击上方 3D 岛屿登门，也可以从这里的馆藏名录直达。'}
-          />
+        <details className="feature-width hall-directory" data-island-zone="dock">
+          <summary>
+            <MapIcon size={20} aria-hidden="true" />
+            六大展区导览
+            <ChevronDown size={20} aria-hidden="true" />
+          </summary>
           <div className="zone-directory">
             {ISLAND_ZONES.map((z) => {
               const locked = z.id === 'mist' && !treasure.unlocked;
@@ -572,31 +556,36 @@ export function HomeExperience({
               );
             })}
           </div>
-        </Reveal>
+        </details>
 
-        <Reveal as="section" className="feature-width feature-section" data-island-zone="forest">
-          <SectionTitle
-            index="01 / THOUGHT FOREST"
-            title="精选故事"
-            description="每一年都有自己的底色与关键词；第一次来，可以从这里读起。"
-            to="/articles"
-          />
-          <div className="story-grid">
-            {featuredList.map((a, idx) => (
-              <StoryCard key={a.id} article={a} index={idx} />
-            ))}
-          </div>
-          {!latestArticles.length && <p>故事正在整理中。</p>}
-        </Reveal>
-
-        <Reveal as="section" className="feature-width feature-section" delay={50} data-island-zone="forest">
-          <SectionTitle
-            index="02 / CATALOG LEDGER"
-            title="最近更新"
-            description="把每篇年度长信最关键的转折，直接写在目录里。"
-            to="/articles"
-          />
-          <div className="recent-stories">
+        <Reveal as="section" className="feature-width feature-section hall-reading" data-island-zone="forest">
+          <header className="hall-heading">
+            <h2>思想森林</h2>
+            {shelves.length > 1 && (
+              <div className="hall-shelves" role="group" aria-label="切换展览">
+                {shelves.map((item) => (
+                  <button key={item.id} type="button" aria-pressed={shelf === item.id} onClick={() => setShelf(item.id)}>
+                    {item.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            <SiteLink to="/articles">全部文章 <ArrowRight size={16} /></SiteLink>
+          </header>
+          {shelf === 'daily' && (
+            <DailyExhibit
+              articles={articles.length ? articles : latestArticles}
+              albums={albums}
+              LinkComponent={SiteLink}
+            />
+          )}
+          {shelf === 'featured' && (
+            <div className="story-grid">
+              {featuredList.map((a, idx) => <StoryCard key={a.id} article={a} index={idx} />)}
+              {!featuredList.length && <p>故事正在整理中。</p>}
+            </div>
+          )}
+          {shelf === 'recent' && <div className="recent-stories">
             {recentList.map((a, idx) => {
               const meta = getCuratedArticle(a, idx);
               return (
@@ -630,93 +619,89 @@ export function HomeExperience({
                 </SiteLink>
               );
             })}
-          </div>
+          </div>}
         </Reveal>
 
-        <Reveal as="section" className="feature-width feature-section" delay={70} data-island-zone="lighthouse">
-          <SectionTitle
-            index="03 / TIME LIGHTHOUSE"
-            title="一年，一页"
-            description="2018 到 2026，当时怎么想，今天怎么看。"
-            to="/years"
-          />
-          <div className="year-previews">
-            {years.slice(0, 4).map((y, idx) => {
+        <Reveal as="section" className="feature-width feature-section hall-archive" data-island-zone="lighthouse">
+          <header className="hall-heading">
+            <h2>时间灯塔</h2>
+            <SiteLink to="/timeline">时间轴 <ArrowRight size={16} /></SiteLink>
+            <SiteLink to="/years">年度档案 <ArrowRight size={16} /></SiteLink>
+          </header>
+          <div className="hall-chronicle">
+            {onOpenTimeMachine && (
+              <button type="button" className="hall-launch" aria-label="启动时间机器" onClick={() => onOpenTimeMachine()}>
+                <img src={lighthouse} width={1659} height={948} alt="" loading="lazy" />
+                {!years.length && <strong>2018 — 2026</strong>}
+                <span><History size={17} /> 启动时间机器</span>
+              </button>
+            )}
+            {years.slice(0, 4).map((y) => {
               const meta = getCuratedYear(y);
               return (
                 <SiteLink
                   key={y.year}
                   to={`/year/${y.year}`}
-                  data-year={y.year}
-                  className="spotlight-card year-plate"
+                  className="hall-book"
                   style={{
-                    '--stagger': `${idx * 65}ms`,
-                    '--plate-accent': meta.palette?.accent || 'var(--accent)',
-                    '--plate-bg': meta.palette?.tagBg || 'var(--panel-solid)',
+                    '--book-ink': meta.palette?.ink || 'var(--ink)',
+                    '--book-accent': meta.palette?.accent || 'var(--accent)',
+                    '--book-paper': meta.palette?.bg || 'var(--panel-solid)',
                   }}
-                  {...spotlight}
                 >
-                  <div className="year-plate-top">
-                    <small>{meta.code || y.year}</small>
-                    {meta.city ? <small>{meta.city}</small> : null}
-                  </div>
+                  <small>{meta.code}</small>
                   <strong>{y.year}</strong>
                   <p>{meta.subtitle}</p>
-                  {meta.tags?.length > 0 ? (
-                    <div className="year-plate-tags">
-                      {meta.tags.slice(0, 2).map((t) => (
-                        <em key={t}>{t}</em>
-                      ))}
-                    </div>
-                  ) : null}
-                  <span className="year-plate-foot">
-                    {y.events.length} 个时间节点 <ArrowRight size={16} />
-                  </span>
+                  <span>{meta.city || '翻开这年'} <ArrowRight size={15} /></span>
                 </SiteLink>
               );
             })}
           </div>
-          <div className="yearbook-actions">
-            {onOpenTimeMachine ? (
-              <button type="button" className="solid-link tm-launch-btn" onClick={onOpenTimeMachine}>
-                <History size={16} /> 启动时间机器
-              </button>
-            ) : null}
-            <SiteLink className="quiet-link" to="/timeline">
-              登上时间灯塔 · 查看完整时间轴与 AI 复盘 <ArrowRight size={15} />
-            </SiteLink>
-          </div>
         </Reveal>
 
-        <Reveal as="section" className="feature-width feature-section" delay={80} data-island-zone="bay">
-          <SectionTitle
-            index="04 / MEMORY BAY"
-            title="沿途风景"
-            description="把光影、海风与远方，收进记忆海湾的相册。"
-            to="/gallery"
-          />
-          <div className="album-covers">
-            {albums.slice(0, 3).map((album, idx) => (
-              <SiteLink
-                key={album.id}
-                to={`/gallery?album=${encodeURIComponent(album.id)}`}
-                style={{ '--stagger': `${idx * 70}ms` }}
-              >
-                <span className="album-frame">
-                  <img
-                    src={album.coverUrl || album.photos[0]?.imageUrl}
-                    alt={album.title}
-                    loading="lazy"
-                  />
-                </span>
-                <h3>{album.title}</h3>
-                <span>{album.photos.length} 张照片</span>
-              </SiteLink>
-            ))}
+        <Reveal as="section" className="feature-width feature-section hall-bay" data-island-zone="bay">
+          <header className="hall-heading">
+            <h2>记忆海湾</h2>
+            <SiteLink to="/trips">旅行故事 <ArrowRight size={16} /></SiteLink>
+            <SiteLink to="/gallery">全部相册 <ArrowRight size={16} /></SiteLink>
+          </header>
+          <div className="hall-prints">
+            {albums.slice(0, 3).map((album) => {
+              const cover = album.coverUrl || album.photos[0]?.imageUrl;
+              const photo = album.photos.find((item) => item.imageUrl === cover);
+              const flipped = flippedAlbum === album.id;
+              return (
+                <article key={album.id} className="hall-print">
+                  {cover && (
+                    <button
+                      type="button"
+                      className="hall-photo"
+                      aria-pressed={flipped}
+                      aria-label={flipped
+                        ? `看正面：${album.title}。${date(photo?.shotAt)} ${photo?.caption || album.description || ''}`
+                        : `翻面：${album.title}`}
+                      onClick={() => setFlippedAlbum(flipped ? null : album.id)}
+                    >
+                      <span className="hall-photo-sheet">
+                        <img src={cover} alt={album.title} loading="lazy" aria-hidden={flipped} />
+                        <span className="hall-photo-note" aria-hidden={!flipped}>
+                          {photo?.shotAt && <time>{date(photo.shotAt)}</time>}
+                          <span>{photo?.caption || album.description || album.title}</span>
+                        </span>
+                      </span>
+                      <span className="hall-turn"><FlipHorizontal2 size={15} /> {flipped ? '看正面' : '翻面'}</span>
+                    </button>
+                  )}
+                  <SiteLink to={`/gallery?album=${encodeURIComponent(album.id)}`}>
+                    <strong>{album.title}</strong>
+                    {albums.length === 1 && album.description && <p>{album.description}</p>}
+                    <small>{album.photos.length} 张照片</small>
+                    <ArrowRight size={17} />
+                  </SiteLink>
+                </article>
+              );
+            })}
           </div>
-          <SiteLink className="quiet-link" to="/trips">
-            把照片串成旅行故事 <ArrowRight size={15} />
-          </SiteLink>
         </Reveal>
 
         <Reveal className="feature-width home-extras" delay={60} data-island-zone="bazaar">{children}</Reveal>

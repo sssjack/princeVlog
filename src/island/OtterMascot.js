@@ -9,7 +9,8 @@ import * as THREE from 'three';
  * Includes autonomous patrol along non-clipping island waypoints and 3 idle sub-behaviors.
  */
 const WAYPOINTS = {
-  dock: { pos: [0.05, 1.0, 2.52], zone: 'dock', face: 0.25 },
+  pierEnd: { pos: [0, 1, 7.02], zone: 'dock', face: 0.53 },
+  dock: { pos: [0.05, 1.0, 2.52], zone: 'dock', face: 0.55 },
   dockPier: { pos: [-0.08, 0.98, 4.02], zone: 'dock', face: 0.1 },
   bayEdge: { pos: [1.85, 0.98, 2.98], zone: 'bay', face: 0.9 },
   eastTurn: { pos: [2.25, 0.98, 1.48], zone: 'forest', face: 1.2 },
@@ -22,8 +23,9 @@ const WAYPOINTS = {
 };
 
 const WAYPOINT_GRAPH = {
+  pierEnd: ['dockPier'],
   dock: ['dockPier', 'bayEdge', 'eastTurn', 'bazaarEdge'],
-  dockPier: ['dock', 'bayEdge', 'bazaarEdge'],
+  dockPier: ['pierEnd', 'dock', 'bayEdge', 'bazaarEdge'],
   bayEdge: ['dock', 'dockPier', 'eastTurn'],
   eastTurn: ['dock', 'bayEdge', 'forestPath'],
   forestPath: ['eastTurn', 'northTurn'],
@@ -43,7 +45,7 @@ const ZONE_TO_WAYPOINT = {
   mist: 'mistBridge',
 };
 
-const PATROL_DESTINATIONS = ['dock', 'dockPier', 'bayEdge', 'forestPath', 'lighthouseStep', 'bazaarEdge', 'mistBridge'];
+const PATROL_DESTINATIONS = ['dock', 'pierEnd', 'bayEdge', 'forestPath', 'lighthouseStep', 'bazaarEdge', 'mistBridge'];
 
 function findWaypointPath(fromKey, toKey) {
   if (!WAYPOINTS[fromKey] || !WAYPOINTS[toKey] || fromKey === toKey) return [];
@@ -67,8 +69,11 @@ function findWaypointPath(fromKey, toKey) {
 export function buildOtterMascot() {
   const root = new THREE.Group();
   root.name = 'OtterMascot';
+  root.position.set(...WAYPOINTS.pierEnd.pos);
+  root.scale.setScalar(1.55);
 
   const bodyRig = new THREE.Group();
+  bodyRig.rotation.y = WAYPOINTS.pierEnd.face;
   root.add(bodyRig);
 
   const furMat = new THREE.MeshStandardMaterial({ color: '#8d5534', roughness: 0.76, metalness: 0.02 });
@@ -78,7 +83,7 @@ export function buildOtterMascot() {
   const eyeShineMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
   const blushMat = new THREE.MeshStandardMaterial({ color: '#f28c7d', roughness: 0.7 });
   const hatMat = new THREE.MeshStandardMaterial({ color: '#e6c587', roughness: 0.72, metalness: 0.04 });
-  const hatBandMat = new THREE.MeshStandardMaterial({ color: '#2b6cb0', roughness: 0.65 });
+  const hatBandMat = new THREE.MeshStandardMaterial({ color: '#304842', roughness: 0.65 });
   const goldMat = new THREE.MeshStandardMaterial({ color: '#f4b41a', roughness: 0.3, metalness: 0.6 });
   const bagMat = new THREE.MeshStandardMaterial({ color: '#c8552d', roughness: 0.68 });
 
@@ -174,7 +179,7 @@ export function buildOtterMascot() {
   // Mini explorer hat
   const hat = new THREE.Group();
   hat.position.set(0, 0.24, -0.01);
-  hat.rotation.set(-0.08, 0, -0.09);
+  hat.rotation.set(-0.16, 0, -0.09);
   const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.4, 0.045, 16), hatMat);
   brim.scale.set(1.06, 1, 1.12);
   brim.castShadow = true;
@@ -201,6 +206,21 @@ export function buildOtterMascot() {
   leftArm.castShadow = true;
   leftArmPivot.add(leftArm);
   bodyRig.add(leftArmPivot);
+
+  // The curator's worn notebook is attached to the paw, so it moves with
+  // the existing greeting, pointing and walking gestures.
+  const notebook = new THREE.Group();
+  notebook.position.set(-0.08, -0.015, 0.19);
+  notebook.rotation.set(-0.22, 0.2, 0.18);
+  const pages = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.43, 0.065), creamMat);
+  const cover = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.47, 0.025), bagMat);
+  cover.position.z = 0.042;
+  const spine = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.47, 0.11), goldMat);
+  spine.position.x = -0.17;
+  const label = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.065, 0.01), creamMat);
+  label.position.set(0, 0.085, 0.056);
+  notebook.add(pages, cover, spine, label);
+  leftArmPivot.add(notebook);
 
   const rightArmPivot = new THREE.Group();
   rightArmPivot.position.set(0.34, 0.56, 0.04);
@@ -256,7 +276,7 @@ export function buildOtterMascot() {
   let state = 'idle';
   let stateTimer = 0;
   let afterState = null;
-  let targetYaw = 0.25;
+  let targetYaw = WAYPOINTS.pierEnd.face;
   let blinkClock = 2.4;
 
   // Idle sub-behavior state machine
@@ -265,7 +285,7 @@ export function buildOtterMascot() {
   let idleSubClock = 0;
 
   // Autonomous patrol state
-  let anchorKey = 'dock';
+  let anchorKey = 'pierEnd';
   let activeZone = 'dock';
   let pathQueue = [];
   let patrolCooldown = 14 + Math.random() * 8;
@@ -437,6 +457,12 @@ export function buildOtterMascot() {
     const k = Math.min(1, dt * 8);
 
     // Smooth yaw turn
+    const onPier = anchorKey === 'pierEnd';
+    if (state === 'idle' && onPier) targetYaw = WAYPOINTS.pierEnd.face;
+    // Give the guide prominence at the landing, while keeping narrow paths
+    // and the smaller side exhibits clear during patrol.
+    const size = 1 + 0.55 * THREE.MathUtils.smoothstep(root.position.z, 4.5, 7);
+    root.scale.setScalar(size);
     let diff = targetYaw - bodyRig.rotation.y;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
@@ -532,7 +558,7 @@ export function buildOtterMascot() {
 
     bodyRig.position.y = THREE.MathUtils.lerp(bodyRig.position.y, rigY, k);
     bodyRig.scale.y = THREE.MathUtils.lerp(bodyRig.scale.y, rigScaleY, k);
-    head.rotation.x = THREE.MathUtils.lerp(head.rotation.x, headPitch, k);
+    head.rotation.x = THREE.MathUtils.lerp(head.rotation.x, headPitch - (active === 'sleep' ? 0 : 0.28), k);
     head.rotation.y = THREE.MathUtils.lerp(head.rotation.y, headYaw, k);
     head.rotation.z = THREE.MathUtils.lerp(head.rotation.z, headRoll, k);
     leftArmPivot.rotation.z = THREE.MathUtils.lerp(leftArmPivot.rotation.z, leftArmZ, k);

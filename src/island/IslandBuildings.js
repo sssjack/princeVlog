@@ -210,7 +210,7 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
 
   const creamMat = new THREE.MeshStandardMaterial({ color: '#fbf4e4', roughness: 0.74 });
   const warmWallMat = new THREE.MeshStandardMaterial({ color: '#f5e4c3', roughness: 0.78 });
-  const coralMat = new THREE.MeshStandardMaterial({ color: '#e55c38', roughness: 0.65 });
+  const coralMat = new THREE.MeshStandardMaterial({ color: '#eb5d30', roughness: 0.72, flatShading: true });
   const coralDarkMat = new THREE.MeshStandardMaterial({ color: '#c44225', roughness: 0.68 });
   const tealMat = new THREE.MeshStandardMaterial({ color: '#1b8a85', roughness: 0.68 });
   const slateMat = new THREE.MeshStandardMaterial({ color: '#334e68', roughness: 0.7 });
@@ -248,11 +248,14 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
   musBase.position.set(0, 0.58, -0.45);
   dock.add(musBase);
 
-  const musRoof = addShadow(new THREE.Mesh(new THREE.ConeGeometry(1.68, 0.72, 4), coralMat));
+  const musRoof = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 1.68, 0.65, 4), coralMat));
   musRoof.rotation.y = Math.PI / 4;
   musRoof.scale.set(1.02, 1, 0.74);
-  musRoof.position.set(0, 1.58, -0.45);
+  musRoof.position.set(0, 1.52, -0.45);
   dock.add(musRoof);
+  const eaves = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.09, 1.75), woodDarkMat));
+  eaves.position.set(0, 1.15, -0.45);
+  dock.add(eaves);
 
   // Front columns & arched entry
   [-0.72, -0.38, 0.38, 0.72].forEach((cx) => {
@@ -263,6 +266,11 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
   const door = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.68, 0.08), winMat);
   door.position.set(0, 0.36, 0.25);
   dock.add(door);
+  [-0.76, -0.2].forEach((z) => {
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.49, 0.27), winMat);
+    pane.position.set(1, 0.58, z);
+    dock.add(pane);
+  });
 
   // Crisp "MUSEUM OF MY LIFE" signboard
   const signTex = makeCanvasTexture(256, 64, (ctx, w, h) => {
@@ -337,24 +345,26 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
     dock.add(leg);
   });
 
-  // Wooden pier extending south into the bay
+  // Keep the landing and boat still when the pavilion lifts on hover.
   const pier = new THREE.Group();
-  pier.position.set(0, -0.18, 4.95);
-  for (let i = 0; i < 6; i += 1) {
-    const plank = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.08, 0.32), i % 2 === 0 ? woodMat : woodDarkMat));
-    plank.position.set(0, 0, i * 0.36);
-    pier.add(plank);
+  pier.position.set(0, 0.95, 5.8);
+  const boards = addShadow(new THREE.InstancedMesh(new THREE.BoxGeometry(1.72, 0.1, 0.36), woodMat, 7));
+  for (let i = 0; i < boards.count; i += 1) {
+    boards.setMatrixAt(i, new THREE.Matrix4().makeTranslation(0, 0, i * 0.38));
+    boards.setColorAt(i, new THREE.Color(i % 2 ? '#fae3cc' : '#ffffff'));
   }
-  [[-0.5, 0.4], [0.5, 0.4], [-0.5, 1.75], [0.5, 1.75]].forEach(([px, pz]) => {
-    const pile = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.15, 6), woodDarkMat));
-    pile.position.set(px, -0.38, pz);
-    pier.add(pile);
+  const piles = addShadow(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.1, 1.64, 8), woodDarkMat, 6));
+  [-0.75, 0.75].forEach((px, side) => {
+    [0.22, 1.15, 2.23].forEach((pz, i) => {
+      piles.setMatrixAt(side * 3 + i, new THREE.Matrix4().makeTranslation(px, -0.6, pz));
+    });
   });
-  dock.add(pier);
+  pier.add(boards, piles);
+  root.add(pier);
 
   // Small moored rowboat next to pier
   const rowboat = new THREE.Group();
-  rowboat.position.set(1.05, -0.95, 6.2);
+  rowboat.position.set(1.68, -0.12, 7.65);
   rowboat.rotation.y = 0.35;
   const rbHull = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.24, 0.48), coralMat));
   const rbSeat = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.44), creamMat);
@@ -362,7 +372,7 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
   const rbLantern = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), winMat);
   rbLantern.position.set(0.36, 0.2, 0);
   rowboat.add(rbHull, rbSeat, rbLantern);
-  dock.add(rowboat);
+  root.add(rowboat);
 
   const dockHit = makeHitBox(3.4, 2.2, 2.7, 'dock', 1.1);
   dock.add(dockHit);
@@ -408,6 +418,13 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
   rail.rotation.x = Math.PI / 2;
   rail.position.y = 3.44;
   lighthouse.add(rail);
+  const railPost = new THREE.CylinderGeometry(0.017, 0.017, 0.21, 5);
+  const railPosts = new THREE.InstancedMesh(railPost, ironMat, 10);
+  for (let i = 0; i < railPosts.count; i++) {
+    const a = i * 2 * Math.PI / railPosts.count;
+    railPosts.setMatrixAt(i, new THREE.Matrix4().makeTranslation(Math.cos(a) * 0.64, 3.35, Math.sin(a) * 0.64));
+  }
+  lighthouse.add(railPosts);
 
   // Glowing glass lantern room
   const lanternMat = makeWindowMat('#ffe082');
@@ -654,7 +671,7 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
   // Oversized iconic retro film camera sculpture
   const cam = new THREE.Group();
   cam.position.set(0.68, 0.34, 0.35);
-  cam.rotation.y = -0.65;
+  cam.rotation.y = 0.37;
   const camBody = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.56, 0.44), ironMat));
   const camTop = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.16, 0.46), new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.35, metalness: 0.5 })));
   camTop.position.y = 0.28;
@@ -736,7 +753,7 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
 
   // Collectible #2: Mini Camera near Memory Bay
   const camToken = makeCollectibleToken('mini-camera', '#0284c7');
-  camToken.group.position.set(4.15, 2.02, 4.2);
+  camToken.group.position.set(4.88, 2.02, 4.45);
   camToken.baseY = 2.02;
   root.add(camToken.group);
   collectibles.push(camToken);
@@ -993,7 +1010,7 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
       const isHovered = hoveredZone === id;
       const isHighlighted = highlightedZone === id;
       const targetScale = isHovered ? 1.055 : isHighlighted ? 1.028 : 1.0;
-      const mistBob = id === 'mist' ? Math.sin(elapsed * 0.85 + 1.2) * 0.12 : 0;
+      const mistBob = id === 'mist' ? Math.sin((reducedMotion ? 0 : elapsed) * 0.85 + 1.2) * 0.12 : 0;
       const targetY = zoneBaseY[id] + mistBob + (isHovered ? 0.18 : isHighlighted ? 0.08 : 0);
       tmpScale.set(targetScale, targetScale, targetScale);
       grp.scale.lerp(tmpScale, Math.min(1, dt * 9));
@@ -1085,7 +1102,7 @@ export function buildIslandBuildings({ isMobile = false } = {}) {
     vaultRing.rotation.y = elapsed * 0.28;
 
     // Moored rowboat & drift bottle bobbing
-    rowboat.position.y = -0.95 + Math.sin(elapsed * 2.2) * 0.055;
+    rowboat.position.y = -0.12 + Math.sin(elapsed * 2.2) * 0.055;
     rowboat.rotation.z = Math.sin(elapsed * 2.0) * 0.08;
     bottle.position.y = -0.14 + Math.sin(elapsed * 2.3 + 1.0) * 0.06;
     bottle.rotation.z = 0.65 + Math.sin(elapsed * 1.8) * 0.18;

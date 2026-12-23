@@ -30,9 +30,9 @@ export function createIslandScene(container, options = {}) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
   renderer.setSize(width, height);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.16;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.appendChild(renderer.domElement);
 
@@ -40,40 +40,40 @@ export function createIslandScene(container, options = {}) {
   let activePeriod = DAY_PERIODS[initialPeriodId] || DAY_PERIODS.afternoon;
   scene.fog = new THREE.Fog(activePeriod.fog, 32, 86);
 
-  // Orthographic Isometric Camera
-  const getFrustumSize = (w, h) => {
+  // Shift the film gate rather than the orbit target, keeping the island under
+  // the pointer as the camera turns. A portrait viewport has a bottom sheet.
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 160);
+  let useBottomSheet = false;
+  let viewWidth, viewHeight, orbitDist;
+  function frameIsland(w, h) {
     const aspect = w / Math.max(1, h);
-    if (aspect < 0.75) return 24.8;
-    if (aspect < 1.15) return 20.4;
-    return 17.6;
-  };
-  let frustumSize = getFrustumSize(width, height);
-  const aspect = width / height;
-  const camera = new THREE.OrthographicCamera(
-    (-frustumSize * aspect) / 2,
-    (frustumSize * aspect) / 2,
-    frustumSize / 2,
-    -frustumSize / 2,
-    -40,
-    160
-  );
+    useBottomSheet = w <= 760 || aspect <= 1.06;
+    // Island silhouette projects to about 15.6 × 11.4 world units.
+    viewHeight = useBottomSheet ? Math.max(20, 16.8 / aspect) : Math.max(12.65, 23.1 / aspect);
+    viewWidth = viewHeight * aspect;
+    // In portrait the bottom ray can meet the water behind the camera's
+    // near plane. Move the orthographic camera back without changing scale.
+    orbitDist = Math.max(30, viewHeight * 1.45);
+    scene.fog.near = orbitDist + 2;
+    scene.fog.far = orbitDist + 56;
+  }
+  frameIsland(width, height);
 
-  const baseTarget = new THREE.Vector3(-0.75, 1.35, 0.35);
+  const baseTarget = new THREE.Vector3(0, 2.08, 0);
   const currentTarget = baseTarget.clone();
   const desiredTarget = baseTarget.clone();
   const baseAzimuth = Math.PI * 0.22;
-  const baseElevation = 0.61;
+  const baseElevation = 0.48;
   let desiredAzimuth = baseAzimuth;
   let currentAzimuth = baseAzimuth;
   let desiredZoom = 1.0;
   let currentZoom = 1.0;
-  const orbitDist = 30;
   let pointerNdcX = 0;
   let pointerNdcY = 0;
 
   function applyCamera() {
-    const px = reducedMotion || isMobile ? 0 : pointerNdcX * 0.065;
-    const py = reducedMotion || isMobile ? 0 : pointerNdcY * 0.032;
+    const px = reducedMotion || useBottomSheet ? 0 : pointerNdcX * 0.036;
+    const py = reducedMotion || useBottomSheet ? 0 : pointerNdcY * 0.018;
     const az = currentAzimuth + px;
     const el = THREE.MathUtils.clamp(baseElevation + py, 0.42, 0.85);
     camera.position.set(
@@ -81,7 +81,12 @@ export function createIslandScene(container, options = {}) {
       currentTarget.y + Math.sin(el) * orbitDist,
       currentTarget.z + Math.cos(el) * Math.cos(az) * orbitDist
     );
-    camera.zoom = currentZoom;
+    const w = viewWidth / currentZoom;
+    const h = viewHeight / currentZoom;
+    camera.left = -w * (useBottomSheet ? 0.5 : 0.65);
+    camera.right = camera.left + w;
+    camera.top = h * (useBottomSheet ? 0.355 : 0.5);
+    camera.bottom = camera.top - h;
     camera.lookAt(currentTarget);
     camera.updateProjectionMatrix();
   }
@@ -91,8 +96,12 @@ export function createIslandScene(container, options = {}) {
   const hemiLight = new THREE.HemisphereLight(activePeriod.hemiSky, activePeriod.hemiGround, activePeriod.hemiIntensity);
   scene.add(hemiLight);
 
+  // Raking sunlight gives the grass, plaster and roofs distinct, readable
+  // faces. Keep the original low sunset and moon positions.
+  const afternoonSun = [2, 21, 17];
+  const sunPosition = (period) => period.id === 'afternoon' ? afternoonSun : period.sunPos;
   const sunLight = new THREE.DirectionalLight(activePeriod.sunColor, activePeriod.sunIntensity);
-  sunLight.position.set(...activePeriod.sunPos);
+  sunLight.position.set(...sunPosition(activePeriod));
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
   sunLight.shadow.camera.left = -15;
@@ -102,7 +111,8 @@ export function createIslandScene(container, options = {}) {
   sunLight.shadow.camera.near = 2;
   sunLight.shadow.camera.far = 52;
   sunLight.shadow.bias = -0.0006;
-  sunLight.shadow.normalBias = 0.04;
+  sunLight.shadow.normalBias = 0.023;
+  sunLight.shadow.radius = isMobile ? 1.5 : 3;
   scene.add(sunLight);
 
   const fillLight = new THREE.DirectionalLight(activePeriod.fillColor, activePeriod.fillIntensity);
@@ -120,8 +130,6 @@ export function createIslandScene(container, options = {}) {
   scene.add(buildings.group);
 
   const mascot = buildOtterMascot();
-  mascot.group.position.set(0.05, 1.0, 2.52);
-  mascot.group.scale.setScalar(isMobile ? 0.86 : 0.96);
   mascot.setState('wave', 3.4);
   scene.add(mascot.group);
 
@@ -141,6 +149,7 @@ export function createIslandScene(container, options = {}) {
   scene.add(confettiGroup);
 
   function triggerConfetti(origin = [0, 3.2, 1.8]) {
+    if (reducedMotion) return;
     confettiMeshes.forEach((m) => {
       m.visible = true;
       m.position.set(origin[0], origin[1], origin[2]);
@@ -189,7 +198,9 @@ export function createIslandScene(container, options = {}) {
     updateRay(clientX, clientY);
     raycaster.setFromCamera(rayPointer, camera);
     const hits = raycaster.intersectObjects(getInteractiveMeshes(), false);
-    return hits[0]?.object?.userData || null;
+    // Smaller props sit inside the generous building hit boxes.
+    const prop = hits.find((hit) => hit.object.userData.interactType !== 'zone');
+    return (prop || hits[0])?.object.userData || null;
   }
 
   const dom = renderer.domElement;
@@ -260,6 +271,15 @@ export function createIslandScene(container, options = {}) {
     }
   }
 
+  function cancelDrag() {
+    isDragging = false;
+  }
+
+  function clearHover() {
+    if (hoveredZone) onHoverZone(null);
+    hoveredZone = null;
+  }
+
   function onWheel(e) {
     markInteracted();
     if (!e.ctrlKey && Math.abs(e.deltaY) > 0) {
@@ -272,29 +292,32 @@ export function createIslandScene(container, options = {}) {
   }
 
   dom.addEventListener('pointerdown', onPointerDown);
+  dom.addEventListener('pointerleave', clearHover);
   window.addEventListener('pointermove', onPointerMove, { passive: true });
   window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', cancelDrag);
   dom.addEventListener('wheel', onWheel, { passive: false });
+
+  function setCameraDestination(zone, zoom) {
+    markInteracted();
+    focused = true;
+    highlightedZone = zone.id;
+    desiredTarget.set(...zone.cameraTarget);
+    if (zone.id === 'lighthouse') desiredTarget.y = 4.4;
+    desiredZoom = zoom;
+  }
 
   function focusZone(zoneId) {
     const z = getZoneById(zoneId);
     if (!z) return;
-    markInteracted();
-    focused = true;
-    highlightedZone = zoneId;
-    desiredTarget.set(...z.cameraTarget);
-    desiredZoom = z.zoom || 1.9;
+    setCameraDestination(z, z.zoom || 1.9);
     mascot.setState('point', 2.5, z.position);
   }
 
   function previewZone(zoneId) {
     const z = getZoneById(zoneId);
     if (!z) return;
-    markInteracted();
-    focused = true;
-    highlightedZone = zoneId;
-    desiredTarget.set(...z.cameraTarget);
-    desiredZoom = Math.max(1.45, (z.zoom || 1.9) * 0.88);
+    setCameraDestination(z, Math.max(1.45, (z.zoom || 1.9) * 0.88));
     if (zoneId === 'lighthouse') buildings.triggerLighthousePulse();
     mascot.walkToZone(zoneId);
   }
@@ -302,11 +325,7 @@ export function createIslandScene(container, options = {}) {
   function focusTimeLighthouse() {
     const z = getZoneById('lighthouse');
     if (!z) return;
-    markInteracted();
-    focused = true;
-    highlightedZone = 'lighthouse';
-    desiredTarget.set(...z.cameraTarget);
-    desiredZoom = 2.05;
+    setCameraDestination(z, 2.05);
     buildings.triggerLighthousePulse();
     mascot.setState('point', 2.6, z.position);
   }
@@ -353,16 +372,18 @@ export function createIslandScene(container, options = {}) {
   function handleResize() {
     const w = Math.max(300, container.clientWidth || window.innerWidth);
     const h = Math.max(300, container.clientHeight || window.innerHeight);
-    frustumSize = getFrustumSize(w, h);
-    const a = w / h;
-    camera.left = (-frustumSize * a) / 2;
-    camera.right = (frustumSize * a) / 2;
-    camera.top = frustumSize / 2;
-    camera.bottom = -frustumSize / 2;
-    camera.updateProjectionMatrix();
+    frameIsland(w, h);
     renderer.setSize(w, h);
+    // Locking the page behind a dialog can change the scrollbar gutter.
+    // Resizing clears the WebGL surface, so preserve a still frame beneath it.
+    if (paused) {
+      applyCamera();
+      renderer.render(scene, camera);
+    }
   }
-  window.addEventListener('resize', handleResize);
+  const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(handleResize) : null;
+  if (resizeObserver) resizeObserver.observe(container);
+  else window.addEventListener('resize', handleResize);
 
   const tmpFog = new THREE.Color();
   const tmpSun = new THREE.Color();
@@ -375,7 +396,7 @@ export function createIslandScene(container, options = {}) {
   let disposed = false;
   let lastTime = performance.now();
   let elapsed = 0;
-  let isVisible = true;
+  let isVisible = !document.hidden;
 
   const onVisibility = () => {
     isVisible = !document.hidden;
@@ -387,6 +408,8 @@ export function createIslandScene(container, options = {}) {
     if (disposed) return;
     rafId = window.requestAnimationFrame(animate);
     if (!isVisible || paused) return;
+    // Let the ambient scene idle at a lower rate between interactions.
+    if (!isDragging && now - lastInteractionAt > 2500 && now - lastTime < 1000 / 30 - 1) return;
 
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
@@ -397,7 +420,7 @@ export function createIslandScene(container, options = {}) {
     scene.fog.color.lerp(tmpFog.set(activePeriod.fog), lk);
     sunLight.color.lerp(tmpSun.set(activePeriod.sunColor), lk);
     sunLight.intensity = THREE.MathUtils.lerp(sunLight.intensity, activePeriod.sunIntensity, lk);
-    sunLight.position.lerp(tmpSunPos.set(...activePeriod.sunPos), lk);
+    sunLight.position.lerp(tmpSunPos.set(...sunPosition(activePeriod)), lk);
     hemiLight.color.lerp(tmpHemiSky.set(activePeriod.hemiSky), lk);
     hemiLight.groundColor.lerp(tmpHemiGround.set(activePeriod.hemiGround), lk);
     hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, activePeriod.hemiIntensity, lk);
@@ -405,7 +428,7 @@ export function createIslandScene(container, options = {}) {
     fillLight.intensity = THREE.MathUtils.lerp(fillLight.intensity, activePeriod.fillIntensity, lk);
 
     // Smooth camera
-    const ck = Math.min(1, dt * 5.2);
+    const ck = reducedMotion ? 1 : Math.min(1, dt * 5.2);
     currentTarget.lerp(desiredTarget, ck);
     currentAzimuth = THREE.MathUtils.lerp(currentAzimuth, desiredAzimuth, ck);
     currentZoom = THREE.MathUtils.lerp(currentZoom, desiredZoom, ck);
@@ -414,7 +437,7 @@ export function createIslandScene(container, options = {}) {
     const unlocked = foundSet.size >= TOTAL_TREASURE_COUNT;
     const isIdleTimeout = now - lastInteractionAt > 38000;
     ocean.update(elapsed, dt, activePeriod, reducedMotion);
-    terrain.update(elapsed, { unlocked, dt });
+    terrain.update(reducedMotion ? 0 : elapsed, { unlocked, dt, isDark: activePeriod.isDark });
     buildings.update(elapsed, dt, { period: activePeriod, hoveredZone, highlightedZone, unlocked, reducedMotion });
     mascot.update(elapsed, dt, { isNight: activePeriod.isDark, isIdleTimeout, focused, reducedMotion });
 
@@ -452,12 +475,16 @@ export function createIslandScene(container, options = {}) {
       disposed = true;
       window.cancelAnimationFrame(rafId);
       dom.removeEventListener('pointerdown', onPointerDown);
+      dom.removeEventListener('pointerleave', clearHover);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', cancelDrag);
       dom.removeEventListener('wheel', onWheel);
-      window.removeEventListener('resize', handleResize);
+      if (resizeObserver) resizeObserver.disconnect();
+      else window.removeEventListener('resize', handleResize);
       document.removeEventListener('visibilitychange', onVisibility);
       scene.traverse((obj) => {
+        if (obj.isInstancedMesh) obj.dispose();
         if (obj.geometry) obj.geometry.dispose();
         if (obj.material) {
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];

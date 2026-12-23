@@ -1,0 +1,219 @@
+/* Keep announcement height independent from the navigation and its menu. */
+.public-shell.museum-shell > .site-header {
+  --bar-height: 68px;
+  --notice-height: 0px;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 0;
+  height: auto;
+  border: none;
+  box-shadow: inset 0 -1px var(--line-strong);
+}
+
+.public-shell > .site-header:has(.site-announcement-bar) { --notice-height: 76px; }
+.public-shell .site-header .site-announcement-bar {
+  width: 100%;
+  padding: 4px 14px;
+  gap: 8px;
+}
+
+.public-shell .site-announcement-bar span {
+  min-width: 0;
+  max-height: 66px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.public-shell .site-announcement-bar .site-announcement-link { color: #ffdf96; white-space: nowrap; }
+.public-shell .site-announcement-close { width: 32px; height: 32px; flex-shrink: 0; }
+
+.public-shell.museum-shell .site-header .header-bar {
+  display: flex;
+  gap: 20px;
+  width: min(100%, 1720px);
+  height: var(--bar-height);
+  padding: 0 clamp(18px, 3.6vw, 64px);
+}
+
+.public-shell .site-header .brand {
+  flex-shrink: 0;
+  padding: 0;
+  height: 44px;
+  gap: 13px;
+  white-space: nowrap;
+  font: 700 clamp(20px, 1.8vw, 28px)/1.15 var(--display-font);
+}
+
+.public-shell .site-header .brand-mark {
+  width: 40px;
+  height: 40px;
+  border-radius: 7px;
+  background: var(--ink-strong);
+  box-shadow: none;
+  font: 500 17px/1 Georgia, serif;
+}
+
+.public-shell .site-header .header-actions {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 6px;
+}
+
+.public-shell .site-header .header-actions nav {
+  display: flex;
+  width: auto;
+  margin-inline: auto;
+  gap: clamp(3px, 1.7vw, 32px);
+  overflow: visible;
+  padding: 0;
+}
+
+.public-shell .site-header .header-actions nav button {
+  height: 44px;
+  padding: 0 clamp(8px, .9vw, 16px);
+  border: 0;
+  border-radius: 0;
+  color: var(--ink-strong);
+  background: none;
+  font: 600 clamp(15px, 1.23vw, 19px)/1 var(--display-font);
+}
+
+.public-shell .site-header .header-actions nav svg { display: none; }
+.public-shell .site-header .header-actions nav button:is(.active, :hover) {
+  color: var(--accent-hover);
+  background: transparent;
+}
+
+.public-shell .site-header .header-actions nav button.active span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 8px;
+}
+
+.public-shell .site-header .header-actions > button,
+.public-shell .visitor-tools summary {
+  position: relative;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  flex: none;
+  height: 42px;
+  min-width: 42px;
+  width: auto;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink-strong);
+  box-shadow: none;
+  font: 600 clamp(15px, 1.2vw, 18px)/1.1 var(--display-font);
+  transition: background .2s, color .2s;
+  transform: none;
+}
+
+.public-shell .site-header .header-passport-btn svg { color: var(--accent-hover); }
+.public-shell .site-header .header-actions > button:hover,
+.public-shell .visitor-tools[open] summary,
+.public-shell .visitor-tools summary:hover { background: var(--accent-soft); }
+.public-shell .visitor-tools summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.public-shell .visitor-tools summary::-webkit-details-marker { display: none; }
+.public-shell .visitor-tools summary .unseen-dot { top: 6px; right: 5px; }
+.public-shell .visitor-tools { position: relative; flex: none; z-index: 2; }
+
+.public-shell .visitor-tools[open] .visitor-tool-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 16px);
+  display: grid;
+  width: min(238px, calc(100vw - 32px));
+  max-height: calc(100dvh - var(--bar-height) - var(--notice-height) - 18px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  gap: 2px;
+  background: var(--panel-solid);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 3px 4px 0 #15231d3d;
+}
+
+.public-shell .visitor-tool-list button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  padding: 8px 12px;
+  gap: 12px;
+  border: none;
+  border-radius: 5px;
+  color: var(--ink);
+  background: none;
+  font: 600 14px/1.5 var(--sans-font);
+  transform: none;
+  box-shadow: none;
+  animation: none;
+}
+
+.public-shell .visitor-tool-list button:is(:hover, .active, .is-playing, [aria-expanded="true"]) {
+  background: var(--accent-soft);
+  color: var(--ink-strong);
+  transform: none;
+  box-shadow: none;
+}
+
+.public-shell .visitor-tool-list button.is-playing svg { color: var(--accent-hover); }
+.public-shell .visitor-tool-list .unseen-dot { position: static; margin-left: auto; }
+.public-shell .visitor-tool-list .header-codex-btn span,
+.public-shell .visitor-tool-list .style-current { margin-left: auto; }
+.public-shell .visitor-tool-list .style-trigger > span { display: inline; }
+.public-shell .visitor-tool-list .style-switcher { grid-area: auto; }
+.public-shell .visitor-tool-list .style-menu {
+  position: static;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 0 0 8px;
+  gap: 0;
+  border: none;
+  box-shadow: none;
+  animation: none;
+}
+
+@media (min-width: 761px) and (max-width: 960px) {
+  .public-shell.museum-shell .site-header .header-bar { padding: 0 16px; gap: 10px; }
+  .public-shell .site-header .header-actions nav { gap: 4px; }
+  .public-shell .site-header .header-actions { gap: 2px; }
+}
+
+@media (max-width: 760px) {
+  .public-shell.museum-shell > .site-header { --bar-height: 96px; }
+  .public-shell.museum-shell .site-header .header-bar {
+    display: grid;
+    grid-template: 52px 44px / minmax(0, 1fr) auto auto auto;
+    gap: 0;
+    padding-inline: clamp(10px, 3vw, 20px);
+  }
+  .public-shell .site-header .brand { gap: 9px; font-size: 19px; }
+  .public-shell .site-header .brand-mark { width: 32px; height: 32px; font-size: 14px; }
+  .public-shell .site-header .header-actions { display: contents; }
+  .public-shell .site-header .header-actions nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    width: 100%;
+    gap: 0;
+  }
+  .public-shell .site-header .header-actions nav button { padding: 0; font-size: clamp(13px, 3.8vw, 16px); }
+  .public-shell .site-header .header-actions > button,
+  .public-shell .visitor-tools summary { padding-inline: 7px; gap: 6px; }
+  .public-shell .visitor-tools[open] .visitor-tool-list { top: calc(100% + 54px); }
+}
+
+@media (max-width: 339px) {
+  .public-shell .site-header .header-passport-btn span { display: none; }
+}

@@ -65,6 +65,9 @@ import {
 } from './admin/AdminStudio.jsx';
 import { createTiltHandlers } from './motion.js';
 import { IslandViewport } from './island/IslandViewport.jsx';
+import { RelicReading, findRelicPassage } from './island/RelicReading.jsx';
+import './island/visitor.css';
+import './island/visitorHeader.css';
 import { ZoneTransition } from './island/ZoneTransition.jsx';
 import { TreasureCodexModal, VisitorTicketModal } from './island/TreasureDrawer.jsx';
 import { BazaarPage } from './island/BazaarPage.jsx';
@@ -325,7 +328,7 @@ function Shell({ route, navigate }) {
           {path === '/' && <HomePage navigate={navigate} ctx={ctx} />}
           {path === '/articles' && <SearchArticles key={route} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
           {path === '/timeline' && <TimelinePage navigate={navigate} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} onOpenTimeMachine={ctx.openTimeMachine} />}
-          {path.startsWith('/article/') && <ArticleDetailPage key={path} identifier={decodeURIComponent(path.replace('/article/', ''))} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} settings={ctx.settings} />}
+          {path.startsWith('/article/') && <ArticleDetailPage key={route} relicId={new URLSearchParams(route.split('?')[1]).get('relic')} identifier={decodeURIComponent(path.replace('/article/', ''))} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} settings={ctx.settings} />}
           {path === '/gallery' && <GalleryExperience key={route} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
           {path === '/about' && <AboutPage soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} settings={ctx.settings} />}
           {path === '/bazaar' && <BazaarPage navigate={navigate} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} customQuotes={ctx.settings?.bazaarQuotes} />}
@@ -357,7 +360,9 @@ function PublicLayout({ children, navigate, path }) {
   const [transitionZone, setTransitionZone] = useState(null);
   const [toast, setToast] = useState('');
   const [timeMachineOpen, setTimeMachineOpen] = useState(false);
-  const [timeMachineYears, setTimeMachineYears] = useState([]);
+  const [initialYear, setInitialYear] = useState('2021');
+  const [library, setLibrary] = useState(null);
+  const [openRelic, setOpenRelic] = useState(null);
   const [yearWarp, setYearWarp] = useState(null);
   const [heroInView, setHeroInView] = useState(true);
   const [scrollZoneId, setScrollZoneId] = useState(null);
@@ -394,16 +399,10 @@ function PublicLayout({ children, navigate, path }) {
     return () => { alive = false; };
   }, []);
 
-  // First-visit souvenir ticket (non-blocking: badge dot + gentle toast)
+  // A dot on the visitor menu keeps the first view free of notifications.
   useEffect(() => {
-    const { ticket, isNew } = getOrCreateVisitorTicket();
-    if (!ticket.seen) setHasUnseenTicket(true);
-    if (!isNew) return undefined;
-    const timer = window.setTimeout(() => {
-      notify('岛岛给你留了一张登岛纪念票，点右上角「门票」就能领取保存～', 5200);
-    }, 3200);
-    return () => window.clearTimeout(timer);
-  }, [notify]);
+    setHasUnseenTicket(!getOrCreateVisitorTicket().ticket.seen);
+  }, []);
 
   // Reset hero visibility, scroll zone & auto-stamp Passport on route change
   useEffect(() => {
@@ -427,13 +426,22 @@ function PublicLayout({ children, navigate, path }) {
     return () => window.removeEventListener('keydown', onCmdKey);
   }, []);
 
-  const openTimeMachine = useCallback(() => {
+  const openTimeMachine = useCallback((year) => {
+    setInitialYear(typeof year === 'string' || typeof year === 'number' ? String(year) : '2021');
     setTimeMachineOpen(true);
-    if (timeMachineYears.length) return;
-    api('/public/library')
-      .then((data) => setTimeMachineYears(Array.isArray(data?.years) ? data.years : []))
-      .catch(() => {});
-  }, [timeMachineYears.length]);
+  }, []);
+
+  useEffect(() => {
+    if (library || (!timeMachineOpen && !openRelic)) return;
+    let active = true;
+    api('/public/library').then(data => { if (active) setLibrary(data); }).catch(() => {});
+    return () => { active = false; };
+  }, [library, timeMachineOpen, openRelic]);
+
+  useEffect(() => {
+    setOpenRelic(null);
+    setTimeMachineOpen(false);
+  }, [path]);
 
   const travelToYear = useCallback((yearKey) => {
     const key = String(yearKey);
@@ -495,8 +503,14 @@ function PublicLayout({ children, navigate, path }) {
       locateZone(exhibit.zoneId === 'bazaar' ? 'bazaar' : exhibit.zoneId);
       return;
     }
+    if (exhibit.route.startsWith('/article/')) {
+      const article = library?.articles?.find(a => a.slug && getCuratedArticle(a).yearKey === exhibit.route.match(/20\d{2}/)?.[0]);
+      if (article) navigate(`/article/${encodeURIComponent(article.slug)}`);
+      else setOpenRelic(exhibit);
+      return;
+    }
     navigate(exhibit.route);
-  }, [locateZone, navigate, path]);
+  }, [library, locateZone, navigate, path]);
 
   useEffect(() => {
     try {
@@ -559,13 +573,14 @@ function PublicLayout({ children, navigate, path }) {
   }, [navigate]);
 
   function handleBrandClick() {
-    navigate('/');
+    openFullMap();
     const ref = logoTapRef.current;
     ref.count += 1;
     window.clearTimeout(ref.timer);
     if (ref.count >= 5) {
       ref.count = 0;
       treasure.recordEgg('logo-5x');
+      islandRef.current?.celebrate();
       notify('恭喜触发 5 连击彩蛋！岛岛正在码头为你放烟花！', 5500);
       return;
     }
@@ -580,15 +595,16 @@ function PublicLayout({ children, navigate, path }) {
   const isHome = path === '/';
   const ctx = {
     openCodex: () => setCodexOpen(true),
-    openTicket: () => setTicketOpen(true),
     openTimeMachine,
+    openStory: setOpenRelic,
+    onLibraryReady: setLibrary,
+    mapCovered: Boolean(openRelic || timeMachineOpen || cmdOpen || passportOpen || codexOpen || ticketOpen || soundscapeOpen),
     enterZone,
     soundEnabled,
     toggleSound: () => setSoundEnabled((v) => !v),
     notify,
     islandRef,
     locateZone,
-    hasUnseenTicket,
     onHeroVisibilityChange: setHeroInView,
     onActiveZoneChange: setScrollZoneId,
     scrollZoneId,
@@ -642,7 +658,6 @@ function PublicLayout({ children, navigate, path }) {
           <button className="brand" onClick={handleBrandClick} title="返回人生群岛">
             <span className="brand-mark">ML</span>
             <span className="brand-name">人生群岛</span>
-            <span className="brand-sub">Museum</span>
           </button>
           <div className="header-actions">
             <nav aria-label="前台导航">
@@ -666,32 +681,33 @@ function PublicLayout({ children, navigate, path }) {
               </button>
             </nav>
             <button type="button" className="header-cmd-btn" onClick={() => setCmdOpen(true)} aria-label="打开全岛指令台" title="全岛快速指令台 (Ctrl/⌘ + K)">
-              <Search size={14} />
-              <kbd>⌘K</kbd>
-            </button>
-            <button
-              type="button"
-              className={`header-soundscape-btn ${soundscapeActive ? 'is-playing' : ''}`}
-              onClick={() => setSoundscapeOpen(true)}
-              aria-label="群岛环境声景"
-              title="群岛自然白噪音混音台"
-            >
-              <Headphones size={15} />
+              <Search size={21} />
             </button>
             <button type="button" className="header-passport-btn" onClick={() => setPassportOpen(true)} aria-label="登岛集章护照" title="我的登岛集章护照">
-              <Stamp size={15} />
+              <Stamp size={21} /><span>护照</span>
             </button>
-            {siteSettings?.features?.treasureGame !== false ? (
-              <button type="button" className="header-codex-btn" onClick={() => setCodexOpen(true)} aria-label="打开探索图鉴">
-                <Compass size={15} />
-                <span>{treasure.count}/{treasure.total}</span>
+            <VisitorTools unread={hasUnseenTicket}>
+              <button
+                type="button"
+                className={`header-soundscape-btn ${soundscapeActive ? 'is-playing' : ''}`}
+                onClick={() => setSoundscapeOpen(true)}
+                aria-label="群岛环境声景"
+                title="群岛自然白噪音混音台"
+              >
+                <Headphones size={17} /> 环境音
               </button>
-            ) : null}
-            <button type="button" className="header-ticket-btn has-dot-wrap" onClick={() => setTicketOpen(true)} aria-label="今日门票">
-              <Ticket size={15} />
-              {hasUnseenTicket ? <i className="unseen-dot" aria-hidden="true" /> : null}
-            </button>
-            <StyleSwitcher theme={theme} onChange={setTheme} />
+              {siteSettings?.features?.treasureGame !== false ? (
+                <button type="button" className="header-codex-btn" onClick={() => setCodexOpen(true)} aria-label="打开探索图鉴">
+                  <Compass size={17} /> 探索图鉴
+                  <span>{treasure.count}/{treasure.total}</span>
+                </button>
+              ) : null}
+              <button type="button" className="header-ticket-btn has-dot-wrap" onClick={() => setTicketOpen(true)} aria-label="今日门票">
+                <Ticket size={17} /> 纪念门票
+                {hasUnseenTicket ? <i className="unseen-dot" aria-hidden="true" /> : null}
+              </button>
+              <StyleSwitcher theme={theme} onChange={setTheme} />
+            </VisitorTools>
           </div>
         </div>
       </header>
@@ -741,10 +757,16 @@ function PublicLayout({ children, navigate, path }) {
       </button>
 
       <ZoneTransition zone={transitionZone} yearWarp={yearWarp} />
+      {openRelic && (
+        <RelicReading item={openRelic} onClose={() => setOpenRelic(null)} onRead={setOpenRelic}
+          articles={library?.articles} onTravel={openTimeMachine} navigate={navigate} />
+      )}
       <TimeMachineModal
         open={timeMachineOpen}
         onClose={() => setTimeMachineOpen(false)}
-        years={timeMachineYears}
+        years={library?.years}
+        initialYear={initialYear}
+        onViewTimeline={() => navigate('/timeline')}
         onTravelYear={travelToYear}
       />
       <TreasureCodexModal
@@ -754,6 +776,7 @@ function PublicLayout({ children, navigate, path }) {
         unlocked={treasure.unlocked}
         onVisitVault={() => navigate('/vault')}
         onNavigateToClue={navigateToClue}
+        onRead={setOpenRelic}
         onReset={() => {
           treasure.reset();
           notify('探索进度已重置，祝你重新寻宝愉快！');
@@ -771,7 +794,7 @@ function PublicLayout({ children, navigate, path }) {
         open={cmdOpen}
         onClose={() => setCmdOpen(false)}
         navigate={navigate}
-        onTravelYear={travelToYear}
+        onTravelYear={openTimeMachine}
         onSetPeriod={(p) => { setPeriodId(p); notify(`全岛天色已切换为「${p === 'morning' ? '早晨' : p === 'afternoon' ? '下午' : p === 'dusk' ? '黄昏' : '夜晚'}」`); }}
         onSetTheme={(t) => { setTheme(t); notify('全站纸张配色已切换'); }}
         onOpenCodex={() => setCodexOpen(true)}
@@ -796,6 +819,37 @@ function PublicLayout({ children, navigate, path }) {
         onOpenCodex={() => setCodexOpen(true)}
       />
     </div>
+  );
+}
+
+function VisitorTools({ unread, children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const dismiss = event => {
+      if (ref.current && !ref.current.contains(event.target)) ref.current.open = false;
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
+    };
+  }, []);
+  return (
+    <details className="visitor-tools" ref={ref} onKeyDown={event => {
+      if (event.key === 'Escape' && !ref.current.querySelector('.style-menu')) {
+        ref.current.open = false;
+        ref.current.querySelector('summary').focus();
+      }
+    }}>
+      <summary className="has-dot-wrap" aria-label="参观工具" title="参观工具">
+        <Menu size={21} />{unread && <i className="unseen-dot" aria-hidden="true" />}
+      </summary>
+      <div className="visitor-tool-list" onClick={event => {
+        const button = event.target.closest('button');
+        if (button && !button.closest('.style-switcher')) ref.current.open = false;
+      }}>{children}</div>
+    </details>
   );
 }
 
@@ -826,6 +880,7 @@ function StyleSwitcher({ theme, onChange }) {
   function chooseTheme(id) {
     onChange(id);
     setOpen(false);
+    switcherRef.current?.querySelector('button')?.focus();
   }
 
   return (
@@ -961,26 +1016,27 @@ function HomePage({ navigate, ctx }) {
   const hero = (
     <IslandViewport
       ref={ctx?.islandRef}
+      covered={ctx?.mapCovered}
+      onOpenStory={ctx?.openStory}
       onEnterZone={(zone) => ctx?.enterZone ? ctx.enterZone(zone) : navigate(zone.route)}
       onOpenCodex={() => ctx?.openCodex?.()}
-      onOpenTicket={() => ctx?.openTicket?.()}
       onOpenTimeMachine={ctx?.openTimeMachine}
       soundEnabled={Boolean(ctx?.soundEnabled)}
       onToggleSound={() => ctx?.toggleSound?.()}
-      onLogoEgg={() => ctx?.notify?.('触发馆长 5 连击彩蛋！全岛星雨降落中！')}
       onBroadcast={() => {
         const list = ctx?.settings?.radioBroadcasts?.length ? ctx.settings.radioBroadcasts : RADIO_BROADCASTS;
         ctx?.notify?.(list[Math.floor(Math.random() * list.length)], 6400);
       }}
       onHeroVisibilityChange={ctx?.onHeroVisibilityChange}
       highlightedZoneId={ctx?.scrollZoneId || null}
-      hasUnseenTicket={Boolean(ctx?.hasUnseenTicket)}
       periodId={ctx?.periodId}
       onPeriodChange={ctx?.setPeriodId}
     />
   );
   return <HomeExperience
     heroSlot={hero}
+    onLibraryReady={ctx?.onLibraryReady}
+    onOpenStory={ctx?.openStory}
     onOpenCodex={() => ctx?.openCodex?.()}
     onLocateZone={ctx?.locateZone}
     onActiveZoneChange={ctx?.onActiveZoneChange}
@@ -1401,7 +1457,7 @@ function ArticleListPage({ navigate }) {
   );
 }
 
-function ArticleDetailPage({ identifier, soundEnabled = false, onNotify, settings = null }) {
+function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify, settings = null }) {
   const [comment, setComment] = useState({ author: '', content: '' });
   const [refreshKey, setRefreshKey] = useState(0);
   const { loading, error, data } = usePageData(() => api(`/public/articles/${encodeURIComponent(identifier)}`), [identifier, refreshKey]);
@@ -1409,6 +1465,16 @@ function ArticleDetailPage({ identifier, soundEnabled = false, onNotify, setting
   const headings = useMemo(() => extractArticleHeadings(article?.content || ''), [article?.content]);
   const curated = useMemo(() => getCuratedArticle(article), [article]);
   const articleRelic = getRelicForArticleSlug(article?.slug);
+  const readingRef = useRef(null);
+
+  useLayoutEffect(() => {
+    if (!relicId) return undefined;
+    const passage = findRelicPassage(readingRef.current?.querySelector('.markdown'), relicId);
+    if (!passage) return undefined;
+    passage.classList.add('relic-passage');
+    passage.scrollIntoView({ block: 'start', behavior: 'instant' });
+    return () => passage.classList.remove('relic-passage');
+  }, [article?.content, relicId]);
 
   useEffect(() => {
     if (article?.slug) {
@@ -1462,7 +1528,7 @@ function ArticleDetailPage({ identifier, soundEnabled = false, onNotify, setting
       <ReadingTools article={article} />
       <div className={`article-reading-layout ${headings.length > 0 ? 'has-toc' : 'no-toc'}`}>
         <ArticleTableOfContents headings={headings} />
-        <div className="article-reading-main">
+        <div className="article-reading-main" ref={readingRef}>
           <Markdown content={article.content} headings={headings} />
           {articleRelic ? (
             <div className="article-relic-strip">

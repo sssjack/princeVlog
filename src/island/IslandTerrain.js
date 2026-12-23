@@ -70,8 +70,30 @@ function addShadow(mesh, cast = true, receive = true) {
   return mesh;
 }
 
+// Taper broken foam streaks along the same contours as the land.
+function shoreline(rx, rz, seed, mat) {
+  const positions = [];
+  const indices = [];
+  const segments = 96;
+  for (let i = 0; i <= segments; i++) {
+    const angle = i * 2 * Math.PI / segments;
+    const point = organicRadius(angle, rx, rz, seed);
+    const t = 1.035 + Math.sin(angle * 6) * 0.012;
+    const width = Math.max(0, 0.007 + 0.011 * Math.sin(11 * angle) + 0.008 * Math.cos(7 * angle));
+    positions.push(point.x * t, 0, point.z * t, point.x * (t + width), 0, point.z * (t + width));
+    const n = i * 2;
+    if (i > 0) indices.push(n - 2, n, n - 1, n - 1, n, n + 1);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  return new THREE.Mesh(geometry, mat);
+}
+
 function makePathStones(points, y, mat, group, radius = 0.24) {
   const stoneGeo = new THREE.CylinderGeometry(radius, radius * 1.12, 0.08, 7);
+  const matrices = [];
+  const stone = new THREE.Object3D();
   for (let i = 0; i < points.length - 1; i += 1) {
     const [x1, z1] = points[i];
     const [x2, z2] = points[i + 1];
@@ -81,23 +103,25 @@ function makePathStones(points, y, mat, group, radius = 0.24) {
       const t = s / steps;
       const jitterX = Math.sin(i * 11 + s * 3.7) * 0.1;
       const jitterZ = Math.cos(i * 7 + s * 5.1) * 0.1;
-      const m = new THREE.Mesh(stoneGeo, mat);
-      m.position.set(THREE.MathUtils.lerp(x1, x2, t) + jitterX, y, THREE.MathUtils.lerp(z1, z2, t) + jitterZ);
-      m.scale.set(0.82 + ((s * 3) % 4) * 0.12, 1, 0.72 + ((s * 5) % 4) * 0.11);
-      m.rotation.y = (i + s) * 0.9;
-      addShadow(m, false, true);
-      group.add(m);
+      stone.position.set(THREE.MathUtils.lerp(x1, x2, t) + jitterX, y, THREE.MathUtils.lerp(z1, z2, t) + jitterZ);
+      stone.scale.set(0.82 + ((s * 3) % 4) * 0.12, 1, 0.72 + ((s * 5) % 4) * 0.11);
+      stone.rotation.y = (i + s) * 0.9;
+      stone.updateMatrix();
+      matrices.push(stone.matrix.clone());
     }
   }
+  const stones = addShadow(new THREE.InstancedMesh(stoneGeo, mat, matrices.length), false, true);
+  matrices.forEach((matrix, i) => stones.setMatrixAt(i, matrix));
+  group.add(stones);
 }
 
 export function buildIslandTerrain({ isMobile = false } = {}) {
   const root = new THREE.Group();
   root.name = 'IslandTerrain';
 
-  const grassMat = new THREE.MeshStandardMaterial({ color: '#6ec068', roughness: 0.88, metalness: 0.02, flatShading: true });
-  const grassHighMat = new THREE.MeshStandardMaterial({ color: '#58ad59', roughness: 0.88, metalness: 0.02, flatShading: true });
-  const grassDeepMat = new THREE.MeshStandardMaterial({ color: '#45944b', roughness: 0.9, metalness: 0.02, flatShading: true });
+  const grassMat = new THREE.MeshStandardMaterial({ color: '#92c24e', roughness: 0.88, metalness: 0.02, flatShading: true });
+  const grassHighMat = new THREE.MeshStandardMaterial({ color: '#78b94a', roughness: 0.88, metalness: 0.02, flatShading: true });
+  const grassDeepMat = new THREE.MeshStandardMaterial({ color: '#55994a', roughness: 0.9, metalness: 0.02, flatShading: true });
   const sandMat = new THREE.MeshStandardMaterial({ color: '#f4dc9c', roughness: 0.92, metalness: 0.02, flatShading: true });
   const dirtMat = new THREE.MeshStandardMaterial({ color: '#c89566', roughness: 0.92, metalness: 0.02, flatShading: true });
   const rockMat = new THREE.MeshStandardMaterial({ color: '#a57150', roughness: 0.94, metalness: 0.04, flatShading: true });
@@ -196,10 +220,8 @@ export function buildIslandTerrain({ isMobile = false } = {}) {
   });
 
   // Shoreline foam ring around main island
-  const foamRing = new THREE.Mesh(new THREE.RingGeometry(6.85, 7.38, 42), foamMat);
-  foamRing.rotation.x = -Math.PI / 2;
-  foamRing.scale.set(1.06, 0.96, 1);
-  foamRing.position.set(0.3, -0.14, 0.2);
+  const foamRing = shoreline(6.95, 6.35, 1.4, foamMat);
+  foamRing.position.set(0.3, -0.11, 0.2);
   mainGroup.add(foamRing);
 
   root.add(mainGroup);
@@ -221,10 +243,11 @@ export function buildIslandTerrain({ isMobile = false } = {}) {
   mistUnder.position.y = -0.02;
   mistIslet.add(mistUnder);
 
-  const mistFoam = new THREE.Mesh(new THREE.RingGeometry(2.35, 2.7, 26), foamMat.clone());
-  mistFoam.rotation.x = -Math.PI / 2;
+  const mistFoam = shoreline(2.38, 2.12, 8.7, foamMat);
   mistFoam.position.y = -0.14;
-  mistIslet.add(mistFoam);
+  mistFoam.position.x = mistIslet.position.x;
+  mistFoam.position.z = mistIslet.position.z;
+  root.add(mistFoam);
 
   root.add(mistIslet);
 
@@ -274,7 +297,7 @@ export function buildIslandTerrain({ isMobile = false } = {}) {
         { pos: [12.0, 0.7, -5.8], r: 1.15, s: 1.9 },
         { pos: [-12.6, 0.9, -4.8], r: 0.95, s: 3.1 },
         { pos: [11.4, 0.3, 6.4], r: 0.85, s: 4.7 },
-        { pos: [-11.8, 0.6, 5.2], r: 0.95, s: 6.3 },
+        { pos: [-17.2, 0.6, 3.2], r: 0.95, s: 6.3 },
       ];
   const miniFoliageMat = new THREE.MeshStandardMaterial({ color: '#4c9e52', roughness: 0.88, flatShading: true });
   miniSpecs.forEach((spec, idx) => {
@@ -295,10 +318,10 @@ export function buildIslandTerrain({ isMobile = false } = {}) {
     miniIslets.push(g);
   });
 
-  function update(elapsed, { unlocked = false, dt = 0.016 } = {}) {
-    const pulse = 1 + Math.sin(elapsed * 1.9) * 0.024;
-    foamRing.scale.set(1.06 * pulse, 0.96 * pulse, 1);
-    foamMat.opacity = 0.45 + Math.sin(elapsed * 1.9) * 0.14;
+  function update(elapsed, { unlocked = false, dt = 0.016, isDark = false } = {}) {
+    const pulse = 1 + Math.sin(elapsed * 1.45) * 0.018;
+    foamRing.scale.setScalar(pulse);
+    foamMat.opacity = (isDark ? 0.24 : 0.68) + Math.sin(elapsed * 1.9) * 0.12;
     mistFoam.scale.setScalar(pulse);
     mistIslet.position.y = Math.sin(elapsed * 0.85 + 1.2) * 0.12;
 

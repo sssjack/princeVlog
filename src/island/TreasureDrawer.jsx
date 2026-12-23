@@ -46,6 +46,7 @@ export function TreasureCodexModal({
   unlocked = false,
   onVisitVault,
   onNavigateToClue,
+  onRead,
   onReset,
 }) {
   useEffect(() => {
@@ -94,7 +95,14 @@ export function TreasureCodexModal({
                   </small>
                   <h3>{collected ? item.name : `失踪展品：${item.shortName}`}</h3>
                   <p>{collected ? item.story : `线索：${item.hint}`}</p>
-                  {!collected && onNavigateToClue ? (
+                  {collected && onRead ? (
+                    <button type="button" className="codex-clue-link" onClick={() => {
+                      onClose?.();
+                      onRead(item);
+                    }}>
+                      读展品故事 <BookOpen size={13} />
+                    </button>
+                  ) : !collected && onNavigateToClue ? (
                     <button
                       type="button"
                       className="codex-clue-link"

@@ -1,0 +1,193 @@
+.relic-reading {
+  --paper: #fdfaf3;
+  --script: #201b16;
+  --gutter: clamp(20px, 5vw, 52px);
+  width: min(680px, calc(100vw - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 44px);
+  padding: 0;
+  margin: auto;
+  color: var(--script);
+  background: var(--paper);
+  border: 1px solid var(--script);
+  border-radius: 10px;
+  box-shadow: 0 22px 84px #08181147;
+  overscroll-behavior: contain;
+  scroll-padding-block: 72px 12px;
+}
+
+.relic-reading::backdrop {
+  background: rgb(8 22 26 / 60%);
+  backdrop-filter: blur(5px);
+}
+
+[data-period="night"] .relic-reading {
+  --paper: #172b31;
+  --script: #f9eedb;
+  color-scheme: dark;
+  border-color: #698288;
+}
+
+.relic-leaf {
+  --rule: color-mix(in srgb, var(--script) 21%, transparent);
+  --print: color-mix(in srgb, var(--relic-ink) 68%, var(--script));
+  padding-inline: var(--gutter);
+  border-top: 5px solid var(--relic-ink);
+}
+
+[data-period="night"] .relic-leaf {
+  --print: color-mix(in srgb, var(--relic-ink) 25%, var(--script));
+}
+
+.relic-reading button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+}
+
+.relic-reading button:focus-visible {
+  outline: 2px solid var(--print);
+  outline-offset: 3px;
+}
+
+.relic-rail {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 8px;
+  color: var(--print);
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+
+.relic-rail span {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font: 700 13px/1.5 var(--mono-font);
+  letter-spacing: .05em;
+}
+
+.relic-rail button {
+  flex: 0 0 44px;
+  justify-content: center;
+  margin-right: -10px;
+  border-radius: 50%;
+}
+
+.relic-rail button:hover,
+.relic-links button:hover {
+  background: color-mix(in srgb, var(--print) 10%, transparent);
+}
+
+.relic-reading article {
+  padding-block: clamp(24px, 5vh, 42px) 24px;
+}
+
+.relic-reading small {
+  color: var(--print);
+  font: 600 14px/1.5 var(--mono-font);
+  letter-spacing: .05em;
+}
+
+.relic-reading h2 {
+  margin: 10px 0 20px;
+  font: 800 clamp(25px, 5vw, 38px)/1.35 var(--display-font);
+  outline: none;
+  text-wrap: balance;
+}
+
+.relic-reading p {
+  margin: 12px 0 0;
+  font: 500 clamp(16px, 2.35vw, 18px)/1.95 var(--display-font);
+  text-wrap: pretty;
+}
+
+.relic-reading p + p {
+  color: color-mix(in srgb, var(--script) 79%, var(--paper));
+  font: 400 15px/1.9 var(--sans-font);
+}
+
+.relic-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-block: 4px 32px;
+}
+
+.relic-links button {
+  justify-content: center;
+  padding: 9px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.relic-links button:first-child {
+  border-color: var(--print);
+  background: var(--print);
+  color: var(--paper);
+}
+
+.relic-links button:first-child:hover {
+  background: var(--script);
+}
+
+.relic-reading .relic-next {
+  width: 100%;
+  padding-block: 21px 25px;
+  border-top: 1px dashed var(--rule);
+  text-align: left;
+}
+
+.relic-next span {
+  color: var(--print);
+  font: 600 13px/1.5 var(--mono-font);
+}
+
+.relic-next strong {
+  margin-left: auto;
+  font: 700 17px/1.5 var(--display-font);
+}
+
+.relic-next:hover {
+  color: var(--print);
+}
+
+.article-reading-main .markdown .relic-passage {
+  scroll-margin-top: 112px;
+  background-color: rgb(243 180 60 / 16%);
+  box-shadow: 0 0 0 5px rgb(243 180 60 / 16%), -8px 0 0 -1px var(--accent-hover);
+}
+
+@media (max-width: 980px) {
+  .article-reading-main .markdown .relic-passage { scroll-margin-top: 184px; }
+}
+
+@media (max-width: 480px) {
+  .relic-links button { flex: 1 1 100%; }
+  .relic-reading .relic-next {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px;
+  }
+  .relic-next strong { margin: 0; }
+  .relic-next svg { grid-area: 1 / 2 / span 2; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .relic-reading article { animation: read-leaf .22s ease-out; }
+  @keyframes read-leaf {
+    from { transform: translateY(5px); opacity: .4; }
+  }
+}

@@ -1,24 +1,8 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight,
-  ChevronDown,
-  Clock,
-  Compass,
-  Layers,
-  Lock,
-  Minus,
-  Moon,
-  Plus,
-  RotateCcw,
-  Shuffle,
-  Sparkles,
-  Sun,
-  Sunrise,
-  Sunset,
-  Ticket,
-  Volume2,
-  VolumeX,
-  X,
+  ArrowRight, ChevronDown, Clock, Compass, Layers, Lock, Map, Minus,
+  Moon, Plus, RotateCcw, Shuffle, SlidersHorizontal, Sparkles,
+  Sun, Sunrise, Sunset, Volume2, VolumeX, X,
 } from 'lucide-react';
 import {
   DAODAO_LINES,
@@ -30,7 +14,8 @@ import {
   playIslandChime,
 } from './config.js';
 import { IslandFallback } from './IslandFallback.jsx';
-import { getReadArticleCount, useTreasureGame } from './treasure.js';
+import { featuredRelics } from './RelicReading.jsx';
+import { useTreasureGame } from './treasure.js';
 
 function detectWebGL() {
   try {
@@ -54,24 +39,27 @@ const PERIOD_ICONS = {
 export const IslandViewport = forwardRef(function IslandViewport({
   onEnterZone,
   onOpenCodex,
-  onOpenTicket,
+  onOpenStory,
+  covered = false,
   onOpenTimeMachine,
   soundEnabled,
   onToggleSound,
-  onLogoEgg,
   onBroadcast,
   onHeroVisibilityChange,
   highlightedZoneId = null,
-  hasUnseenTicket = false,
   periodId: controlledPeriodId,
   onPeriodChange,
-  stats,
-  styleSwitcherSlot,
 }, ref) {
   const stageRef = useRef(null);
   const mountRef = useRef(null);
   const sceneRef = useRef(null);
-  const logoClicksRef = useRef({ count: 0, timer: 0 });
+  const mapPanel = useRef(null);
+  const closeTrigger = useRef(null);
+  const travelTimer = useRef(0);
+  const [panel, setPanel] = useState('');
+  const [storyIndex, setStoryIndex] = useState(0);
+  const [foundRelic, setFoundRelic] = useState(null);
+  const story = featuredRelics[storyIndex];
   const bubbleTimerRef = useRef(0);
   const lastBubbleAtRef = useRef(0);
   const lastLineIdxRef = useRef(-1);
@@ -88,8 +76,8 @@ export const IslandViewport = forwardRef(function IslandViewport({
   }, [onPeriodChange]);
   const [hoveredZoneId, setHoveredZoneId] = useState(null);
   const [previewedZoneId, setPreviewedZoneId] = useState(null);
-  const [clock, setClock] = useState(() => new Date());
   const [bubble, setBubble] = useState('');
+  const isVisible = useRef(true);
 
   const treasure = useTreasureGame();
   const soundRef = useRef(soundEnabled);
@@ -102,6 +90,7 @@ export const IslandViewport = forwardRef(function IslandViewport({
     if (!force && now - lastBubbleAtRef.current < 1600) return;
     lastBubbleAtRef.current = now;
     setBubble(text);
+    setFoundRelic(null);
     window.clearTimeout(bubbleTimerRef.current);
     bubbleTimerRef.current = window.setTimeout(() => setBubble(''), duration);
   }, []);
@@ -123,7 +112,9 @@ export const IslandViewport = forwardRef(function IslandViewport({
       sceneRef.current?.setHighlightedZone(zoneId);
     },
     resetView() {
+      setPanel('');
       setPreviewedZoneId(null);
+      setHoveredZoneId(null);
       sceneRef.current?.resetView();
     },
     celebrate() {
@@ -139,7 +130,8 @@ export const IslandViewport = forwardRef(function IslandViewport({
     const observer = new IntersectionObserver(
       ([entry]) => {
         const visible = Boolean(entry?.isIntersecting);
-        sceneRef.current?.setPaused(!visible);
+        isVisible.current = visible;
+        sceneRef.current?.setPaused(!visible || live.current.covered);
         onHeroVisibilityChange?.(visible);
       },
       { threshold: 0.08 }
@@ -148,32 +140,45 @@ export const IslandViewport = forwardRef(function IslandViewport({
     return () => observer.disconnect();
   }, [onHeroVisibilityChange]);
 
-  // Live clock (updates every 30s)
-  useEffect(() => {
-    const timer = window.setInterval(() => setClock(new Date()), 30000);
-    return () => window.clearInterval(timer);
+  useEffect(() => () => {
+    window.clearTimeout(bubbleTimerRef.current);
+    window.clearTimeout(travelTimer.current);
   }, []);
 
-  // Initial welcome greeting from Daodao
   useEffect(() => {
-    const readCount = getReadArticleCount();
-    const timer = window.setTimeout(() => {
-      if (readCount >= 3) {
-        showBubble(DAODAO_LINES.readingNudge(readCount), { force: true, duration: 7500 });
-      } else {
-        showBubble(DAODAO_LINES.welcome[0], { force: true, duration: 7000 });
-      }
-    }, 900);
-    return () => {
-      window.clearTimeout(timer);
-      window.clearTimeout(bubbleTimerRef.current);
+    if (!panel) return undefined;
+    const dismiss = event => {
+      if (!mapPanel.current?.contains(event.target)) setPanel('');
     };
-  }, [showBubble]);
+    const onKey = event => {
+      if (event.key === 'Escape') {
+        setPanel('');
+        closeTrigger.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [panel]);
 
   const handleSelectZone = useCallback(
     (zoneId) => {
       const zone = getZoneById(zoneId);
       if (!zone) return;
+      window.clearTimeout(travelTimer.current);
+      setPanel('');
+      if (zone.id === 'lighthouse' && onOpenTimeMachine) {
+        setPreviewedZoneId(null);
+        sceneRef.current?.resetView();
+        playIslandChime('tap', soundRef.current);
+        onOpenTimeMachine();
+        return;
+      }
       if (zone.id === 'mist' && !unlockedRef.current) {
         playIslandChime('locked', soundRef.current);
         sceneRef.current?.triggerMascot('surprise', 1.8);
@@ -183,11 +188,11 @@ export const IslandViewport = forwardRef(function IslandViewport({
       playIslandChime('tap', soundRef.current);
       setPreviewedZoneId(null);
       sceneRef.current?.focusZone(zone.id);
-      window.setTimeout(() => {
+      travelTimer.current = window.setTimeout(() => {
         onEnterZone?.(zone);
-      }, mode === '3d' ? 520 : 120);
+      }, window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : mode === '3d' ? 520 : 120);
     },
-    [mode, onEnterZone, showBubble]
+    [mode, onEnterZone, onOpenTimeMachine, showBubble]
   );
 
   const handleCollect = useCallback(
@@ -205,6 +210,7 @@ export const IslandViewport = forwardRef(function IslandViewport({
           duration: 6200,
         });
       }
+      setFoundRelic(res.exhibit);
     },
     [showBubble, treasure]
   );
@@ -245,6 +251,15 @@ export const IslandViewport = forwardRef(function IslandViewport({
     [onBroadcast, showBubble, treasure]
   );
 
+  // Keep the current callbacks and preferences when the asynchronous import
+  // resolves, without recreating the renderer on every React render.
+  const live = useRef(null);
+  live.current = { periodId, covered, found: treasure.found, handleSelectZone, handleCollect, handleMascotClick, handleEggClick };
+
+  useEffect(() => {
+    sceneRef.current?.setPaused(covered || !isVisible.current);
+  }, [covered]);
+
   // Lazy-load Three.js scene
   useEffect(() => {
     if (mode !== '3d' || !webglSupported || sceneError) return undefined;
@@ -258,18 +273,19 @@ export const IslandViewport = forwardRef(function IslandViewport({
         if (!alive) return;
         try {
           const instance = createIslandScene(container, {
-            initialPeriodId: periodId,
-            initialFound: treasure.found,
+            initialPeriodId: live.current.periodId,
+            initialFound: live.current.found,
             onHoverZone: (id) => {
               setHoveredZoneId(id);
               if (id) playIslandChime('hover', soundRef.current);
             },
-            onSelectZone: (id) => handleSelectZone(id),
-            onCollectExhibit: (id) => handleCollect(id),
-            onMascotClick: (info) => handleMascotClick(info),
-            onEggClick: (id) => handleEggClick(id),
+            onSelectZone: (id) => live.current.handleSelectZone(id),
+            onCollectExhibit: (id) => live.current.handleCollect(id),
+            onMascotClick: (info) => live.current.handleMascotClick(info),
+            onEggClick: (id) => live.current.handleEggClick(id),
           });
           sceneRef.current = instance;
+          instance.setPaused(!isVisible.current || live.current.covered);
           setSceneReady(true);
         } catch {
           setSceneError(true);
@@ -304,25 +320,19 @@ export const IslandViewport = forwardRef(function IslandViewport({
     sceneRef.current?.setHighlightedZone(previewedZoneId || highlightedZoneId || hoveredZoneId);
   }, [previewedZoneId, highlightedZoneId, hoveredZoneId]);
 
-  function handleLogoClick() {
-    setPreviewedZoneId(null);
-    sceneRef.current?.resetView();
-    window.scrollTo?.({ top: 0, behavior: 'smooth' });
-    const ref = logoClicksRef.current;
-    ref.count += 1;
-    window.clearTimeout(ref.timer);
-    if (ref.count >= 5) {
-      ref.count = 0;
-      playIslandChime('egg', soundEnabled);
-      treasure.recordEgg('logo-5x');
-      sceneRef.current?.celebrate();
-      showBubble(DAODAO_LINES.logoEgg, { force: true, duration: 7000 });
-      onLogoEgg?.();
-      return;
+  function togglePanel(event, id) {
+    closeTrigger.current = event.currentTarget;
+    if (panel !== id && mapPanel.current.getBoundingClientRect().top < 495) {
+      stageRef.current.scrollIntoView({ block: 'end', behavior: 'instant' });
     }
-    ref.timer = window.setTimeout(() => {
-      ref.count = 0;
-    }, 1400);
+    setPanel(current => current === id ? '' : id);
+    setBubble('');
+  }
+
+  function resetView() {
+    setPreviewedZoneId(null);
+    setHoveredZoneId(null);
+    sceneRef.current?.resetView();
   }
 
   function handleRandomExplore() {
@@ -336,14 +346,14 @@ export const IslandViewport = forwardRef(function IslandViewport({
   const hoveredZone = hoveredZoneId ? getZoneById(hoveredZoneId) : null;
   const previewedZone = previewedZoneId ? getZoneById(previewedZoneId) : null;
   const period = DAY_PERIODS[periodId] || DAY_PERIODS.afternoon;
-  const dateStr = `${clock.getFullYear()}.${String(clock.getMonth() + 1).padStart(2, '0')}.${String(clock.getDate()).padStart(2, '0')}`;
-  const timeStr = `${String(clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}`;
+  const PeriodIcon = PERIOD_ICONS[period.id];
+  const useThree = mode === '3d' && webglSupported && !sceneError;
 
   return (
     <section
       ref={stageRef}
       className={`island-stage ${period.isDark ? 'is-night' : ''}`}
-      aria-label="人生群岛 3D 交互地图"
+      aria-label={useThree ? '人生群岛 3D 交互地图' : '人生群岛轻量地图'}
     >
       {/* 3D WebGL or 2.5D Fallback Canvas */}
       <div className="island-canvas-wrap">
@@ -354,7 +364,7 @@ export const IslandViewport = forwardRef(function IslandViewport({
             periodId={periodId}
             unlocked={treasure.unlocked}
             found={treasure.found}
-            highlightedZoneId={previewedZoneId || highlightedZoneId || hoveredZoneId}
+            highlightedZoneId={previewedZoneId || hoveredZoneId}
             onHoverZone={setHoveredZoneId}
             onSelectZone={handleSelectZone}
             onCollectExhibit={handleCollect}
@@ -381,83 +391,22 @@ export const IslandViewport = forwardRef(function IslandViewport({
         ) : null}
       </div>
 
-      {/* Top HUD Bar */}
-      <div className="island-hud-top">
-        <button type="button" className="island-logo-btn" onClick={handleLogoClick} title="返回全景视角（连点 5 次有彩蛋）">
-          <span className="island-logo-seal">ML</span>
-          <span className="island-logo-text">
-            <strong>Museum of My Life</strong>
-            <span>人生群岛</span>
-            <small>An island of memories.</small>
-          </span>
-        </button>
-
-        <div className="island-hud-welcome">
-          <p>
-            <strong>欢迎来到我的小岛。</strong>
-            这里收藏了一些思想、经历、照片，以及一些当时觉得很重要、现在想起来又有点好笑的事情。
-          </p>
-        </div>
-
-        <div className="island-hud-controls">
-          <div className="island-clock-pill" aria-label="当前日期与时间">
-            <span>{dateStr}</span>
-            <strong>{timeStr}</strong>
+      {!previewedZone && (
+        <aside className="island-story-note" aria-label="岛岛的导览">
+          <div className="island-note-heading">
+            <span>{getZoneById(story.item.zoneId)?.name}　/　{story.year}</span>
+            <span>{String(storyIndex + 1).padStart(2, '0')} / {String(featuredRelics.length).padStart(2, '0')}</span>
           </div>
-
-          <div className="island-period-group" role="group" aria-label="切换岛屿昼夜时间">
-            {DAY_PERIOD_ORDER.map((id) => {
-              const p = DAY_PERIODS[id];
-              const Icon = PERIOD_ICONS[id];
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  className={periodId === id ? 'active' : ''}
-                  aria-label={`${p.label}模式`}
-                  aria-pressed={periodId === id}
-                  title={p.label}
-                  onClick={() => setPeriodId(id)}
-                >
-                  <Icon size={14} />
-                  <span>{p.short}</span>
-                </button>
-              );
-            })}
+          <div key={story.item.id} className="island-note-copy" aria-live="polite">
+            <h2>{story.title}</h2>
+            <p>{story.intro}</p>
           </div>
-
-          <button type="button" className="island-hud-btn has-dot-wrap" onClick={onOpenTicket} aria-label="查看今日参观门票">
-            <Ticket size={15} />
-            <span>门票</span>
-            {hasUnseenTicket ? <i className="unseen-dot" aria-hidden="true" /> : null}
-          </button>
-
-          <button
-            type="button"
-            className="island-hud-btn icon-only"
-            onClick={onToggleSound}
-            aria-label={soundEnabled ? '关闭音效' : '开启音效'}
-            title={soundEnabled ? '静音' : '开启轻音效'}
-          >
-            {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
-          </button>
-
-          {webglSupported && !sceneError ? (
-            <button
-              type="button"
-              className="island-hud-btn"
-              onClick={() => setMode((m) => (m === '3d' ? '2d' : '3d'))}
-              aria-label="切换 3D 与 2.5D 地图"
-              title="切换 3D / 轻量 2.5D 地图"
-            >
-              <Layers size={14} />
-              <span>{mode === '3d' ? '2.5D' : '3D'}</span>
-            </button>
-          ) : null}
-
-          {styleSwitcherSlot}
-        </div>
-      </div>
+          <div className="island-note-actions">
+            <button type="button" onClick={() => onOpenStory?.(story.item)}>{story.action} <ArrowRight size={19} /></button>
+            <button type="button" onClick={() => setStoryIndex(i => (i + 1) % featuredRelics.length)}>换一件</button>
+          </div>
+        </aside>
+      )}
 
       {/* Preview Zone Card (when located from below directory / minimap) */}
       {previewedZone ? (
@@ -503,7 +452,7 @@ export const IslandViewport = forwardRef(function IslandViewport({
                 className="island-preview-enter"
                 onClick={() => handleSelectZone(previewedZone.id)}
               >
-                进入展区 <ArrowRight size={14} />
+                {previewedZone.id === 'lighthouse' ? '拨动年份' : '进入展区'} <ArrowRight size={14} />
               </button>
             )}
             <button
@@ -520,21 +469,11 @@ export const IslandViewport = forwardRef(function IslandViewport({
         </aside>
       ) : null}
 
-      {/* Hover Zone Floating Tooltip */}
-      {hoveredZone && !previewedZone ? (
-        <aside className="island-zone-tooltip" style={{ '--zone-accent': hoveredZone.accent }} aria-live="polite">
-          <span className="tooltip-code">
-            {hoveredZone.id === 'mist' && !treasure.unlocked ? <Lock size={12} /> : <Compass size={12} />}
-            {hoveredZone.code} · {hoveredZone.enName}
-          </span>
-          <h3>「{hoveredZone.name}」</h3>
-          <p>
-            {hoveredZone.id === 'mist' && !treasure.unlocked
-              ? `尚未解锁 · 已找到 ${treasure.count}/${treasure.total} 件失踪展品`
-              : hoveredZone.shortDesc}
-          </p>
-          <small>{hoveredZone.id === 'mist' && !treasure.unlocked ? '点击查看解锁提示' : '点击进入展区 →'}</small>
-        </aside>
+      {useThree && hoveredZone && !previewedZone && !panel && !bubble ? (
+        <div className="island-hover-label" aria-live="polite">
+          {hoveredZone.id === 'mist' && !treasure.unlocked ? <Lock size={15} /> : <Compass size={15} />}
+          {hoveredZone.name} <ArrowRight size={14} />
+        </div>
       ) : null}
 
       {/* Daodao Mascot Speech Bubble */}
@@ -544,6 +483,10 @@ export const IslandViewport = forwardRef(function IslandViewport({
           <div className="daodao-bubble-body">
             <strong>馆长 · 岛岛</strong>
             <p>{bubble}</p>
+            {foundRelic && <button type="button" className="read-find" onClick={() => {
+              setBubble('');
+              onOpenStory?.(foundRelic);
+            }}>读展品故事 <ArrowRight size={14} /></button>}
           </div>
           <button type="button" className="daodao-bubble-close" aria-label="关闭对话" onClick={() => setBubble('')}>
             <X size={13} />
@@ -551,76 +494,84 @@ export const IslandViewport = forwardRef(function IslandViewport({
         </div>
       ) : null}
 
-      {/* Right-side compact camera controls (3D only) */}
-      {mode === '3d' && webglSupported && !sceneError ? (
-        <div className="island-cam-controls" aria-label="地图视角控制">
-          <button type="button" aria-label="放大地图" onClick={() => sceneRef.current?.adjustZoom(0.22)}>
-            <Plus size={15} />
-          </button>
-          <button type="button" aria-label="缩小地图" onClick={() => sceneRef.current?.adjustZoom(-0.22)}>
-            <Minus size={15} />
-          </button>
-          <button type="button" aria-label="重置岛屿视角" title="返回全景" onClick={() => { setPreviewedZoneId(null); sceneRef.current?.resetView(); }}>
-            <RotateCcw size={14} />
-          </button>
-        </div>
-      ) : null}
+      <a className="island-down" href="#museum-hall" onClick={event => {
+        event.preventDefault();
+        document.getElementById('museum-hall')?.scrollIntoView({
+          behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+        });
+      }}>本期特展 <ChevronDown size={17} /></a>
 
-      {/* Bottom HUD Bar */}
-      <div className="island-hud-bottom">
-        <div className="island-quick-zones" aria-label="快速前往展区">
-          {ISLAND_ZONES.map((z) => {
-            const locked = z.id === 'mist' && !treasure.unlocked;
-            return (
-              <button
-                key={z.id}
-                type="button"
-                className={`island-zone-chip ${hoveredZoneId === z.id ? 'is-hover' : ''} ${locked ? 'is-locked' : ''}`}
-                style={{ '--chip-accent': z.accent }}
-                onMouseEnter={() => setHoveredZoneId(z.id)}
-                onMouseLeave={() => setHoveredZoneId(null)}
-                onClick={() => handleSelectZone(z.id)}
-              >
-                <i className="chip-dot" aria-hidden="true" />
-                <span>{z.name}</span>
-                {locked ? <Lock size={11} /> : null}
-              </button>
-            );
-          })}
-        </div>
+      <div className="map-dock" ref={mapPanel}>
+        <button type="button" aria-label="地图设置" title="地图设置" aria-expanded={panel === 'settings'}
+          onClick={event => togglePanel(event, 'settings')}>
+          <SlidersHorizontal size={18} />
+        </button>
+        <button type="button" aria-label="时间机器" onClick={() => { setPanel(''); onOpenTimeMachine?.(); }}>
+          <Clock size={18} /><span>时间机器</span>
+        </button>
+        <button type="button" aria-expanded={panel === 'directory'} onClick={event => togglePanel(event, 'directory')}>
+          <Map size={19} /> 展馆目录
+        </button>
 
-        <div className="island-bottom-bar">
-          <span className="island-hint">「点击岛屿上的物品，开始探索。」</span>
-
-          <div className="island-bottom-actions">
-            <button type="button" className="island-progress-btn" onClick={onOpenCodex}>
-              <Sparkles size={14} />
-              <span>
-                发现展品 <strong>{treasure.count}/{treasure.total}</strong>
-              </span>
-            </button>
-
-            {onOpenTimeMachine ? (
-              <button type="button" className="island-tm-btn" onClick={onOpenTimeMachine}>
-                <Clock size={14} />
-                <span>时间机器</span>
-              </button>
-            ) : null}
-
-            <button type="button" className="island-random-btn" onClick={handleRandomExplore}>
-              <Shuffle size={14} />
-              <span>带我随便逛逛</span>
-            </button>
-
-            <a href="#museum-hall" className="island-scroll-btn" onClick={(e) => {
-              e.preventDefault();
-              document.getElementById('museum-hall')?.scrollIntoView({ behavior: 'smooth' });
-            }}>
-              <span>展馆目录</span>
-              <ChevronDown size={15} />
-            </a>
+        {panel && (
+          <div className="map-sheet" role="group" aria-label={panel === 'settings' ? '调整地图' : '展馆目录'}>
+            <div className="map-sheet-title">
+              {panel === 'settings' ? <><PeriodIcon size={18} /> 岛上时光</> : <><Compass size={18} /> 展馆目录</>}
+              <button type="button" aria-label="收起面板" onClick={() => { setPanel(''); closeTrigger.current?.focus(); }}><X size={18} /></button>
+            </div>
+            {panel === 'settings' ? (
+              <>
+                <div className="map-periods" role="group" aria-label="切换岛屿昼夜时间">
+                  {DAY_PERIOD_ORDER.map(id => {
+                    const Icon = PERIOD_ICONS[id];
+                    return <button key={id} type="button" aria-pressed={periodId === id} onClick={() => setPeriodId(id)}>
+                      <Icon size={19} />{DAY_PERIODS[id].label}
+                    </button>;
+                  })}
+                </div>
+                <div className="map-options">
+                  <button type="button" aria-pressed={soundEnabled} onClick={onToggleSound}>
+                    {soundEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}{soundEnabled ? '关闭音效' : '开启音效'}
+                  </button>
+                  {webglSupported && !sceneError && (
+                    <button type="button" onClick={() => { resetView(); setMode(useThree ? '2d' : '3d'); }}>
+                      <Layers size={17} />{useThree ? '2.5D 地图' : '3D 地图'}
+                    </button>
+                  )}
+                </div>
+                {useThree && <div className="map-options">
+                  <button type="button" aria-label="放大地图" onClick={() => sceneRef.current?.adjustZoom(0.22)}><Plus size={17} /></button>
+                  <button type="button" aria-label="缩小地图" onClick={() => sceneRef.current?.adjustZoom(-0.22)}><Minus size={17} /></button>
+                  <button type="button" onClick={resetView}><RotateCcw size={15} /> 重置视角</button>
+                </div>}
+              </>
+            ) : (
+              <>
+                <div className="map-index">
+                  {ISLAND_ZONES.map(zone => {
+                    const locked = zone.id === 'mist' && !treasure.unlocked;
+                    return <button key={zone.id} type="button" style={{ '--zone-ink': zone.accent }}
+                      onClick={() => {
+                        setPanel('');
+                        if (locked) { onOpenCodex?.(); return; }
+                        setPreviewedZoneId(zone.id);
+                        sceneRef.current?.previewZone(zone.id);
+                      }}>
+                      <small>{zone.code}</small>
+                      {zone.name} {locked && <Lock size={13} />}
+                    </button>;
+                  })}
+                </div>
+                <div className="map-options">
+                  <button type="button" onClick={() => { setPanel(''); onOpenCodex?.(); }}>
+                    <Sparkles size={15} /> 图鉴 {treasure.count}/{treasure.total}
+                  </button>
+                  <button type="button" onClick={handleRandomExplore}><Shuffle size={15} /> 随便逛逛</button>
+                </div>
+              </>
+            )}
           </div>
-        </div>
+        )}
       </div>
     </section>
   );
