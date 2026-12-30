@@ -1,3 +1,4 @@
+import { useModalFocus } from '../site.js';
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, Award, Compass, Stamp, X } from 'lucide-react';
 import { ISLAND_ZONES } from './config.js';
@@ -75,13 +76,7 @@ export function PassportModal({
 }) {
   const stamps = usePassportStamps();
 
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
+  const dialogRef = useModalFocus(open, onClose);
   if (!open) return null;
 
   const { ticket } = getOrCreateVisitorTicket();
@@ -93,6 +88,7 @@ export function PassportModal({
     <div className="island-modal-backdrop" onMouseDown={onClose}>
       <div
         className="island-modal passport-modal"
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="人生群岛登岛护照"

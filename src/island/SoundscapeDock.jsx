@@ -1,3 +1,4 @@
+import { useModalFocus } from '../site.js';
 import React, { useEffect, useState } from 'react';
 import { CloudRain, Flame, Headphones, VolumeX, Waves, X } from 'lucide-react';
 import { soundscapeEngine } from './SoundscapeEngine.js';
@@ -22,13 +23,7 @@ export function SoundscapeModal({ open, onClose, onActiveChange }) {
     onActiveChange?.(active);
   }, [levels, onActiveChange]);
 
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
+  const dialogRef = useModalFocus(open, onClose);
   if (!open) return null;
 
   function updateLevel(id, val) {
@@ -47,6 +42,7 @@ export function SoundscapeModal({ open, onClose, onActiveChange }) {
     <div className="island-modal-backdrop" onMouseDown={onClose}>
       <div
         className="island-modal soundscape-modal"
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="群岛环境声景混音台"

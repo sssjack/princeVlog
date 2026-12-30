@@ -17,7 +17,7 @@ import './atlas.css';
 export function GlobalBackground({
   path = '/',
   periodId = 'afternoon',
-  scrollProgress = 0,
+  routeRef,
   soundEnabled = false,
   onNotify,
   onRecordEgg,
@@ -85,7 +85,7 @@ export function GlobalBackground({
         <BackgroundDecor
           pageTheme={ctx.pageTheme}
           quiet={ctx.quiet}
-          scrollProgress={scrollProgress}
+          routeRef={routeRef}
         />
       </div>
       <AtlasMarginEggs

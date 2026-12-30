@@ -1,3 +1,4 @@
+import { useModalFocus } from '../site.js';
 import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
@@ -49,20 +50,12 @@ export function TreasureCodexModal({
   onRead,
   onReset,
 }) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e) => {
-      if (e.key === 'Escape') onClose?.();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
+  const dialogRef = useModalFocus(open, onClose);
   if (!open) return null;
   const foundSet = new Set(found);
   return (
     <div className="island-modal-backdrop" onMouseDown={onClose}>
-      <div className="island-modal codex-modal" role="dialog" aria-modal="true" aria-label="探索图鉴" onMouseDown={(e) => e.stopPropagation()}>
+      <div ref={dialogRef} className="island-modal codex-modal" role="dialog" aria-modal="true" aria-label="探索图鉴" onMouseDown={(e) => e.stopPropagation()}>
         <header className="island-modal-head">
           <div>
             <span>FIELD GUIDE · 寻找失踪的十件展品</span>
@@ -223,7 +216,7 @@ function downloadTicketPng({ ticket, foundCount, totalCount, totalArticles, unlo
     const meta = [
       ['登岛日期', ticket.issuedDate],
       ['随机参观编号', ticket.serial],
-      ['馆藏篇目', `${totalArticles} 篇真实记录`],
+      ['馆藏篇目', totalArticles == null ? '人生群岛' : `${totalArticles} 篇公开文章`],
       ['探险进度', `${foundCount} / ${totalCount} 件`],
     ];
     meta.forEach(([label, val], idx) => {
@@ -334,7 +327,7 @@ export function VisitorTicketModal({
   onClose,
   foundCount = 0,
   unlocked = false,
-  totalArticles = 10,
+  totalArticles,
   onTicketSeen,
   onNotify,
 }) {
@@ -350,13 +343,9 @@ export function VisitorTicketModal({
     } else {
       setTicket(current);
     }
-    const onKey = (e) => {
-      if (e.key === 'Escape') onClose?.();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose, onTicketSeen]);
+  }, [open, onTicketSeen]);
 
+  const dialogRef = useModalFocus(open, onClose);
   if (!open) return null;
 
   function remixGreeting() {
@@ -378,7 +367,7 @@ export function VisitorTicketModal({
 
   return (
     <div className="island-modal-backdrop" onMouseDown={onClose}>
-      <div className="island-modal ticket-modal" role="dialog" aria-modal="true" aria-label="今日参观门票" onMouseDown={(e) => e.stopPropagation()}>
+      <div ref={dialogRef} className="island-modal ticket-modal" role="dialog" aria-modal="true" aria-label="今日参观门票" onMouseDown={(e) => e.stopPropagation()}>
         <button type="button" className="island-modal-close" aria-label="关闭门票" onClick={onClose}>
           <X size={18} />
         </button>
@@ -398,7 +387,7 @@ export function VisitorTicketModal({
               </div>
               <div>
                 <dt>馆藏篇目</dt>
-                <dd>{totalArticles} 篇真实记录</dd>
+                <dd>{totalArticles == null ? '人生群岛' : totalArticles + ' 篇公开文章'}</dd>
               </div>
               <div>
                 <dt>探险进度</dt>

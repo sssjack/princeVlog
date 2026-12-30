@@ -1027,7 +1027,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--card-accent, var(--accent)) !important;
+  color: var(--card-accent, var(--accent-hover)) !important;
   font-weight: 700 !important;
 }
 
@@ -1040,7 +1040,7 @@
   font-size: 14px;
   font-weight: 700;
   line-height: 1.45;
-  color: var(--card-accent, var(--accent));
+  color: var(--card-accent, var(--accent-hover));
   margin: -2px 0 8px;
 }
 
@@ -1304,7 +1304,6 @@
 .museum-shell .article-toc,
 .museum-shell .ai-review-block,
 .museum-shell .reading-toolbar,
-.museum-shell .article-filters,
 .museum-shell .home-extra,
 .museum-shell .about-page-shell .about-me-section,
 .museum-shell .album-covers > a,
@@ -3809,99 +3808,6 @@
 .archive-theme-pill.active em {
   background: var(--accent);
   color: #fff;
-}
-
-.archive-recent {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  margin-bottom: 16px;
-  border-radius: 8px;
-  border: 1px dashed var(--line-strong);
-  background: color-mix(in srgb, var(--panel-solid), var(--soft) 45%);
-}
-
-.archive-recent-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--muted);
-}
-
-.archive-recent-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  flex: 1;
-}
-
-.archive-recent-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border-radius: 5px;
-  border: 1px solid var(--line);
-  background: var(--panel-solid);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.archive-recent-item small {
-  font-family: var(--mono-font);
-  color: var(--accent);
-  font-weight: 700;
-}
-
-.archive-recent-item:hover {
-  border-color: var(--line-strong);
-}
-
-.archive-recent-clear {
-  border: 0;
-  background: transparent;
-  color: var(--subtle);
-  font-size: 11.5px;
-  cursor: pointer;
-}
-
-.archive-recent-clear:hover {
-  color: var(--accent);
-}
-
-.archive-result-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.archive-random-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 13px;
-  border-radius: 6px;
-  border: 1.5px solid var(--line-strong);
-  background: var(--accent-soft);
-  color: var(--ink-strong);
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 2px 2px 0 var(--ink-strong);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.archive-random-btn:hover {
-  transform: translate(-1px, -1px);
-  box-shadow: 3px 3px 0 var(--ink-strong);
 }
 
 /* Orphan-free 6-column balanced archive grid */

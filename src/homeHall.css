@@ -13,7 +13,9 @@
   border: none;
 }
 
-.museum-hall .feature-hero h1 {
+.museum-hall .feature-hero h2 {
+  margin: 0 0 12px;
+  font-family: var(--display-font);
   font-size: clamp(30px, 3.5vw, 48px);
   text-wrap: balance;
 }

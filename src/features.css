@@ -230,7 +230,7 @@
   font-weight: 600;
 }
 
-.feature-hero h1 {
+.feature-hero .hero-stagger-2 {
   font-family: var(--display-font);
   font-size: clamp(38px, 5vw, 64px);
   line-height: 1.2;
@@ -1357,21 +1357,6 @@ summary {
 
 /* ─── Article Search & Filters ─── */
 
-.article-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  align-items: end;
-  padding: 24px;
-  border: 1px solid var(--line);
-  background: var(--panel);
-  backdrop-filter: blur(14px);
-  border-radius: 22px;
-  box-shadow: var(--shadow-sm);
-  margin-bottom: 28px;
-}
-
-.article-filters label,
 .extra-fields label,
 .month-filter {
   display: grid;
@@ -1381,35 +1366,10 @@ summary {
   font-weight: 600;
 }
 
-.article-filters input,
-.article-filters select,
 .month-filter select {
   min-height: 46px;
   padding: 10px 14px;
   width: 100%;
-}
-
-.search-field {
-  flex: 1;
-  min-width: 220px;
-}
-
-.article-filters > button:not(.solid-link) {
-  min-height: 46px;
-  padding: 10px 16px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--panel-solid);
-  color: var(--muted);
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.2s ease, color 0.2s ease, transform 0.25s var(--ease-bounce);
-}
-
-.article-filters > button:not(.solid-link):hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  transform: translateY(-1px);
 }
 
 .feature-status {
@@ -2108,7 +2068,7 @@ summary {
     gap: 32px;
     padding-block: 28px 36px;
   }
-  .feature-hero h1 {
+  .feature-hero .hero-stagger-2 {
     font-size: 36px;
   }
   .feature-hero > div > p {

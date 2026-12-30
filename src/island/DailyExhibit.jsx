@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, Calendar, Camera, FileText, RotateCcw, Shuffle, Sparkles } from 'lucide-react';
 import { getCuratedArticle } from './yearChronicle.js';
+import { storyImage } from '../cinema/frames.js';
 
 const BASE = (import.meta.env.BASE_URL || '/princevlog/').replace(/\/$/, '');
 const HEX_HASH_RE = /^[0-9a-f]{16,}$/i;
@@ -73,7 +74,7 @@ export function DailyExhibit({ articles = [], albums = [], LinkComponent = Defau
         era: meta.era || a.categoryName || '文字档案',
         city: meta.city || '',
         yearKey: meta.yearKey || (a.year ? String(a.year) : ''),
-        coverUrl: !meta.isAnnual ? a.coverUrl : '',
+        coverUrl: storyImage(a, meta.yearKey),
         tags: meta.tags || [],
       });
     });

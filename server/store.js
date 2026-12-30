@@ -1,8 +1,10 @@
+import { getArticleReviewSourceHash } from './aiReview.js';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { locationForIp } from './geo.js';
 import { CONTENT_KINDS, normalizeEntry, isPublic, articleYear } from './content.js';
+import { astraHash, canReview, currentAstraReview } from './astraReview.js';
 
 const MAX_VISITS = 10000;
 
@@ -409,6 +411,22 @@ function normalizeData(data) {
   };
 }
 
+function createVisit(input) {
+  const ip = cleanText(input.ip, 'unknown');
+  const location = locationForIp(ip);
+  return {
+    id: id(),
+    ip,
+    country: cleanText(input.country, location.country),
+    province: cleanText(input.province, location.province),
+    path: cleanText(input.path, '/'),
+    method: cleanText(input.method, 'GET'),
+    statusCode: Number(input.statusCode || 0),
+    userAgent: cleanText(input.userAgent).slice(0, 300),
+    createdAt: input.createdAt || now()
+  };
+}
+
 export function createStore(dbPath, { seedDemo = false } = {}) {
   let data = null;
   let writeChain = Promise.resolve();
@@ -561,6 +579,8 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
     async getAdminOverview() {
       const publicArticles = data.articles.filter((a) => a.status === 'published' && isPublic(a));
       const aiReviewStats = {
+        astraReady: publicArticles.filter(currentAstraReview).length,
+        astraEligible: publicArticles.filter(canReview).length,
         ready: publicArticles.filter((a) => a.aiReview?.status === 'ready' && cleanText(a.aiReview?.content)).length,
         pending: publicArticles.filter((a) => !a.aiReview || a.aiReview.status === 'pending').length,
         failed: publicArticles.filter((a) => a.aiReview?.status === 'failed').length,
@@ -711,7 +731,9 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
         .filter((article) => recommended === undefined || article.recommended === toBool(recommended))
         .filter((article) => {
           if (!normalizedSearch) return true;
-          return `${article.title} ${article.subtitle} ${article.excerpt} ${article.content}`.toLowerCase().includes(normalizedSearch);
+          const letter = currentAstraReview(article);
+          return [article.title, article.subtitle, article.excerpt, article.content, letter?.title, letter?.content]
+            .some(value => value?.toLowerCase().includes(normalizedSearch));
         })
         .filter(article => !year || articleYear(article) === String(year))
         .map(projectArticle)
@@ -778,6 +800,7 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
         Object.assign(article, {
           ...nextArticle,
           aiReview: reviewSourceChanged ? pendingAiReview(article.aiReview, timestamp) : normalizeAiReview(article.aiReview, timestamp),
+          astraReview: reviewSourceChanged ? null : article.astraReview,
           updatedAt: timestamp
         });
         return projectArticle(article);
@@ -798,15 +821,35 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
           visibility: nextVisibility,
           recommended: nextRecommended,
           aiReview: visibilityChanged ? pendingAiReview(article.aiReview, timestamp) : normalizeAiReview(article.aiReview, timestamp),
+          astraReview: visibilityChanged ? null : article.astraReview,
           updatedAt: timestamp
         });
         return projectArticle(article);
       });
     },
 
-    async setArticleAiReview(articleId, input) {
+    async saveAstraReview(articleId, review) {
+      return enqueueWrite(() => {
+        const article = data.articles.find((item) => item.id === articleId);
+        if (!canReview(article) || review.sourceHash !== astraHash(article)) return false;
+        if (review.status === 'failed') {
+          if (currentAstraReview(article)) return false;
+          article.astraReview = { status: 'failed', sourceHash: review.sourceHash, updatedAt: now() };
+        } else {
+          if (!currentAstraReview({ ...article, astraReview: review })) return false;
+          article.astraReview = { ...review };
+        }
+        return true;
+      });
+    },
+
+    async setArticleAiReview(articleId, input, expectedSourceHash) {
       return enqueueWrite(async () => {
         const article = data.articles.find((item) => item.id === articleId);
+        // Check and commit in the same write operation, including after a
+        // slow response, an edit, a visibility change or deletion.
+        if (expectedSourceHash && (!article || !isPublic(article) || article.status !== 'published'
+            || getArticleReviewSourceHash(article) !== expectedSourceHash)) return null;
         if (!article) throw new Error('article not found');
         const timestamp = now();
         const current = normalizeAiReview(article.aiReview, timestamp);
@@ -818,7 +861,8 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
           model: input.model === undefined ? current.model : cleanText(input.model),
           formatVersion: input.formatVersion === undefined ? current.formatVersion : cleanText(input.formatVersion),
           error: input.error === undefined ? current.error : cleanText(input.error).slice(0, 500),
-          updatedAt: cleanText(input.updatedAt, timestamp)
+          updatedAt: input.status === 'ready' || !current.content
+            ? cleanText(input.updatedAt, timestamp) : current.updatedAt
         };
         return projectArticle(article);
       });
@@ -878,7 +922,7 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
     async incrementArticleView(articleId) {
       return enqueueWrite(async () => {
         const article = data.articles.find((item) => item.id === articleId);
-        if (!article) return null;
+        if (!article || article.status !== 'published' || !isPublic(article)) return null;
         article.viewCount = Number(article.viewCount || 0) + 1;
         return projectArticle(article);
       });
@@ -1050,7 +1094,7 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
         const comment = {
           id: id(),
           articleId: cleanText(input.articleId),
-          author: cleanText(input.author, '匿名访客').slice(0, 40),
+          author: cleanText(input.author).slice(0, 40) || '匿名访客',
           content: cleanText(input.content).slice(0, 1000),
           reply: '',
           createdAt: timestamp,
@@ -1093,7 +1137,7 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
         const timestamp = now();
         const message = {
           id: id(),
-          author: cleanText(input.author, '匿名访客').slice(0, 40),
+          author: cleanText(input.author).slice(0, 40) || '匿名访客',
           content: cleanText(input.content).slice(0, 1000),
           reply: '',
           createdAt: timestamp,
@@ -1126,25 +1170,17 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
     },
 
     async recordVisit(input) {
-      return enqueueWrite(async () => {
-        const ip = cleanText(input.ip, 'unknown');
-        const location = locationForIp(ip);
-        const visit = {
-          id: id(),
-          ip,
-          country: cleanText(input.country, location.country),
-          province: cleanText(input.province, location.province),
-          path: cleanText(input.path, '/'),
-          method: cleanText(input.method, 'GET'),
-          statusCode: Number(input.statusCode || 0),
-          userAgent: cleanText(input.userAgent).slice(0, 300),
-          createdAt: now()
-        };
-        data.visits.push(visit);
+      return (await api.recordVisits([input]))[0];
+    },
+
+    async recordVisits(inputs) {
+      return enqueueWrite(() => {
+        const visits = inputs.map(createVisit);
+        data.visits.push(...visits);
         if (data.visits.length > MAX_VISITS) {
           data.visits = data.visits.slice(-MAX_VISITS);
         }
-        return visit;
+        return visits;
       });
     },
 

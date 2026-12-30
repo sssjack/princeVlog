@@ -1,21 +1,8 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronUp, X } from 'lucide-react';
-import { YEAR_CHRONICLE } from './yearChronicle.js';
+import { YEAR_CAPTIONS, YEAR_CHRONICLE } from './yearChronicle.js';
 import lighthouse from '../assets/time-voyage.webp';
 import './timeVoyage.css';
-
-// Short captions leave room for the horizon. The expanded text lives in YEAR_CHRONICLE.
-const CAPTIONS = {
-  2018: ['二十岁的第一台电脑', '那年，我换了四份工作，买下一台二手 ThinkPad。'],
-  2019: ['第一次南下', '有人问我为什么不去南方。后来，我去了深圳。'],
-  2020: ['回威海，自己创业', '八月，我告别深圳，回到威海租了一间办公室。'],
-  2021: ['只剩九百元的春天', '退掉办公室后，我每天去书店学六个小时编程。'],
-  2022: ['第三次去深圳', '这一回，我成了程序员，也搭起了第一个个人网站。'],
-  2023: ['最后一科', '三次去湖南考英语。十二月，我终于考完了自考最后一科。'],
-  2024: ['雨夜登黄山', '这一年拿到了本科毕业证，冒雨爬了黄山，也离开了深圳。'],
-  2025: ['五年，终于破晓', '拿到工学学士学位的这一年，我开着自己的车去了济南。'],
-  2026: ['未完的航行日志', '这一年的故事，还在发生。'],
-};
 
 function YearDial({ keys, index, onSelect }) {
   return (
@@ -57,7 +44,7 @@ function TimeVoyage({ years, initialYear, onClose, onTravelYear, onViewTimeline 
   const index = keys.indexOf(year);
   const archive = archives.get(year);
   const meta = YEAR_CHRONICLE[year];
-  const [title, caption] = CAPTIONS[year] || [archive?.theme || '年度档案', '翻开这一年的记录。'];
+  const [title, caption] = YEAR_CAPTIONS[year] || [archive?.theme || '年度档案', '翻开这一年的记录。'];
   const canTravel = Boolean(archive && onTravelYear);
   const stats = [
     [archive?.articleCount ?? archive?.articles?.length, '篇文章'],

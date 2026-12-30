@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronUp, Compass, Lock, Map } from 'lucide-react';
 import { ISLAND_ZONES, getZoneById } from './config.js';
 
@@ -10,6 +10,31 @@ const MINI_PINS = {
   bazaar: { x: 47, y: 64 },
   mist: { x: 20, y: 39 },
 };
+
+export function ZoneShortcuts({ isHome, activeZoneId, unlocked, onSelectZone }) {
+  return (
+    <div className="mini-map-zone-list">
+      {ISLAND_ZONES.map((z) => {
+        const locked = z.id === 'mist' && !unlocked;
+        const isActive = activeZoneId === z.id;
+        return (
+          <button
+            key={z.id}
+            type="button"
+            className={`mini-map-zone-btn ${isActive ? 'is-active' : ''} ${locked ? 'is-locked' : ''}`}
+            style={{ '--zone-accent': z.accent }}
+            aria-label={`${isHome ? '定位到' : '前往'}${z.name}`}
+            onClick={() => onSelectZone(z)}
+          >
+            <i aria-hidden="true" />
+            <span>{z.name}</span>
+            {locked ? <Lock size={11} /> : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 /**
  * Lightweight floating bottom-left mini island map shown when leaving the
@@ -26,6 +51,30 @@ export function MiniIslandMap({
 }) {
   const [expanded, setExpanded] = useState(false);
 
+  const wrapper = useRef(null);
+  const trigger = useRef(null);
+  useEffect(() => {
+    if (!visible) setExpanded(false);
+    if (!visible || !expanded) return;
+    const dismiss = event => {
+      if (!wrapper.current?.contains(event.target)) setExpanded(false);
+    };
+    const onKey = event => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      setExpanded(false);
+      trigger.current?.focus();
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    document.addEventListener('keydown', onKey);
+    wrapper.current?.querySelector('.mini-map-zone-btn')?.focus({ preventScroll: true });
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [visible, expanded]);
+
   if (!visible) return null;
   const activeZone = getZoneById(activeZoneId);
 
@@ -35,33 +84,15 @@ export function MiniIslandMap({
   }
 
   return (
-    <aside className={`mini-island-map ${expanded ? 'is-expanded' : ''}`} aria-label="迷你人生群岛导航">
+    <aside ref={wrapper} className={`mini-island-map ${expanded ? 'is-expanded' : ''}`} aria-label="迷你人生群岛导航">
       {expanded ? (
         <div className="mini-map-popover" role="region" aria-label="六大展区快速切换">
           <div className="mini-map-pop-head">
             <span><Compass size={13} /> 展区坐标</span>
             <small>{isHome ? '点击定位' : '点击前往'}</small>
           </div>
-          <div className="mini-map-zone-list">
-            {ISLAND_ZONES.map((z) => {
-              const locked = z.id === 'mist' && !unlocked;
-              const isActive = activeZoneId === z.id;
-              return (
-                <button
-                  key={z.id}
-                  type="button"
-                  className={`mini-map-zone-btn ${isActive ? 'is-active' : ''} ${locked ? 'is-locked' : ''}`}
-                  style={{ '--zone-accent': z.accent }}
-                  aria-label={`${isHome ? '定位到' : '前往'}${z.name}`}
-                  onClick={() => handleZoneClick(z)}
-                >
-                  <i aria-hidden="true" />
-                  <span>{z.name}</span>
-                  {locked ? <Lock size={11} /> : null}
-                </button>
-              );
-            })}
-          </div>
+          <ZoneShortcuts isHome={isHome} activeZoneId={activeZoneId}
+            unlocked={unlocked} onSelectZone={handleZoneClick} />
         </div>
       ) : null}
 
@@ -74,7 +105,7 @@ export function MiniIslandMap({
             onOpenFullMap?.();
           }}
           aria-label="打开完整人生群岛地图"
-          title={isHome ? '回到顶部完整 3D 岛屿' : '返回首页完整 3D 岛屿'}
+          title="探索完整 3D 群岛"
         >
           <svg viewBox="0 0 130 88" className="mini-map-svg" aria-hidden="true">
             {/* Mist islet */}
@@ -110,7 +141,7 @@ export function MiniIslandMap({
           </svg>
           <span className="mini-map-copy">
             <small><Map size={11} /> {activeZone ? activeZone.name : '人生群岛'}</small>
-            <strong>{isHome ? '回到全景岛' : '返回 3D 岛'}</strong>
+            <strong>逛 3D 群岛</strong>
           </span>
         </button>
 
@@ -118,8 +149,9 @@ export function MiniIslandMap({
           type="button"
           className={`mini-map-toggle-btn ${expanded ? 'is-open' : ''}`}
           onClick={() => setExpanded((v) => !v)}
+          ref={trigger}
           aria-expanded={expanded}
-          aria-label="展开迷你岛屿展区列表"
+          aria-label={expanded ? '收起迷你岛屿展区列表' : '展开迷你岛屿展区列表'}
           title="展开或收起展区列表"
         >
           <ChevronUp size={15} />

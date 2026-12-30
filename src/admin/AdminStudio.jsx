@@ -48,34 +48,13 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
-import {
-  ArticleOptions,
-  DraftKeeper,
-  RevisionHistory,
-  VisibilitySelect,
-  discardWorkingCopy,
-} from '../features.jsx';
+import { ArticleOptions, RevisionHistory, VisibilitySelect } from './LibraryEditor.jsx';
+import { DraftKeeper, discardWorkingCopy } from './DraftKeeper.jsx';
+export { AdminLibrary } from './LibraryEditor.jsx';
+import './editor.css';
 import { RADIO_BROADCASTS } from '../island/config.js';
 
-const BASE_PATH = (import.meta.env.BASE_URL || '/princevlog/').replace(/\/$/, '');
-const API_BASE = `${BASE_PATH}/api`;
-
-async function studioApi(endpoint, options = {}) {
-  const isFormData = options.body instanceof FormData;
-  const response = await fetch(`${API_BASE}${endpoint}`, {
-    credentials: 'include',
-    ...options,
-    headers: {
-      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
-      ...(options.headers || {}),
-    },
-    body: isFormData || !options.body ? options.body : JSON.stringify(options.body),
-  });
-  const text = await response.text();
-  const payload = text ? JSON.parse(text) : {};
-  if (!response.ok) throw new Error(payload.error || '请求失败');
-  return payload;
-}
+import { BASE as BASE_PATH, request as studioApi, useModalFocus } from '../site.js';
 
 function formatBytes(bytes = 0) {
   const n = Number(bytes || 0);
@@ -147,20 +126,13 @@ export function StudioToastStack({ toasts, onDismiss }) {
 }
 
 export function ConfirmDialog({ open, title, message, confirmText = '确认删除', danger = true, onConfirm, onCancel }) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e) => {
-      if (e.key === 'Escape') onCancel?.();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onCancel]);
-
+  const dialogRef = useModalFocus(open, onCancel, '.admin-secondary-button');
   if (!open) return null;
   return (
     <div className="admin-modal-backdrop" onMouseDown={onCancel}>
       <div
         className="admin-modal studio-confirm-modal"
+        ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -267,8 +239,10 @@ export function DashboardOverview({
     try {
       const res = await studioApi('/admin/analytics');
       setAnalytics(res.analytics);
+      return true;
     } catch (e) {
       setError(e.message);
+      return false;
     } finally {
       setLoading(false);
     }
@@ -279,15 +253,15 @@ export function DashboardOverview({
   }, [loadAnalytics]);
 
   async function triggerBackfill() {
-    setBusyAi('reviews');
+    setBusyAi('astra');
     try {
-      const res = await studioApi('/admin/articles/ai-reviews/backfill', { method: 'POST' });
+      const res = await studioApi('/admin/articles/astra-reviews/backfill', { method: 'POST' });
       if (!res.configured) {
-        notify('服务端尚未配置 APIYI_LLM_API_KEY，无法生成 AI 评注', 'error');
+        notify('Astra 回信未启用，请检查服务端配置', 'error');
       } else if (res.queued === 0) {
-        notify('所有公开文章均已有最新 AI 评注，无需补齐', 'success');
+        notify(`暂无需要补齐的 Astra 回信`, 'success');
       } else {
-        notify(`已将 ${res.queued} 篇文章加入 AI 评注队列，将在后台自动生成`, 'success');
+        notify(`已将 ${res.queued} 篇公开文章加入 Astra 回信队列`, 'success');
       }
       onRefreshOverview?.();
     } catch (e) {
@@ -320,12 +294,15 @@ export function DashboardOverview({
   }, [analytics, visitQuery]);
 
   if (loading && !analytics) return <div className="state-view"><div className="loader" /><p>正在汇总馆藏与访问数据</p></div>;
-  if (error && !analytics) return <div className="state-view error"><p>{error}</p></div>;
+  if (error && !analytics) return <div className="state-view error" role="alert">
+    <p>{error}</p><button className="studio-chip-btn" type="button" onClick={loadAnalytics}>重新加载</button>
+  </div>;
 
   const unrepliedTotal = (overview?.badges?.unrepliedComments || 0) + (overview?.badges?.unrepliedMessages || 0);
   const draftCount = overview?.badges?.draftArticles || 0;
-  const aiStats = overview?.aiReviewStats || { ready: 0, pending: 0, failed: 0, totalPublic: 0 };
-  const aiPct = aiStats.totalPublic ? Math.round((aiStats.ready / aiStats.totalPublic) * 100) : 100;
+  const { astraReady = 0, astraEligible = 0 } = overview?.aiReviewStats || {};
+  const missingLetters = Math.max(0, astraEligible - astraReady);
+  const aiPct = astraEligible ? Math.round((astraReady / astraEligible) * 100) : 0;
 
   const cards = [
     { label: '累计请求量', value: analytics.totalRequests, sub: `今日新增 ${analytics.todayRequests}` },
@@ -357,10 +334,10 @@ export function DashboardOverview({
             <FileText size={14} />
             {draftCount > 0 ? `${draftCount} 篇草稿待完善` : '无积压文章草稿'}
           </button>
-          {(aiStats.pending > 0 || aiStats.failed > 0) ? (
-            <button type="button" className="studio-todo-chip is-alert" onClick={triggerBackfill} disabled={Boolean(busyAi)}>
+          {overview?.ai?.astraEnabled && missingLetters > 0 ? (
+            <button type="button" className="studio-todo-chip is-alert" onClick={triggerBackfill} disabled={!overview?.ai?.configured || Boolean(busyAi)}>
               <Sparkles size={14} />
-              {aiStats.pending + aiStats.failed} 篇文章待 AI 评注
+              {missingLetters} 篇文章待 Astra 回信
             </button>
           ) : null}
         </div>
@@ -377,13 +354,14 @@ export function DashboardOverview({
           <button
             type="button"
             className="studio-chip-btn"
-            onClick={() => {
-              loadAnalytics();
-              onRefreshOverview?.();
-              notify('仪表盘数据已刷新', 'info');
+            disabled={loading}
+            onClick={async () => {
+              const [activity, stats] = await Promise.all([loadAnalytics(), onRefreshOverview?.()]);
+              if (activity && stats !== false) notify('仪表盘数据已刷新', 'info');
+              else notify('部分数据未能刷新，请稍后重试。', 'error');
             }}
           >
-            <RefreshCw size={14} /> 刷新
+            <RefreshCw size={14} /> {loading ? '刷新中…' : '刷新'}
           </button>
         </div>
       </div>
@@ -400,7 +378,7 @@ export function DashboardOverview({
       </div>
 
       {/* AI Curator Engine Health Bar */}
-      <div className="studio-ai-panel">
+      <div className="studio-ai-panel" data-configured={Boolean(overview?.ai?.configured)}>
         <div className="studio-ai-head">
           <div className="studio-ai-icon"><Bot size={20} /></div>
           <div>
@@ -414,23 +392,23 @@ export function DashboardOverview({
             </small>
           </div>
         </div>
-        <div className="studio-ai-meter">
+        {overview?.ai?.configured && <><div className="studio-ai-meter">
           <div className="studio-ai-meter-top">
-            <span>公开文章 AI 评注覆盖率</span>
-            <strong>{aiStats.ready} / {aiStats.totalPublic} ({aiPct}%)</strong>
+            <span>{overview.ai.astraEnabled ? '公开文章 · Astra 回信覆盖率' : 'Astra 自动回信已停用'}</span>
+            <strong>{astraReady} / {astraEligible} ({aiPct}%)</strong>
           </div>
           <div className="studio-progress-bar">
             <i style={{ width: `${aiPct}%` }} />
           </div>
         </div>
         <div className="studio-ai-actions">
-          <button type="button" className="studio-chip-btn" disabled={Boolean(busyAi)} onClick={triggerBackfill}>
-            <Wand2 size={14} /> {busyAi === 'reviews' ? '排队中…' : '补齐文章评注'}
+          <button type="button" className="studio-chip-btn" disabled={!overview.ai.astraEnabled || Boolean(busyAi) || !missingLetters} onClick={triggerBackfill}>
+            <Sparkles size={14} /> {busyAi === 'astra' ? '排队中…' : missingLetters ? '补齐 Astra 回信' : '回信已齐'}
           </button>
-          <button type="button" className="studio-chip-btn" disabled={Boolean(busyAi)} onClick={triggerTimelineRefresh}>
+          <button type="button" className="studio-chip-btn" disabled={!overview?.ai?.configured || Boolean(busyAi)} onClick={triggerTimelineRefresh}>
             <RefreshCw size={14} /> {busyAi === 'timeline' ? '触发中…' : '重算年度洞察'}
           </button>
-        </div>
+        </div></>}
       </div>
 
       {/* Visualizations */}
@@ -476,6 +454,7 @@ export function DashboardOverview({
 /* ── 02. Articles Editorial Workbench ── */
 
 export function ArticlesWorkbench({
+  aiConfigured,
   initialIntent,
   onClearIntent,
   onChanged,
@@ -492,7 +471,7 @@ export function ArticlesWorkbench({
     coverUrl: '',
     categoryId: '',
     excerpt: '',
-    content: '# 标题\n\n正文内容',
+    content: '',
     recommended: false,
     status: 'draft',
     visibility: 'private',
@@ -512,13 +491,34 @@ export function ArticlesWorkbench({
   const [form, setForm] = useState(empty);
   const [editingId, setEditingId] = useState('');
   const [modalMode, setModalMode] = useState('');
-  const [editorView, setEditorView] = useState('split'); // write | split | preview
+  const [editorView, setEditorView] = useState('write');
+  const [panel, setPanel] = useState('write');
+  const [closing, setClosing] = useState(false);
+  const [failedClose, setFailedClose] = useState(false);
+  const formRef = useRef(null);
+  const draftRef = useRef(null);
+  const inlineFile = useRef(null);
+  const coverFile = useRef(null);
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [uploadingInline, setUploadingInline] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const textareaRef = useRef(null);
+  const busy = saving || uploadingInline || uploadingCover || closing;
+  const published = form.status === 'published';
+  const publicArticle = published && form.visibility === 'public';
+  const visibilityLabel = publicArticle ? '公开发布' : published ? '仅自己可见' : '草稿 · 仅自己可见';
+
+  useEffect(() => {
+    if (!modalMode) return;
+    const wide = window.matchMedia('(min-width: 1200px)');
+    const onChange = () => {
+      if (!wide.matches) setEditorView(current => current === 'split' ? 'write' : current);
+    };
+    wide.addEventListener('change', onChange);
+    return () => wide.removeEventListener('change', onChange);
+  }, [modalMode]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -546,10 +546,7 @@ export function ArticlesWorkbench({
     if (initialIntent.statusFilter) setStatusFilter(initialIntent.statusFilter);
     if (initialIntent.categoryFilter) setCategoryFilter(initialIntent.categoryFilter);
     if (initialIntent.openCreate) {
-      setForm(empty);
-      setEditingId('');
-      setSaveError('');
-      setModalMode('create');
+      openCreate();
     }
     onClearIntent?.();
   }, [initialIntent, onClearIntent]);
@@ -566,14 +563,38 @@ export function ArticlesWorkbench({
     });
   }, [articles, search, statusFilter, visibilityFilter, categoryFilter, onlyRecommended]);
 
+  async function requestClose() {
+    if (busy) return;
+    setClosing(true);
+    try {
+      await draftRef.current?.flush();
+      closeModal();
+    } catch {
+      setFailedClose(true);
+      setSaveError('工作副本未能保存。请检查网络后重试，或继续编辑。');
+    } finally {
+      setClosing(false);
+    }
+  }
+
   function closeModal() {
+    setFailedClose(false);
     setModalMode('');
     setEditingId('');
     setSaveError('');
     setForm(empty);
+    window.requestAnimationFrame(() => {
+      if (document.activeElement === document.body) document.getElementById('article-create')?.focus({ preventScroll: true });
+    });
+  }
+
+  function resetView() {
+    setPanel('write');
+    setEditorView(window.matchMedia('(min-width: 1200px)').matches ? 'split' : 'write');
   }
 
   function openCreate() {
+    resetView();
     setForm(empty);
     setEditingId('');
     setSaveError('');
@@ -581,6 +602,7 @@ export function ArticlesWorkbench({
   }
 
   function openEdit(article) {
+    resetView();
     setForm({
       ...empty,
       ...article,
@@ -593,42 +615,81 @@ export function ArticlesWorkbench({
     setModalMode('edit');
   }
 
-  const doSave = useCallback(async (event) => {
-    event?.preventDefault?.();
-    if (saving) return;
+  function focusField(name, fieldPanel) {
+    setPanel(fieldPanel);
+    if (name === 'content' && editorView === 'preview') setEditorView('write');
+    window.requestAnimationFrame(() => formRef.current?.elements.namedItem(name)?.focus());
+  }
+
+  async function doSave(event) {
+    event.preventDefault();
+    if (busy) return;
+    if (!form.title.trim()) {
+      setSaveError('请填写文章标题。');
+      focusField('title', 'write');
+      return;
+    }
+    if (published && !form.content.trim()) {
+      setSaveError('请先填写正文，也可以先保存草稿。');
+      focusField('content', 'write');
+      return;
+    }
+    if (form.year && (!Number.isInteger(Number(form.year)) || form.year < 1900 || form.year > 2099)) {
+      setSaveError('归档年份须在 1900 到 2099 年之间。');
+      focusField('year', 'settings');
+      return;
+    }
     setSaving(true);
     setSaveError('');
+    setFailedClose(false);
     try {
       await studioApi(editingId ? `/admin/articles/${editingId}` : '/admin/articles', {
         method: editingId ? 'PUT' : 'POST',
-        body: form,
+        body: { ...form, title: form.title.trim() },
       });
-      await discardWorkingCopy(`article-${editingId || 'new'}`);
-      notify(editingId ? '文章修改已保存' : '新文章已创建', 'success');
-      closeModal();
-      await loadData();
-      onChanged?.();
-    } catch (e) {
-      setSaveError(e.message);
-    } finally {
+    } catch (error) {
+      if (/slug already exists|链接已存在/i.test(error.message)) {
+        setSaveError('文章链接已被占用，请在发布设置中更换链接。');
+        focusField('slug', 'settings');
+      } else {
+        setSaveError(error.message);
+      }
       setSaving(false);
+      return;
     }
-  }, [editingId, form, loadData, notify, onChanged, saving]);
+    // The article is already durable. A cleanup failure must not present a
+    // second create action, which would create a duplicate.
+    try {
+      await discardWorkingCopy(`article-${editingId || 'new'}`);
+      notify(publicArticle ? '文章已公开发布' : published ? '已保存，仅自己可见' : '草稿已保存', 'success');
+    } catch {
+      notify('文章已保存，但旧工作副本未清除。', 'info');
+    }
+    setSaving(false);
+    closeModal();
+    await loadData();
+    onChanged?.();
+  }
 
-  // Ctrl+S / Cmd+S shortcut inside modal
   useEffect(() => {
-    if (!modalMode) return undefined;
-    const onKey = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        doSave();
+    if (!modalMode) return;
+    const onKey = event => {
+      if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        if (!event.repeat) formRef.current?.requestSubmit();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [modalMode, doSave]);
+  }, [modalMode]);
 
   async function handleQuickToggle(article, patch, successText) {
+    const next = { ...article, ...patch };
+    if (next.visibility === 'public' && next.status === 'published' && !next.content?.trim()) {
+      notify('正文为空，请先编辑文章再公开发布。', 'error');
+      return;
+    }
     try {
       await studioApi(`/admin/articles/${article.id}/quick`, {
         method: 'PATCH',
@@ -643,9 +704,10 @@ export function ArticlesWorkbench({
   }
 
   async function handleRegenerateAi(article) {
+    if (article.astraReview?.status === 'ready' && !window.confirm('重新生成成功后将替换这封回信。继续吗？')) return;
     try {
-      await studioApi(`/admin/articles/${article.id}/ai-review`, { method: 'POST' });
-      notify(`《${article.title}》已加入 AI 评注队列`, 'success');
+      const result = await studioApi(`/admin/articles/${article.id}/astra-review`, { method: 'POST' });
+      notify(result.queued ? `《${article.title}》已加入 Astra 回信队列` : '这篇文章已在回信队列中', 'success');
       await loadData();
       onChanged?.();
     } catch (e) {
@@ -684,11 +746,12 @@ export function ArticlesWorkbench({
 
   function insertMarkdown(before, after = '', placeholder = '') {
     const el = textareaRef.current;
-    const value = form.content || '';
     if (!el) {
-      setForm((cur) => ({ ...cur, content: `${value}\n${before}${placeholder}${after}` }));
+      setForm(cur => ({ ...cur, content: `${cur.content || ''}\n${before}${placeholder}${after}` }));
       return;
     }
+    // An image upload may finish after the author has typed more text.
+    const value = el.value;
     const start = el.selectionStart ?? value.length;
     const end = el.selectionEnd ?? value.length;
     const selected = value.slice(start, end) || placeholder;
@@ -696,8 +759,9 @@ export function ArticlesWorkbench({
     setForm((cur) => ({ ...cur, content: next }));
     window.requestAnimationFrame(() => {
       el.focus();
-      const pos = start + before.length + selected.length + after.length;
-      el.setSelectionRange(pos, pos);
+      const pos = start + before.length;
+      if (start === end && placeholder) el.setSelectionRange(pos, pos + placeholder.length);
+      else el.setSelectionRange(pos + selected.length + after.length, pos + selected.length + after.length);
     });
   }
 
@@ -707,7 +771,8 @@ export function ArticlesWorkbench({
     setUploadingInline(true);
     try {
       const url = await uploadImageFile(file);
-      insertMarkdown(`![${titleFromFile(file.name)}](${url})`, '', '');
+      const alt = titleFromFile(file.name).replace(/[\[\]]/g, '');
+      insertMarkdown(`![${alt}](${url})`);
       notify('正文图片已上传并插入光标处', 'success');
     } catch (err) {
       notify(err.message, 'error');
@@ -719,11 +784,11 @@ export function ArticlesWorkbench({
 
   const previewHtml = useMemo(() => {
     if (editorView === 'write' || !modalMode) return '';
-    return DOMPurify.sanitize(marked.parse(String(form.content || ''), { breaks: true }));
+    return DOMPurify.sanitize(marked.parse(String(form.content || '')));
   }, [editorView, form.content, modalMode]);
 
   const charCount = String(form.content || '').replace(/\s+/g, '').length;
-  const readMinutes = Math.max(1, Math.ceil(charCount / 450));
+  const readMinutes = Math.ceil(charCount / 450);
 
   if (loading && !articles.length) return <div className="state-view"><div className="loader" /><p>正在加载文章列表</p></div>;
   if (error) return <div className="state-view error"><p>{error}</p></div>;
@@ -731,19 +796,19 @@ export function ArticlesWorkbench({
   const hasFilter = search || statusFilter !== 'all' || visibilityFilter !== 'all' || categoryFilter !== 'all' || onlyRecommended;
 
   return (
-    <AdminSection title="文章管理" subtitle="支持搜索筛选、行内一键状态切换、分屏 Markdown 实时预览与单篇 AI 评注重算。">
+    <AdminSection title="文章管理" subtitle="管理文章与草稿。访客只能看到已发布且公开的文章。">
       <AdminToolbar meta={`显示 ${filtered.length} / ${articles.length} 篇文章`}>
-        <IconButton icon={Plus} onClick={openCreate}>新增文章</IconButton>
+        <IconButton id="article-create" icon={Plus} onClick={openCreate}>新增文章</IconButton>
       </AdminToolbar>
 
       {/* Search & Multi-filter Bar */}
-      <div className="studio-filter-bar">
+      <div className="studio-filter-bar studio-article-filters">
         <div className="studio-search-box">
           <Search size={15} />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="搜索文章标题、小标题、Slug 或分类…"
+            type="search" aria-label="搜索后台文章" placeholder="搜索标题、链接或分类…"
           />
         </div>
         <select aria-label="按发布状态筛选" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
@@ -766,6 +831,7 @@ export function ArticlesWorkbench({
         <button
           type="button"
           className={`studio-chip-btn ${onlyRecommended ? 'is-primary' : ''}`}
+          aria-pressed={onlyRecommended}
           onClick={() => setOnlyRecommended((v) => !v)}
         >
           <Star size={13} /> 仅看推荐
@@ -792,7 +858,6 @@ export function ArticlesWorkbench({
         {filtered.map((article) => {
           const isPub = article.status === 'published';
           const isPublicVis = article.visibility !== 'private';
-          const aiStatus = article.aiReview?.status || 'pending';
           const words = String(article.content || '').replace(/\s+/g, '').length;
           return (
             <div className="admin-row studio-article-row" key={article.id}>
@@ -818,13 +883,11 @@ export function ArticlesWorkbench({
                   </span>
                   {article.recommended ? <span className="studio-badge is-rec"><Star size={11} /> 推荐</span> : null}
                   <span className="studio-badge">{words.toLocaleString()} 字 · {article.viewCount || 0} 阅读</span>
-                  <span
-                    className={`studio-badge ${aiStatus === 'ready' ? 'is-pub' : aiStatus === 'failed' ? 'is-private' : 'is-draft'}`}
-                    title={article.aiReview?.error || ''}
-                  >
-                    <Sparkles size={11} />
-                    {aiStatus === 'ready' ? '已评注' : aiStatus === 'failed' ? '评注失败' : '待评注'}
-                  </span>
+                  {isPub && isPublicVis && words > 0 && (aiConfigured || article.astraReview) && (
+                    <span className={`studio-badge ${article.astraReview?.status === 'ready' ? 'is-pub' : 'is-draft'}`}>
+                      {article.astraReview?.status === 'ready' ? 'Astra 已回信' : article.astraReview?.status === 'failed' ? 'Astra 回信失败' : '待回信'}
+                    </span>
+                  )}
                 </div>
               </div>
               <div className="studio-row-actions">
@@ -855,17 +918,18 @@ export function ArticlesWorkbench({
                 </button>
                 <button
                   type="button"
-                  className={`studio-icon-btn ${isPub ? 'is-teal' : ''}`}
-                  title={isPub ? '转为草稿' : '立即发布'}
+                  className={`studio-icon-btn studio-status-btn ${isPub ? 'is-teal' : ''}`}
+                  aria-label={isPub ? '转为草稿' : isPublicVis ? '公开发布文章' : '发布为私密文章'}
+                  title={isPub ? '转为草稿' : isPublicVis ? '公开发布文章' : '发布为私密文章'}
                   onClick={() =>
                     handleQuickToggle(
                       article,
                       { status: isPub ? 'draft' : 'published' },
-                      isPub ? '已转为草稿' : '文章已发布'
+                      isPub ? '已转为草稿' : isPublicVis ? '文章已公开发布' : '已发布，仅自己可见'
                     )
                   }
                 >
-                  {isPub ? '已发' : '草稿'}
+                  {isPub ? '转草稿' : '发布'}
                 </button>
                 <button
                   type="button"
@@ -881,11 +945,12 @@ export function ArticlesWorkbench({
                 >
                   {isPublicVis ? <Eye size={14} /> : <EyeOff size={14} />}
                 </button>
-                {isPub && isPublicVis ? (
+                {isPub && isPublicVis && words > 0 && aiConfigured ? (
                   <button
                     type="button"
                     className="studio-icon-btn"
-                    title="重新生成 AI 评注"
+                    title="生成 Astra 回信"
+                    aria-label={`为《${article.title}》生成 Astra 回信`}
                     onClick={() => handleRegenerateAi(article)}
                   >
                     <Wand2 size={14} />
@@ -906,193 +971,169 @@ export function ArticlesWorkbench({
         ) : null}
       </div>
 
-      {/* Rich Article Editor Modal */}
       <AdminModal
         open={Boolean(modalMode)}
         title={editingId ? '编辑文章' : '新增文章'}
-        subtitle="支持自动保存工作副本、分屏 Markdown 预览与 Ctrl+S 快捷保存。"
-        size="xl"
-        onClose={closeModal}
+        size="xl article-composer"
+        onClose={requestClose}
+        busy={busy}
       >
-        <form className="admin-form admin-modal-form" onSubmit={doSave}>
-          <DraftKeeper key={editingId || 'new'} draftKey={`article-${editingId || 'new'}`} form={form} onRestore={setForm} />
-          {saveError ? <div role="alert" className="studio-error-banner">{saveError}</div> : null}
-          <RevisionHistory articleId={editingId} onRestore={(revision) => setForm({ ...empty, ...revision })} />
-
-          <div className="studio-form-grid">
-            <div className="studio-field is-full">
-              <span>文章标题 *</span>
-              <input
-                value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
-                placeholder="输入一个清晰动人的标题"
-                required
-              />
+        <form className="admin-form admin-modal-form composer-form" ref={formRef} onSubmit={doSave}
+          noValidate aria-busy={busy} onChange={() => { setSaveError(''); setFailedClose(false); }}>
+          <div className="composer-switch" role="group" aria-label="文章编辑区域">
+            <button type="button" onClick={() => { setPanel('write'); setEditorView('write'); }}
+              aria-pressed={panel === 'write' && editorView !== 'preview'} aria-controls="composer-writing">
+              <Edit3 size={15} /> 写作
+            </button>
+            <button type="button" onClick={() => { setPanel('write'); setEditorView('preview'); }}
+              aria-pressed={panel === 'write' && editorView === 'preview'} aria-controls="composer-writing">
+              <Eye size={15} /> 预览
+            </button>
+            <button type="button" onClick={() => setPanel('settings')} aria-pressed={panel === 'settings'} aria-controls="composer-settings">
+              <Settings size={15} /> 发布设置
+            </button>
+          </div>
+          <div className="composer-workspace" data-panel={panel} inert={saving || closing}>
+            <div className="composer-writing" id="composer-writing">
+              <DraftKeeper key={editingId || 'new'} ref={draftRef} draftKey={`article-${editingId || 'new'}`}
+                form={form} onRestore={draft => setForm({ ...empty, ...draft })} />
+              <input className="composer-title" name="title" aria-label="文章标题" placeholder="输入文章标题" required
+                value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} />
+                <div className="studio-md-shell">
+                  <div className="studio-md-bar">
+                    <div className="studio-md-tools" role="group" aria-label="正文格式" hidden={editorView === 'preview'}>
+                      <button type="button" onClick={() => insertMarkdown('\n## ', '', '二级标题')}>H2</button>
+                      <button type="button" onClick={() => insertMarkdown('\n### ', '', '三级标题')}>H3</button>
+                      <button type="button" onClick={() => insertMarkdown('**', '**', '加粗文字')}>加粗</button>
+                      <button type="button" onClick={() => insertMarkdown('*', '*', '斜体')}>斜体</button>
+                      <button type="button" onClick={() => insertMarkdown('\n> ', '', '引用内容')}>引用</button>
+                      <button type="button" onClick={() => insertMarkdown('\n- ', '', '列表项')}>列表</button>
+                      <button type="button" onClick={() => insertMarkdown('\n```\n', '\n```\n', '代码片段')}>代码</button>
+                      <button type="button" onClick={() => insertMarkdown('[', '](https://)', '链接文字')}>链接</button>
+                      <button type="button" disabled={uploadingInline} onClick={() => inlineFile.current?.click()}>
+                        <ImagePlus size={15} /> {uploadingInline ? '上传中…' : '插图'}
+                      </button>
+                      <input type="file" ref={inlineFile} accept="image/*" aria-label="插入正文图片" hidden onChange={handleInlineImage} />
+                    </div>
+                    <div className="studio-md-modes" role="group" aria-label="编辑器视图模式">
+                      <button type="button" aria-pressed={editorView === 'write'} className={editorView === 'write' ? 'active' : ''} onClick={() => setEditorView('write')}>
+                        写作
+                      </button>
+                      <button type="button" aria-pressed={editorView === 'split'} className={editorView === 'split' ? 'active' : ''} onClick={() => setEditorView('split')}>
+                        <Columns2 size={12} /> 双栏
+                      </button>
+                      <button type="button" aria-pressed={editorView === 'preview'} className={editorView === 'preview' ? 'active' : ''} onClick={() => setEditorView('preview')}>
+                        <Eye size={12} /> 预览
+                      </button>
+                    </div>
+                  </div>
+                  <div className={`studio-md-panes ${editorView === 'split' ? 'is-split' : ''}`}>
+                    {editorView !== 'preview' ? (
+                      <textarea
+                        ref={textareaRef}
+                        name="content"
+                        aria-label="文章正文"
+                        placeholder="从这里开始写作，支持 Markdown 排版…"
+                        spellCheck={false}
+                        className="markdown-editor"
+                        value={form.content}
+                        onChange={(e) => setForm({ ...form, content: e.target.value })}
+                      />
+                    ) : null}
+                    {editorView !== 'write' ? (
+                      <div
+                        className="studio-md-preview markdown" aria-label="正文预览" tabIndex={0}
+                        dangerouslySetInnerHTML={{ __html: previewHtml || '<p style="color:var(--studio-subtle)">正文预览将实时显示在这里…</p>' }}
+                      />
+                    ) : null}
+                  </div>
+                  <div className="studio-md-foot">
+                    <span>{charCount.toLocaleString()} 字 · {readMinutes ? `约 ${readMinutes} 分钟阅读` : 'Markdown'}</span>
+                    <span>Ctrl / ⌘ + S 保存</span>
+                  </div>
+                </div>
             </div>
-
-            <div className="studio-field">
-              <span>副标题 / 导语</span>
-              <input
-                value={form.subtitle}
-                onChange={(e) => setForm({ ...form, subtitle: e.target.value })}
-                placeholder="可选，展示在标题下方"
-              />
-            </div>
-
-            <div className="studio-field">
-              <span>
-                URL Slug
-                <button
-                  type="button"
-                  style={{ background: 'transparent', border: 0, color: 'var(--studio-accent)', cursor: 'pointer', fontSize: 11.5, fontWeight: 700 }}
-                  onClick={() => setForm((cur) => ({ ...cur, slug: suggestSlug(cur.title) }))}
-                >
-                  根据标题生成
-                </button>
-              </span>
-              <input
-                value={form.slug}
-                onChange={(e) => setForm({ ...form, slug: e.target.value })}
-                placeholder="留空自动生成，如 my-2026-review"
-              />
-            </div>
-
-            <div className="studio-field">
-              <span>所属分类</span>
-              <select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
-                <option value="">未分类</option>
-                {categories.map((category) => (
-                  <option key={category.id} value={category.id}>{category.name}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="studio-field">
-              <span>发布状态与推荐</span>
-              <div className="studio-field-inline">
-                <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} style={{ flex: 1 }}>
-                  <option value="published">已发布</option>
-                  <option value="draft">草稿</option>
-                </select>
-                <label className="studio-chip-btn" style={{ height: 42, margin: 0 }}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(form.recommended)}
-                    onChange={(e) => setForm({ ...form, recommended: e.target.checked })}
-                    style={{ minHeight: 'auto', width: 16, height: 16 }}
-                  />
-                  <span>首页推荐</span>
+            <div className="composer-settings" id="composer-settings">
+              <h3><Settings size={16} /> 发布设置</h3>
+              <div className="composer-options">
+                <label>发布状态
+                  <select value={form.status} onChange={event => setForm({ ...form, status: event.target.value })}>
+                    <option value="draft">草稿</option>
+                    <option value="published">已发布</option>
+                  </select>
+                </label>
+                <ArticleOptions form={form} setForm={setForm} />
+                <label>所属分类
+                  <select value={form.categoryId} onChange={event => setForm({ ...form, categoryId: event.target.value })}>
+                    <option value="">未分类</option>
+                    {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+                  </select>
                 </label>
               </div>
-            </div>
-
-            <div className="studio-field is-full">
-              <ArticleOptions form={form} setForm={setForm} />
-            </div>
-
-            <div className="studio-field is-full">
-              <span>封面图片</span>
-              <div className="studio-field-inline">
-                <input
-                  value={form.coverUrl}
-                  onChange={(e) => setForm({ ...form, coverUrl: e.target.value })}
-                  placeholder="粘贴图片链接或点击右侧上传"
-                />
-                <label className="file-button" style={{ flexShrink: 0 }}>
-                  <Upload size={15} />
-                  {uploadingCover ? '上传中…' : '上传封面'}
-                  <input type="file" accept="image/*" onChange={handleUploadCover} />
-                </label>
-                {form.coverUrl ? (
-                  <button
-                    type="button"
-                    className="studio-chip-btn"
-                    style={{ height: 42 }}
-                    onClick={() => setForm((cur) => ({ ...cur, coverUrl: '' }))}
-                  >
-                    清除
+              <label className="composer-recommend">
+                <input type="checkbox" checked={Boolean(form.recommended)}
+                  onChange={event => setForm({ ...form, recommended: event.target.checked })} />
+                首页推荐
+                {!publicArticle && <small>公开发布后生效</small>}
+              </label>
+              <label>副标题
+                <input value={form.subtitle} placeholder="可选，展示在标题下方"
+                  onChange={event => setForm({ ...form, subtitle: event.target.value })} />
+              </label>
+              <label>文章摘要
+                <textarea rows={2} value={form.excerpt} placeholder="可选，简短介绍文章内容"
+                  onChange={event => setForm({ ...form, excerpt: event.target.value })} />
+              </label>
+              <div className="composer-field">
+                <label htmlFor="article-cover">封面图片</label>
+                <div className="studio-field-inline">
+                  <input id="article-cover" value={form.coverUrl} placeholder="粘贴图片链接" disabled={uploadingCover}
+                    onChange={event => setForm({ ...form, coverUrl: event.target.value })} />
+                  <button type="button" className="studio-chip-btn" disabled={uploadingCover} onClick={() => coverFile.current?.click()}>
+                    <Upload size={15} />{uploadingCover ? '上传中…' : '上传'}
                   </button>
-                ) : null}
-              </div>
-              {form.coverUrl ? (
-                <div className="studio-cover-preview">
-                  <img src={form.coverUrl} alt="封面预览" />
-                  <small style={{ color: 'var(--studio-muted)' }}>封面图已就绪，将用于文章详情与卡片展示。</small>
+                  <input type="file" hidden ref={coverFile} accept="image/*" onChange={handleUploadCover} aria-label="上传封面" />
                 </div>
-              ) : null}
-            </div>
-
-            <div className="studio-field is-full">
-              <span>
-                文章摘要
-                <small>{String(form.excerpt || '').length} 字</small>
-              </span>
-              <input
-                value={form.excerpt}
-                onChange={(e) => setForm({ ...form, excerpt: e.target.value })}
-                placeholder="一句话概括核心内容，用于列表卡片与 AI 检索摘要"
-              />
-            </div>
-
-            {/* Split Markdown Editor */}
-            <div className="studio-field is-full">
-              <span>正文内容（Markdown）</span>
-              <div className="studio-md-shell">
-                <div className="studio-md-bar">
-                  <div className="studio-md-tools">
-                    <button type="button" onClick={() => insertMarkdown('\n## ', '', '二级标题')}>H2</button>
-                    <button type="button" onClick={() => insertMarkdown('\n### ', '', '三级标题')}>H3</button>
-                    <button type="button" onClick={() => insertMarkdown('**', '**', '加粗文字')}>加粗</button>
-                    <button type="button" onClick={() => insertMarkdown('*', '*', '斜体')}>斜体</button>
-                    <button type="button" onClick={() => insertMarkdown('\n> ', '', '引用内容')}>引用</button>
-                    <button type="button" onClick={() => insertMarkdown('\n- ', '', '列表项')}>列表</button>
-                    <button type="button" onClick={() => insertMarkdown('\n```\n', '\n```\n', '代码片段')}>代码</button>
-                    <button type="button" onClick={() => insertMarkdown('[', '](https://)', '链接文字')}>链接</button>
-                    <label title="上传图片并插入正文">
-                      <ImageIcon size={13} />
-                      {uploadingInline ? '上传中…' : '插图'}
-                      <input type="file" accept="image/*" onChange={handleInlineImage} />
-                    </label>
-                  </div>
-                  <div className="studio-md-modes" role="group" aria-label="编辑器视图模式">
-                    <button type="button" className={editorView === 'write' ? 'active' : ''} onClick={() => setEditorView('write')}>
-                      写作
-                    </button>
-                    <button type="button" className={editorView === 'split' ? 'active' : ''} onClick={() => setEditorView('split')}>
-                      <Columns2 size={12} /> 双栏
-                    </button>
-                    <button type="button" className={editorView === 'preview' ? 'active' : ''} onClick={() => setEditorView('preview')}>
-                      <Eye size={12} /> 预览
+                {form.coverUrl && (
+                  <div className="studio-cover-preview">
+                    <img src={form.coverUrl} alt="封面预览" />
+                    <button type="button" className="studio-chip-btn" disabled={uploadingCover} onClick={() => setForm({ ...form, coverUrl: '' })}>
+                      清除封面
                     </button>
                   </div>
-                </div>
-                <div className={`studio-md-panes ${editorView === 'split' ? 'is-split' : ''}`}>
-                  {editorView !== 'preview' ? (
-                    <textarea
-                      ref={textareaRef}
-                      className="markdown-editor"
-                      value={form.content}
-                      onChange={(e) => setForm({ ...form, content: e.target.value })}
-                    />
-                  ) : null}
-                  {editorView !== 'write' ? (
-                    <div
-                      className="studio-md-preview markdown"
-                      dangerouslySetInnerHTML={{ __html: previewHtml || '<p style="color:var(--studio-subtle)">正文预览将实时显示在这里…</p>' }}
-                    />
-                  ) : null}
-                </div>
-                <div className="studio-md-foot">
-                  <span>约 {charCount.toLocaleString()} 字 · 预计阅读 {readMinutes} 分钟</span>
-                  <span>快捷键：Ctrl / ⌘ + S 保存</span>
-                </div>
+                )}
               </div>
+              <div className="composer-field">
+                <div className="composer-slug-label">
+                  <label htmlFor="article-slug">文章链接</label>
+                  <button type="button" disabled={!form.title.trim()} onClick={() => setForm({ ...form, slug: suggestSlug(form.title) })}>根据标题生成</button>
+                </div>
+                <input id="article-slug" name="slug" value={form.slug} placeholder="留空自动生成，如 my-2026-review"
+                  onChange={event => setForm({ ...form, slug: event.target.value })} />
+              </div>
+              <RevisionHistory articleId={editingId} onRestore={revision => {
+                setForm({ ...empty, ...revision });
+                setPanel('write');
+                notify('历史版本已载入编辑器，保存后生效。', 'info');
+              }} />
             </div>
           </div>
-
-          <div className="modal-actions">
-            <button className="admin-secondary-button" type="button" onClick={closeModal}>取消</button>
-            <IconButton icon={Save} disabled={saving}>{saving ? '正在保存…' : editingId ? '保存修改' : '新增文章'}</IconButton>
+          <div className="composer-footer">
+            {saveError && <div role="alert" className="studio-error-banner">
+              {saveError}
+              {failedClose && <button type="button" onClick={closeModal}>放弃未保存的修改并关闭</button>}
+            </div>}
+            <div className="modal-actions">
+              <span className={`composer-visibility${publicArticle ? ' is-public' : ''}`} role="status">
+                {publicArticle ? <Globe size={15} /> : <Lock size={15} />}{visibilityLabel}
+              </span>
+              <button className="admin-secondary-button" type="button" onClick={requestClose} disabled={busy}>
+                {closing ? '关闭中…' : '关闭'}
+              </button>
+              <IconButton icon={Save} type="submit" disabled={busy} aria-keyshortcuts="Control+S Meta+S">
+                {saving ? '正在保存…' : !published ? '保存草稿' : publicArticle ? '公开发布' : '保存文章'}
+              </IconButton>
+            </div>
           </div>
         </form>
       </AdminModal>

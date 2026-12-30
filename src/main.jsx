@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import {
+  Aperture,
   ArrowUp,
   ArrowUpRight,
   BarChart3,
@@ -15,6 +16,7 @@ import {
   Compass,
   Edit3,
   Eye,
+  EyeOff,
   Feather,
   FileText,
   Folder,
@@ -25,6 +27,7 @@ import {
   Layers,
   Lock,
   LogOut,
+  Map as MapIcon,
   Menu,
   MessageCircle,
   MessageSquare,
@@ -49,31 +52,28 @@ import {
 } from 'lucide-react';
 import './styles.css';
 import './public.css';
-import { discardWorkingCopy, HomeExperience, SearchArticles, GalleryExperience, LibraryPage, Cover, ProjectsPreview, ReadingTools, RelatedReading, SiteLink, AdminLibrary, BackupPanel, DraftKeeper, RevisionHistory, ArticleOptions, VisibilitySelect } from './features.jsx';
+import { HomeExperience, SearchArticles, GalleryExperience, LibraryPage, Cover, ProjectsPreview, ReadingTools, RelatedReading, SiteLink } from './features.jsx';
 import './island/island.css';
 import './island/atelier.css';
-import './admin/admin-studio.css';
-import {
-  AlbumsCurator,
-  ArticlesWorkbench,
-  CategoriesStudio,
-  CuratorSettingsCenter,
-  DashboardOverview,
-  EngagementInbox,
-  StudioToastStack,
-  SystemBackupCenter,
-} from './admin/AdminStudio.jsx';
+import { goToRoute, request as api, useDisclosureMenu, useLoad, useModalFocus, useSiteRoute } from './site.js';
+import { prefersReducedMotion } from './motion.js';
 import { createTiltHandlers } from './motion.js';
-import { IslandViewport } from './island/IslandViewport.jsx';
 import { RelicReading, findRelicPassage } from './island/RelicReading.jsx';
 import './island/visitor.css';
 import './island/visitorHeader.css';
+import './admin/admin-studio.css';
+import { YearProjector } from './cinema/YearProjector.jsx';
+import { AstraLetter, useReviewedArticle } from './cinema/AstraLetter.jsx';
+import './cinema/cinema.css';
+import './collection/collection.css';
+import { VisitorNotes } from './collection/VisitorNotes.jsx';
+import { CollectionEmpty, ExhibitHeading, YearStories } from './collection/Collection.jsx';
 import { ZoneTransition } from './island/ZoneTransition.jsx';
 import { TreasureCodexModal, VisitorTicketModal } from './island/TreasureDrawer.jsx';
 import { BazaarPage } from './island/BazaarPage.jsx';
 import { MistVaultPage } from './island/MistVaultPage.jsx';
 import { HiddenRelicButton } from './island/HiddenRelicButton.jsx';
-import { MiniIslandMap } from './island/MiniIslandMap.jsx';
+import { MiniIslandMap, ZoneShortcuts } from './island/MiniIslandMap.jsx';
 import { TimeMachineModal } from './island/TimeMachineModal.jsx';
 import { CommandPalette } from './island/CommandPalette.jsx';
 import { SoundscapeModal } from './island/SoundscapeDock.jsx';
@@ -81,11 +81,25 @@ import { PassportModal, recordZoneStamp } from './island/PassportModal.jsx';
 import { GlobalBackground } from './island/background/GlobalBackground.jsx';
 import { YEAR_CHRONICLE, getCuratedArticle } from './island/yearChronicle.js';
 import { RADIO_BROADCASTS, detectLocalDayPeriod, getZoneByPath, playIslandChime } from './island/config.js';
-import { getOrCreateVisitorTicket, getRelicForArticleSlug, recordArticleRead, useTreasureGame } from './island/treasure.js';
+import { getOrCreateVisitorTicket, getRelicForArticleSlug, getRelicForYear, recordArticleRead, useTreasureGame } from './island/treasure.js';
 import aboutAvatarUrl from './assets/about-avatar.jpg';
 
-const BASE_PATH = (import.meta.env.BASE_URL || '/princevlog/').replace(/\/$/, '');
-const API_BASE = `${BASE_PATH}/api`;
+const IslandViewport = React.lazy(() => import('./island/IslandViewport.jsx')
+  .then(module => ({ default: module.IslandViewport })));
+
+// The studio tools are only needed once a curator signs in.
+const studioSection = name => React.lazy(() => import('./admin/AdminStudio.jsx')
+  .then(module => ({ default: module[name] })));
+const AdminLibrary = studioSection('AdminLibrary');
+const AlbumsCurator = studioSection('AlbumsCurator');
+const ArticlesWorkbench = studioSection('ArticlesWorkbench');
+const CategoriesStudio = studioSection('CategoriesStudio');
+const CuratorSettingsCenter = studioSection('CuratorSettingsCenter');
+const DashboardOverview = studioSection('DashboardOverview');
+const EngagementInbox = studioSection('EngagementInbox');
+const StudioToastStack = studioSection('StudioToastStack');
+const SystemBackupCenter = studioSection('SystemBackupCenter');
+
 const PROFILE_CHAT_UNKNOWN = '这个问题我从 Prince 的文章里没有找到可靠信息，建议你直接问他本人。';
 const suggestedProfileQuestions = [
   'Prince 这几年最大的变化是什么？',
@@ -105,33 +119,6 @@ function readStoredPublicTheme() {
   } catch {
     return PUBLIC_THEMES[0].id;
   }
-}
-
-function routeFromLocation() {
-  const pathname = window.location.pathname.startsWith(BASE_PATH)
-    ? window.location.pathname.slice(BASE_PATH.length)
-    : window.location.pathname;
-  return `${pathname || '/'}${window.location.search || ''}`;
-}
-
-async function api(endpoint, options = {}) {
-  const isFormData = options.body instanceof FormData;
-  const response = await fetch(`${API_BASE}${endpoint}`, {
-    credentials: 'include',
-    ...options,
-    headers: {
-      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
-      ...(options.headers || {})
-    },
-    body: isFormData || !options.body ? options.body : JSON.stringify(options.body)
-  });
-
-  const text = await response.text();
-  const payload = text ? JSON.parse(text) : {};
-  if (!response.ok) {
-    throw new Error(payload.error || '请求失败');
-  }
-  return payload;
 }
 
 function formatDate(value) {
@@ -183,7 +170,7 @@ function extractArticleHeadings(content) {
   try {
     const usedIds = new Map();
     return marked.lexer(content || '')
-      .filter((token) => token.type === 'heading' && token.depth >= 1 && token.depth <= 4)
+      .filter((token) => token.type === 'heading' && token.depth >= 1 && token.depth <= 6)
       .map((token, index) => {
         const title = normalizeHeadingText(
           plainTextFromMarkedTokens(token.tokens) || token.text || `章节 ${index + 1}`
@@ -274,11 +261,12 @@ function Footer({ onSummonMascot }) {
     <footer className="site-footer">
       <div className="footer-inner">
         <div className="footer-brand">
-          <span className="brand-mark">ML</span>
+          <span className="brand-mark"><Aperture size={24} aria-hidden="true" /></span>
           <span>Museum of My Life · 人生群岛</span>
         </div>
         <p>一座持续扩建的私人数字岛屿 · 2018 — {new Date().getFullYear()}</p>
         <nav className="footer-links" aria-label="更多内容">
+          <SiteLink to="/articles?view=letters">Astra 信箱</SiteLink>
           <SiteLink to="/bazaar">不正经集市</SiteLink>
           <SiteLink to="/vault">迷雾收藏岛</SiteLink>
           <SiteLink to="/moments">此刻</SiteLink>
@@ -297,45 +285,71 @@ function Footer({ onSummonMascot }) {
   );
 }
 
-function usePageData(loader, deps = []) {
-  const [state, setState] = useState({ loading: true, error: '', data: null });
+const PAGE_NAMES = {
+  '/': '人生放映厅', '/island': '逛岛', '/articles': '文字档案', '/timeline': '人生时间轴',
+  '/years': '年度档案', '/gallery': '影像档案', '/about': '关于我',
+  '/moments': '此刻', '/projects': '作品', '/trips': '旅行', '/bazaar': '不正经集市', '/vault': '迷雾秘藏',
+};
 
-  useEffect(() => {
-    let alive = true;
-    setState((prev) => ({ ...prev, loading: true, error: '' }));
-    loader()
-      .then((data) => alive && setState({ loading: false, error: '', data }))
-      .catch((error) => alive && setState({ loading: false, error: error.message, data: null }));
-    return () => {
-      alive = false;
-    };
-  }, deps);
+function getEntryId(path, prefix) {
+  if (!path.startsWith(prefix)) return '';
+  try {
+    const id = decodeURIComponent(path.slice(prefix.length));
+    return id.includes('/') ? '' : id;
+  } catch {
+    return '';
+  }
+}
 
-  return state;
+function MissingPage({ title = '没有找到这个展区', description = '地址可能已经变更。可以回到岛上，也可以去看看最近的文章。', retry }) {
+  return (
+    <section className="page-shell collection-page">
+      <CollectionEmpty title={title} description={description}>
+        {retry && <button type="button" onClick={retry}>重新加载</button>}
+        <SiteLink to="/articles">浏览文章</SiteLink>
+        <SiteLink to="/">回到群岛</SiteLink>
+      </CollectionEmpty>
+    </section>
+  );
 }
 
 function Shell({ route, navigate }) {
   const path = route.split('?')[0];
 
-  if (path.startsWith('/admin')) {
-    return <AdminApp navigate={navigate} />;
+  const admin = path === '/admin' || path.startsWith('/admin/');
+  const articleId = getEntryId(path, '/article/');
+  const year = getEntryId(path, '/year/');
+  const trip = getEntryId(path, '/trip/');
+  const name = PAGE_NAMES[path] || (articleId && '阅读') || (year && '年度档案')
+    || (trip && '旅行') || (admin && '策展工作室') || '没有找到页面';
+  useEffect(() => {
+    document.title = `${name} · 人生群岛 | PrinceVlog`;
+  }, [name, path]);
+
+  if (admin) {
+    return (
+      <React.Suspense fallback={<Loading label="正在打开工作室" />}>
+        <AdminApp navigate={navigate} />
+      </React.Suspense>
+    );
   }
 
   return (
     <PublicLayout navigate={navigate} path={path}>
       {(ctx) => (
         <>
-          {path === '/' && <HomePage navigate={navigate} ctx={ctx} />}
-          {path === '/articles' && <SearchArticles key={route} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
+          {(path === '/' || path === '/island') && <HomePage navigate={navigate} ctx={ctx} island={path === '/island'} />}
+          {path === '/articles' && <SearchArticles onOpenTimeMachine={ctx.openTimeMachine} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
           {path === '/timeline' && <TimelinePage navigate={navigate} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} onOpenTimeMachine={ctx.openTimeMachine} />}
-          {path.startsWith('/article/') && <ArticleDetailPage key={route} relicId={new URLSearchParams(route.split('?')[1]).get('relic')} identifier={decodeURIComponent(path.replace('/article/', ''))} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} settings={ctx.settings} />}
-          {path === '/gallery' && <GalleryExperience key={route} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
+          {articleId && <ArticleDetailPage key={route} relicId={new URLSearchParams(route.split('?')[1]).get('relic')} identifier={articleId} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} settings={ctx.settings} />}
+          {path === '/gallery' && <GalleryExperience soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
           {path === '/about' && <AboutPage soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} settings={ctx.settings} />}
           {path === '/bazaar' && <BazaarPage navigate={navigate} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} customQuotes={ctx.settings?.bazaarQuotes} />}
           {path === '/vault' && <MistVaultPage navigate={navigate} onOpenCodex={ctx.openCodex} />}
-          {(['/moments', '/years', '/projects', '/trips'].includes(path) || path.startsWith('/year/') || path.startsWith('/trip/')) && (
+          {(['/moments', '/years', '/projects', '/trips'].includes(path) || year || trip) && (
             <LibraryPage key={path} path={path} Markdown={Markdown} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} onOpenTimeMachine={ctx.openTimeMachine} />
           )}
+          {!PAGE_NAMES[path] && !articleId && !year && !trip && <MissingPage />}
         </>
       )}
     </PublicLayout>
@@ -343,12 +357,16 @@ function Shell({ route, navigate }) {
 }
 
 function PublicLayout({ children, navigate, path }) {
+  const isIsland = path === '/island';
   const [theme, setTheme] = useState(readStoredPublicTheme);
   const [periodId, setPeriodId] = useState(() => detectLocalDayPeriod());
-  const [siteSettings, setSiteSettings] = useState(null);
+  const bootstrap = useLoad('/public/bootstrap');
+  const siteSettings = bootstrap.data?.settings;
   const [announcementDismissed, setAnnouncementDismissed] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const barRef = useRef(null);
+  const ringRef = useRef(null);
+  const routeRef = useRef(null);
   const [showTop, setShowTop] = useState(false);
   const [codexOpen, setCodexOpen] = useState(false);
   const [ticketOpen, setTicketOpen] = useState(false);
@@ -362,6 +380,7 @@ function PublicLayout({ children, navigate, path }) {
   const [timeMachineOpen, setTimeMachineOpen] = useState(false);
   const [initialYear, setInitialYear] = useState('2021');
   const [library, setLibrary] = useState(null);
+  const [libraryError, setLibraryError] = useState(false);
   const [openRelic, setOpenRelic] = useState(null);
   const [yearWarp, setYearWarp] = useState(null);
   const [heroInView, setHeroInView] = useState(true);
@@ -372,6 +391,7 @@ function PublicLayout({ children, navigate, path }) {
   const logoTapRef = useRef({ count: 0, timer: 0 });
   const treasure = useTreasureGame();
 
+  const markTicketSeen = useCallback(() => setHasUnseenTicket(false), []);
   const notify = useCallback((message, duration = 4800) => {
     setToast(message);
     window.clearTimeout(toastTimerRef.current);
@@ -380,24 +400,10 @@ function PublicLayout({ children, navigate, path }) {
 
   useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
 
-  // Load configurable site settings once for public shell
   useEffect(() => {
-    let alive = true;
-    api('/public/bootstrap')
-      .then((res) => {
-        if (!alive || !res?.settings) return;
-        setSiteSettings(res.settings);
-        if (res.settings.siteTitle) {
-          document.title = `${res.settings.siteTitle} · 人生群岛`;
-        }
-        const configuredPeriod = res.settings.island?.defaultPeriod;
-        if (configuredPeriod && configuredPeriod !== 'auto') {
-          setPeriodId(configuredPeriod);
-        }
-      })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, []);
+    const period = siteSettings?.island?.defaultPeriod;
+    if (period && period !== 'auto') setPeriodId(period);
+  }, [siteSettings]);
 
   // A dot on the visitor menu keeps the first view free of notifications.
   useEffect(() => {
@@ -406,7 +412,7 @@ function PublicLayout({ children, navigate, path }) {
 
   // Reset hero visibility, scroll zone & auto-stamp Passport on route change
   useEffect(() => {
-    setHeroInView(path === '/');
+    setHeroInView(path === '/' || isIsland);
     setScrollZoneId(null);
     const zone = getZoneByPath(path);
     if (zone?.id && (zone.id !== 'mist' || treasure.unlocked)) {
@@ -419,7 +425,9 @@ function PublicLayout({ children, navigate, path }) {
     const onCmdKey = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setCmdOpen((v) => !v);
+        if (!event.repeat && !event.isComposing && !document.querySelector('dialog[open], [aria-modal="true"]:not(.cmd-palette)')) {
+          setCmdOpen(v => !v);
+        }
       }
     };
     window.addEventListener('keydown', onCmdKey);
@@ -432,15 +440,23 @@ function PublicLayout({ children, navigate, path }) {
   }, []);
 
   useEffect(() => {
-    if (library || (!timeMachineOpen && !openRelic)) return;
-    let active = true;
-    api('/public/library').then(data => { if (active) setLibrary(data); }).catch(() => {});
-    return () => { active = false; };
-  }, [library, timeMachineOpen, openRelic]);
+    if (library || !(cmdOpen || timeMachineOpen || openRelic || codexOpen || ticketOpen)) return;
+    const controller = new AbortController();
+    setLibraryError(false);
+    api('/public/library', { signal: controller.signal })
+      .then(data => { if (!controller.signal.aborted) setLibrary(data); })
+      .catch(() => { if (!controller.signal.aborted) setLibraryError(true); });
+    return () => controller.abort();
+  }, [library, timeMachineOpen, openRelic, cmdOpen, codexOpen, ticketOpen]);
 
   useEffect(() => {
     setOpenRelic(null);
     setTimeMachineOpen(false);
+    setCmdOpen(false);
+    setSoundscapeOpen(false);
+    setCodexOpen(false);
+    setTicketOpen(false);
+    setPassportOpen(false);
   }, [path]);
 
   const travelToYear = useCallback((yearKey) => {
@@ -448,9 +464,9 @@ function PublicLayout({ children, navigate, path }) {
     setTimeMachineOpen(false);
     playIslandChime('warp', soundEnabled);
     const meta = YEAR_CHRONICLE[key];
-    const onHome = path === '/';
+    const onHome = isIsland;
     if (onHome) {
-      window.scrollTo?.({ top: 0, behavior: 'smooth' });
+      window.scrollTo?.({ top: 0, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
       islandRef.current?.focusTimeLighthouse();
     }
     const reduced = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
@@ -472,21 +488,25 @@ function PublicLayout({ children, navigate, path }) {
   }, [navigate, path, soundEnabled]);
 
   const locateZone = useCallback((zoneId) => {
-    window.scrollTo?.({ top: 0, behavior: 'smooth' });
+    if (!isIsland) {
+      navigate(`/island?zone=${encodeURIComponent(zoneId)}`);
+      return;
+    }
+    window.scrollTo?.({ top: 0, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
     window.setTimeout(() => islandRef.current?.previewZone(zoneId), 260);
-  }, []);
+  }, [isIsland, navigate]);
 
   const openFullMap = useCallback(() => {
-    if (path === '/') {
-      window.scrollTo?.({ top: 0, behavior: 'smooth' });
+    if (isIsland) {
+      window.scrollTo?.({ top: 0, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
       window.setTimeout(() => islandRef.current?.resetView(), 200);
     } else {
-      navigate('/');
+      navigate('/island');
     }
-  }, [navigate, path]);
+  }, [navigate, isIsland]);
 
   const miniMapSelect = useCallback((zone) => {
-    if (path === '/') {
+    if (isIsland || path === '/') {
       locateZone(zone.id);
       return;
     }
@@ -499,8 +519,8 @@ function PublicLayout({ children, navigate, path }) {
 
   const navigateToClue = useCallback((exhibit) => {
     if (!exhibit) return;
-    if (exhibit.onIsland && path === '/') {
-      locateZone(exhibit.zoneId === 'bazaar' ? 'bazaar' : exhibit.zoneId);
+    if (exhibit.onIsland) {
+      locateZone(exhibit.zoneId);
       return;
     }
     if (exhibit.route.startsWith('/article/')) {
@@ -537,8 +557,9 @@ function PublicLayout({ children, navigate, path }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [notify, treasure, siteSettings]);
 
-  // Gentle bottom-left minimap replaces the old corner peek on subpages
-
+  // Update only the three progress indicators during a scroll, without
+  // rerendering every article card and the entire island on every frame.
+  const ringCircumference = 2 * Math.PI * 19;
   useEffect(() => {
     let rafId = 0;
     const syncScroll = () => {
@@ -548,15 +569,21 @@ function PublicLayout({ children, navigate, path }) {
       const maxScroll = Math.max(1, (doc?.scrollHeight || 0) - (window.innerHeight || 0));
       setScrolled(y > 20);
       setShowTop(y > 380);
-      setScrollProgress(Math.min(1, Math.max(0, y / maxScroll)));
+      const progress = Math.min(1, Math.max(0, y / maxScroll));
+      if (barRef.current) barRef.current.style.transform = `scaleX(${progress})`;
+      if (ringRef.current) ringRef.current.style.strokeDashoffset = String(ringCircumference * (1 - progress));
+      routeRef.current?.(progress);
     };
     const onScroll = () => {
       if (!rafId) rafId = window.requestAnimationFrame(syncScroll);
     };
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onScroll) : null;
+    observer?.observe(document.body);
     syncScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
     return () => {
+      observer?.disconnect();
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
@@ -573,14 +600,15 @@ function PublicLayout({ children, navigate, path }) {
   }, [navigate]);
 
   function handleBrandClick() {
-    openFullMap();
+    if (path !== '/') navigate('/');
+    else window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
     const ref = logoTapRef.current;
     ref.count += 1;
     window.clearTimeout(ref.timer);
     if (ref.count >= 5) {
       ref.count = 0;
       treasure.recordEgg('logo-5x');
-      islandRef.current?.celebrate();
+      navigate('/island?celebrate=1');
       notify('恭喜触发 5 连击彩蛋！岛岛正在码头为你放烟花！', 5500);
       return;
     }
@@ -589,8 +617,6 @@ function PublicLayout({ children, navigate, path }) {
     }, 1400);
   }
 
-  const ringCircumference = 2 * Math.PI * 19;
-  const ringOffset = ringCircumference * (1 - scrollProgress);
   const isArticle = path.startsWith('/article/');
   const isHome = path === '/';
   const ctx = {
@@ -611,26 +637,29 @@ function PublicLayout({ children, navigate, path }) {
     periodId,
     setPeriodId,
     settings: siteSettings,
+    bootstrap,
+    aiAvailable: Boolean(bootstrap.data?.aiAvailable),
   };
   const showAnnouncement = Boolean(
     siteSettings?.announcement?.enabled && siteSettings?.announcement?.text && !announcementDismissed
   );
   const pathZone = getZoneByPath(path);
-  const showMiniMap = !isHome || !heroInView;
+  const showMiniMap = !isArticle && (!(isHome || isIsland) || !heroInView);
 
   return (
-    <div className={`public-shell museum-shell ${isHome ? 'is-home' : 'is-subpage'}`} data-theme={theme} data-period={periodId}>
+    <div className={`public-shell museum-shell ${isHome || isIsland ? 'is-home' : 'is-subpage'} ${isHome ? 'has-projector' : ''}`} data-theme={theme} data-period={periodId}>
+      <a className="skip-to-content" href="#main-content">跳到正文</a>
       <GlobalBackground
         path={path}
         periodId={periodId}
-        scrollProgress={scrollProgress}
+        routeRef={routeRef}
         soundEnabled={soundEnabled}
         onNotify={notify}
         onRecordEgg={treasure.recordEgg}
       />
       {!isArticle ? (
         <div className="site-scroll-bar" aria-hidden="true">
-          <i style={{ transform: `scaleX(${scrollProgress})` }} />
+          <i ref={barRef} />
         </div>
       ) : null}
       <header className={`site-header ${scrolled ? 'is-scrolled' : ''} ${isHome ? 'is-home-header' : ''}`}>
@@ -656,37 +685,38 @@ function PublicLayout({ children, navigate, path }) {
         ) : null}
         <div className="header-bar">
           <button className="brand" onClick={handleBrandClick} title="返回人生群岛">
-            <span className="brand-mark">ML</span>
+            <span className="brand-mark"><Aperture size={27} strokeWidth={2.2} aria-hidden="true" /></span>
             <span className="brand-name">人生群岛</span>
           </button>
           <div className="header-actions">
             <nav aria-label="前台导航">
-              <button className={path === '/' ? 'active' : ''} aria-label="首页" onClick={() => navigate('/')}>
-                <Home size={15} /><span>首页</span>
-              </button>
-              <button className={path === '/articles' || path.startsWith('/article/') ? 'active' : ''} aria-label="文章" onClick={() => navigate('/articles')}>
-                <FileText size={15} /><span>文章</span>
-              </button>
-              <button className={path === '/timeline' || path === '/years' || path.startsWith('/year/') ? 'active' : ''} aria-label="年度档案" onClick={() => navigate('/years')}>
-                <Clock3 size={15} /><span>年度</span>
-              </button>
-              <button className={path === '/gallery' ? 'active' : ''} aria-label="相册" onClick={() => navigate('/gallery')}>
-                <Camera size={15} /><span>相册</span>
-              </button>
-              <button className={path === '/bazaar' ? 'active' : ''} aria-label="不正经集市" onClick={() => navigate('/bazaar')}>
-                <Sparkles size={15} /><span>集市</span>
-              </button>
-              <button className={path === '/about' ? 'active' : ''} aria-label="关于我" onClick={() => navigate('/about')}>
-                <UserRound size={15} /><span>关于我</span>
-              </button>
+              {[
+                ['/', '首页', Home, isHome],
+                ['/island', '逛岛', Compass, isIsland],
+                ['/articles', '文章', FileText, path === '/articles' || isArticle],
+                ['/years', '年度', Clock3, path === '/timeline' || path === '/years' || path.startsWith('/year/'), '年度档案'],
+                ['/gallery', '相册', Camera, path === '/gallery'],
+                ['/bazaar', '集市', Sparkles, path === '/bazaar', '不正经集市'],
+                ['/about', '关于我', UserRound, path === '/about'],
+              ].map(([to, label, Icon, active, accessibleLabel]) => (
+                <button key={to} type="button" className={active ? 'active' : ''}
+                  aria-current={active ? 'page' : undefined} aria-label={accessibleLabel || label} onClick={to === '/island' ? openFullMap : () => navigate(to)}>
+                  <Icon size={15} /><span>{label}</span>
+                </button>
+              ))}
             </nav>
-            <button type="button" className="header-cmd-btn" onClick={() => setCmdOpen(true)} aria-label="打开全岛指令台" title="全岛快速指令台 (Ctrl/⌘ + K)">
+            <button type="button" className="header-cmd-btn" onClick={() => setCmdOpen(true)} aria-label="全岛搜索与指令" aria-keyshortcuts="Control+K Meta+K" title="搜索文章、回信、相册和指令 (Ctrl/⌘ + K)">
               <Search size={21} />
             </button>
             <button type="button" className="header-passport-btn" onClick={() => setPassportOpen(true)} aria-label="登岛集章护照" title="我的登岛集章护照">
               <Stamp size={21} /><span>护照</span>
             </button>
             <VisitorTools unread={hasUnseenTicket}>
+              <div className="header-map-menu">
+                <button type="button" onClick={openFullMap}><MapIcon size={17} /> 回到岛屿全景</button>
+                <ZoneShortcuts isHome={isHome || isIsland} activeZoneId={isHome || isIsland ? scrollZoneId : pathZone?.id}
+                  unlocked={treasure.unlocked} onSelectZone={miniMapSelect} />
+              </div>
               <button
                 type="button"
                 className={`header-soundscape-btn ${soundscapeActive ? 'is-playing' : ''}`}
@@ -711,11 +741,11 @@ function PublicLayout({ children, navigate, path }) {
           </div>
         </div>
       </header>
-      <main key={path} className="route-stage">
+      <main key={path} id="main-content" tabIndex={-1} className="route-stage">
         {typeof children === 'function' ? children(ctx) : children}
       </main>
       <Footer onSummonMascot={() => {
-        const lines = ['岛岛从左下角的小地图里探出了头：“还在认真逛展呀！”', '岛岛：“到！馆长随叫随到，点左下角地图就能回岛。”', '岛岛打了个哈欠：“听到了听到了，继续带路！”'];
+        const lines = ['岛岛从地图里探出了头：“还在认真逛展呀！”', '岛岛：“到！馆长随叫随到，点顶上的岛名就能回岛。”', '岛岛打了个哈欠：“听到了听到了，继续带路！”'];
         notify(lines[Math.floor(Math.random() * lines.length)], 4200);
       }} />
 
@@ -729,8 +759,8 @@ function PublicLayout({ children, navigate, path }) {
 
       <MiniIslandMap
         visible={showMiniMap}
-        isHome={isHome}
-        activeZoneId={isHome ? scrollZoneId : pathZone?.id || null}
+        isHome={isHome || isIsland}
+        activeZoneId={isHome || isIsland ? scrollZoneId : pathZone?.id || null}
         unlocked={treasure.unlocked}
         onOpenFullMap={openFullMap}
         onSelectZone={miniMapSelect}
@@ -740,7 +770,9 @@ function PublicLayout({ children, navigate, path }) {
         type="button"
         className={`back-to-top ${showTop ? 'is-visible' : ''}`}
         aria-label="回到顶部"
-        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        tabIndex={showTop ? 0 : -1}
+        aria-hidden={!showTop}
+        onClick={() => window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'instant' : 'smooth' })}
       >
         <svg viewBox="0 0 44 44" aria-hidden="true">
           <circle className="ring-track" cx="22" cy="22" r="19" />
@@ -750,7 +782,7 @@ function PublicLayout({ children, navigate, path }) {
             cy="22"
             r="19"
             strokeDasharray={ringCircumference}
-            strokeDashoffset={ringOffset}
+            ref={ringRef}
           />
         </svg>
         <ArrowUp size={17} />
@@ -786,12 +818,16 @@ function PublicLayout({ children, navigate, path }) {
         open={ticketOpen}
         onClose={() => setTicketOpen(false)}
         foundCount={treasure.count}
+        totalArticles={library?.stats?.articles ?? bootstrap.data?.articleCount}
         unlocked={treasure.unlocked}
-        onTicketSeen={() => setHasUnseenTicket(false)}
+        onTicketSeen={markTicketSeen}
         onNotify={notify}
       />
       <CommandPalette
         open={cmdOpen}
+        library={library}
+        libraryError={libraryError}
+        treasureEnabled={siteSettings?.features?.treasureGame !== false}
         onClose={() => setCmdOpen(false)}
         navigate={navigate}
         onTravelYear={openTimeMachine}
@@ -823,31 +859,18 @@ function PublicLayout({ children, navigate, path }) {
 }
 
 function VisitorTools({ unread, children }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const dismiss = event => {
-      if (ref.current && !ref.current.contains(event.target)) ref.current.open = false;
-    };
-    document.addEventListener('pointerdown', dismiss);
-    document.addEventListener('focusin', dismiss);
-    return () => {
-      document.removeEventListener('pointerdown', dismiss);
-      document.removeEventListener('focusin', dismiss);
-    };
-  }, []);
+  const ref = useDisclosureMenu();
   return (
-    <details className="visitor-tools" ref={ref} onKeyDown={event => {
-      if (event.key === 'Escape' && !ref.current.querySelector('.style-menu')) {
-        ref.current.open = false;
-        ref.current.querySelector('summary').focus();
-      }
-    }}>
+    <details className="visitor-tools" ref={ref}>
       <summary className="has-dot-wrap" aria-label="参观工具" title="参观工具">
         <Menu size={21} />{unread && <i className="unseen-dot" aria-hidden="true" />}
       </summary>
       <div className="visitor-tool-list" onClick={event => {
         const button = event.target.closest('button');
-        if (button && !button.closest('.style-switcher')) ref.current.open = false;
+        if (button && !button.closest('.style-switcher')) {
+          ref.current.open = false;
+          ref.current.querySelector('summary').focus({ preventScroll: true });
+        }
       }}>{children}</div>
     </details>
   );
@@ -1012,29 +1035,39 @@ function AboutMeSection({ about = null }) {
   );
 }
 
-function HomePage({ navigate, ctx }) {
-  const hero = (
-    <IslandViewport
-      ref={ctx?.islandRef}
-      covered={ctx?.mapCovered}
-      onOpenStory={ctx?.openStory}
-      onEnterZone={(zone) => ctx?.enterZone ? ctx.enterZone(zone) : navigate(zone.route)}
-      onOpenCodex={() => ctx?.openCodex?.()}
-      onOpenTimeMachine={ctx?.openTimeMachine}
-      soundEnabled={Boolean(ctx?.soundEnabled)}
-      onToggleSound={() => ctx?.toggleSound?.()}
-      onBroadcast={() => {
-        const list = ctx?.settings?.radioBroadcasts?.length ? ctx.settings.radioBroadcasts : RADIO_BROADCASTS;
-        ctx?.notify?.(list[Math.floor(Math.random() * list.length)], 6400);
-      }}
-      onHeroVisibilityChange={ctx?.onHeroVisibilityChange}
-      highlightedZoneId={ctx?.scrollZoneId || null}
-      periodId={ctx?.periodId}
-      onPeriodChange={ctx?.setPeriodId}
-    />
-  );
+function HomePage({ navigate, ctx, island }) {
+  const [guestbookVisited, setGuestbookVisited] = useState(false);
+  const hero = island ? (
+    <React.Suspense fallback={<div className="island-placeholder" role="status">正在展开群岛地图…</div>}>
+      <IslandViewport
+        ref={ctx?.islandRef}
+        initialZone={new URLSearchParams(window.location.search).get('zone')}
+        celebrateOnReady={new URLSearchParams(window.location.search).get('celebrate') === '1'}
+        covered={ctx?.mapCovered}
+        onOpenStory={ctx?.openStory}
+        onEnterZone={(zone) => ctx?.enterZone ? ctx.enterZone(zone) : navigate(zone.route)}
+        onOpenCodex={() => ctx?.openCodex?.()}
+        onOpenTimeMachine={ctx?.openTimeMachine}
+        soundEnabled={Boolean(ctx?.soundEnabled)}
+        onToggleSound={() => ctx?.toggleSound?.()}
+        onBroadcast={() => {
+          const list = ctx?.settings?.radioBroadcasts?.length ? ctx.settings.radioBroadcasts : RADIO_BROADCASTS;
+          ctx?.notify?.(list[Math.floor(Math.random() * list.length)], 6400);
+        }}
+        onHeroVisibilityChange={ctx?.onHeroVisibilityChange}
+        highlightedZoneId={ctx?.scrollZoneId || null}
+        periodId={ctx?.periodId}
+        onPeriodChange={ctx?.setPeriodId}
+      />
+    </React.Suspense>
+  ) : null;
   return <HomeExperience
     heroSlot={hero}
+    renderProjector={island ? null : state => (
+      <YearProjector Link={SiteLink} articles={state.data?.articles} error={state.error} covered={ctx.mapCovered}
+        onVisibilityChange={ctx.onHeroVisibilityChange} />
+    )}
+    bootstrapState={ctx.bootstrap}
     onLibraryReady={ctx?.onLibraryReady}
     onOpenStory={ctx?.openStory}
     onOpenCodex={() => ctx?.openCodex?.()}
@@ -1042,7 +1075,7 @@ function HomePage({ navigate, ctx }) {
     onActiveZoneChange={ctx?.onActiveZoneChange}
     onOpenTimeMachine={ctx?.openTimeMachine}
   >
-    {ctx?.settings?.features?.aiChat !== false ? (
+    {ctx.aiAvailable && ctx?.settings?.features?.aiChat !== false ? (
       <details className="home-extra">
         <summary>
           <span className="drawer-summary-left">
@@ -1055,7 +1088,9 @@ function HomePage({ navigate, ctx }) {
       </details>
     ) : null}
     {ctx?.settings?.features?.guestbook !== false ? (
-      <details className="home-extra">
+      <details className="home-extra" onToggle={event => {
+        if (event.currentTarget.open) setGuestbookVisited(true);
+      }}>
         <summary>
           <span className="drawer-summary-left">
             <i className="drawer-icon" aria-hidden="true"><MessageSquare size={18} /></i>
@@ -1063,16 +1098,16 @@ function HomePage({ navigate, ctx }) {
             <em className="drawer-badge">Guestbook</em>
           </span>
         </summary>
-        <div className="home-extra-body"><HomeMessages intro={ctx?.settings?.guestbookIntro} /></div>
+        {guestbookVisited && <div className="home-extra-body"><HomeMessages intro={ctx?.settings?.guestbookIntro} /></div>}
       </details>
     ) : null}
   </HomeExperience>;
 }
 
 function HomeMessages({ intro = '' }) {
-  const { data, loading, error } = usePageData(() => api('/public/messages'), []);
+  const { data, loading, error, retry } = useLoad('/public/messages');
   if (loading) return <Loading label="正在读取留言" />;
-  if (error) return <ErrorView message={error} />;
+  if (error) return <ErrorView message={error} retry={retry} />;
   return <MessageBoard initialMessages={data?.messages || []} intro={intro} />;
 }
 
@@ -1245,34 +1280,23 @@ function ProfileAiChat({ navigate, aiConfig = null }) {
 
 function TimelinePage({ navigate, soundEnabled = false, onNotify, onOpenTimeMachine }) {
   return (
-    <section className="page-shell timeline-page">
-      <div className="exhibit-top-bar">
-        <SiteLink className="back-pill-link" to="/">← 返回人生群岛</SiteLink>
-        <div className="exhibit-top-right">
-          {onOpenTimeMachine ? (
-            <button type="button" className="tm-inline-btn" onClick={onOpenTimeMachine}>
-              <Clock3 size={14} /> 时间机器
-            </button>
-          ) : null}
-          <HiddenRelicButton exhibitId="mist-key" soundEnabled={soundEnabled} onNotify={onNotify} />
-          <span className="exhibit-zone-tag" style={{ '--tag-color': '#dc4a2d' }}>EX-01 · TIME LIGHTHOUSE</span>
-        </div>
-      </div>
-      <YearTimelineExperience navigate={navigate} />
+    <section className="page-shell collection-page timeline-page">
+      <ExhibitHeading zoneId="lighthouse" title="时间轴" back="/years" backLabel="年度档案">
+        <HiddenRelicButton exhibitId="mist-key" soundEnabled={soundEnabled} onNotify={onNotify} />
+      </ExhibitHeading>
+      <YearTimelineExperience navigate={navigate} onOpenTimeMachine={onOpenTimeMachine} />
     </section>
   );
 }
 
-function YearTimelineExperience({ navigate, compact = false }) {
+const loadTimeline = () => api('/public/timeline');
+
+function YearTimelineExperience({ navigate, onOpenTimeMachine }) {
   const [selectedId, setSelectedId] = useState('');
-  const { loading, error, data } = usePageData(() => api('/public/timeline'), []);
+  const { loading, error, data, retry } = useLoad(loadTimeline);
   const timeline = data?.timeline || { years: [], totalEvents: 0 };
   const insight = data?.insight || {};
-  const visibleYears = useMemo(() => (
-    compact
-      ? timeline.years.slice(0, 3).map((group) => ({ ...group, events: group.events.slice(0, 6) }))
-      : timeline.years
-  ), [timeline.years, compact]);
+  const visibleYears = timeline.years;
   const flatEvents = useMemo(() => visibleYears.flatMap((group) => group.events), [visibleYears]);
   const activeEvent = flatEvents.find((event) => event.id === selectedId) || flatEvents[0] || null;
 
@@ -1284,19 +1308,20 @@ function YearTimelineExperience({ navigate, compact = false }) {
   }, [flatEvents, selectedId]);
 
   if (loading) return <Loading label="正在读取年终时间轴" />;
-  if (error) return <ErrorView message={error} />;
+  if (error) return <ErrorView message={error} retry={retry} />;
 
   return (
-    <div className={`timeline-experience ${compact ? 'compact' : 'full'}`}>
-      <div className="section-head timeline-head">
-        <span><Sparkles size={16} />Chronicle</span>
-        <h2>时间轴</h2>
-        <p>沿着时间往回走，看看每一年的自己。</p>
-      </div>
-
+    <div className="timeline-experience full">
       {flatEvents.length === 0 ? (
-        <EmptyState text="年终总结文章里暂时没有可识别的时间节点。" />
+        <YearStories timeline onOpenTimeMachine={onOpenTimeMachine} />
       ) : (
+        <>
+        <div className="collection-actions timeline-summary">
+          <span>{visibleYears.length} 个年份 · {flatEvents.length} 个节点</span>
+          <button type="button" onClick={() => onOpenTimeMachine(String(activeEvent.year))}>
+            <Clock3 size={16} /> 时间机器
+          </button>
+        </div>
         <div className="timeline-stage">
           <aside className="timeline-event-detail-shell" aria-live="polite">
             <div className="timeline-event-detail">
@@ -1316,12 +1341,6 @@ function YearTimelineExperience({ navigate, compact = false }) {
                       <FileText size={17} />
                       <span>阅读全文</span>
                     </button>
-                    {compact ? (
-                      <button type="button" onClick={() => navigate('/timeline')}>
-                        <Clock3 size={17} />
-                        <span>完整时间轴</span>
-                      </button>
-                    ) : null}
                   </div>
                 </div>
               ) : null}
@@ -1358,15 +1377,15 @@ function YearTimelineExperience({ navigate, compact = false }) {
             ))}
           </div>
         </div>
+        </>
       )}
 
-      <AiAnnualInsight insight={insight} />
+      {insight.status === 'ready' && insight.overall && <AiAnnualInsight insight={insight} />}
     </div>
   );
 }
 
 function AiAnnualInsight({ insight }) {
-  const ready = insight?.status === 'ready' && insight.overall;
   const blocks = [
     { key: 'strengths', title: '反复出现的优势', items: insight?.strengths || [] },
     { key: 'weaknesses', title: '值得留意的模式', items: insight?.weaknesses || [] },
@@ -1374,15 +1393,13 @@ function AiAnnualInsight({ insight }) {
   ];
 
   return (
-    <section className={`timeline-insight-panel ${ready ? 'ready' : 'pending'}`}>
+    <section className="timeline-insight-panel ready">
       <div className="timeline-insight-orbit" aria-hidden="true" />
       <div className="timeline-insight-head">
         <span><Sparkles size={16} />AI Review</span>
         <h3>这些年终总结里的你</h3>
-        <small>{ready ? `${insight.model || 'AI'} · ${formatDate(insight.updatedAt)}` : 'AI 正在读取这些年终总结'}</small>
+        <small>{insight.model || 'AI'} · {formatDate(insight.updatedAt)}</small>
       </div>
-      {ready ? (
-        <>
           <p className="insight-disclaimer">基于已公开年终总结的文字观察，供回看时参考。</p><details className="insight-details"><summary>{insight.overall.slice(0, 110)}… 展开复盘与建议</summary><div className="timeline-insight-copy">
             <article>
               <span>对年终总结的评价</span>
@@ -1403,72 +1420,36 @@ function AiAnnualInsight({ insight }) {
               </article>
             ))}
           </div></details>
-          <p>依据：上方各年份的原始文章与时间节点，可点击“阅读全文”查看。</p>
-        </>
-      ) : (
-        <div className="timeline-insight-pending">
-          <div className="loader" />
-          <p>{insight?.status === 'failed' ? 'AI 总评暂时生成失败，稍后会自动重试。' : '总评生成后会在这里展示：评价、个人画像、优点、缺点和建议。'}</p>
-        </div>
-      )}
-    </section>
-  );
-}
-
-function ArticleCard({ article, navigate, featured = false }) {
-  return (
-    <article className={`article-card ${featured ? 'featured' : ''}`}>
-      <button onClick={() => navigate(`/article/${article.slug}`)}>
-        <Cover article={article} />
-        <div>
-          <span className="pill">{article.categoryName}</span>
-          <h3>{article.title}</h3>
-          <p>{article.subtitle || article.excerpt || '打开文章，继续阅读。'}</p>
-          <footer>
-            <span><Eye size={15} />{article.viewCount || 0}</span>
-            {article.recommended ? <span><Star size={15} />推荐</span> : null}
-          </footer>
-        </div>
-      </button>
-    </article>
-  );
-}
-
-function ArticleListPage({ navigate }) {
-  const params = new URLSearchParams(window.location.search);
-  const category = params.get('category') || '';
-  const { loading, error, data } = usePageData(() => api(`/public/articles${category ? `?category=${encodeURIComponent(category)}` : ''}`), [category]);
-  const articles = data?.articles || [];
-
-  if (loading) return <Loading label="正在加载文章" />;
-  if (error) return <ErrorView message={error} />;
-
-  return (
-    <section className="page-shell">
-      <div className="page-title">
-        <span>Articles</span>
-        <h1>{category ? '分类文章' : '全部文章'}</h1>
-      </div>
-      <div className="article-grid">
-        {articles.map((article) => <ArticleCard key={article.id} article={article} navigate={navigate} />)}
-      </div>
-      {articles.length === 0 ? <EmptyState text="这个分类暂时还没有文章。" /> : null}
     </section>
   );
 }
 
 function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify, settings = null }) {
-  const [comment, setComment] = useState({ author: '', content: '' });
-  const [refreshKey, setRefreshKey] = useState(0);
-  const { loading, error, data } = usePageData(() => api(`/public/articles/${encodeURIComponent(identifier)}`), [identifier, refreshKey]);
-  const article = data?.article;
+  const endpoint = `/public/articles/${encodeURIComponent(identifier)}`;
+  const { loading, error, data, retry, status } = useLoad(endpoint);
+  const [size, setSize] = useState(() => {
+    try { return Number(localStorage.getItem('pv-reading-size')) === 1 ? 1 : 0; }
+    catch { return 0; }
+  });
+  const article = useReviewedArticle(data?.article, endpoint);
   const headings = useMemo(() => extractArticleHeadings(article?.content || ''), [article?.content]);
   const curated = useMemo(() => getCuratedArticle(article), [article]);
-  const articleRelic = getRelicForArticleSlug(article?.slug);
+  const articleRelic = getRelicForArticleSlug(article?.slug)
+    || (curated.isAnnual && getRelicForYear(curated.yearKey));
+  const origin = window.history.state?.from;
+  const fromLetters = typeof origin === 'string' && new URLSearchParams(origin.split('?')[1]).get('view') === 'letters';
+  const fromList = typeof origin === 'string' && /^\/articles(?:\?|$)/.test(origin);
+  useEffect(() => {
+    if (article?.title) document.title = `${article.title} · 人生群岛 | PrinceVlog`;
+  }, [article?.title]);
+  function changeSize(next) {
+    setSize(next);
+    try { localStorage.setItem('pv-reading-size', String(next)); } catch {}
+  }
   const readingRef = useRef(null);
 
   useLayoutEffect(() => {
-    if (!relicId) return undefined;
+    if (!relicId || window.location.hash === '#astra') return undefined;
     const passage = findRelicPassage(readingRef.current?.querySelector('.markdown'), relicId);
     if (!passage) return undefined;
     passage.classList.add('relic-passage');
@@ -1487,26 +1468,20 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
     }
   }, [article?.slug]);
 
-  async function submitComment(event) {
-    event.preventDefault();
-    await api(`/public/articles/${encodeURIComponent(identifier)}/comments`, {
-      method: 'POST',
-      body: comment
-    });
-    setComment({ author: '', content: '' });
-    setRefreshKey((value) => value + 1);
-  }
-
   if (loading) return <Loading label="正在打开文章" />;
-  if (error) return <ErrorView message={error} />;
-  if (!article) return <ErrorView message="文章不存在" />;
-
-  const comments = data.comments || [];
+  if (status === 404 || (!article && !error)) {
+    return <MissingPage title="找不到这篇文章" description="这篇文章可能已经移走或暂未公开。" />;
+  }
+  if (error) return <MissingPage title="暂时无法打开文章" description={error} retry={retry} />;
 
   return (
-    <article className="article-detail">
+    <article className="article-detail" data-reading-size={size ? 'large' : 'normal'}>
       <div className="article-top-crumb exhibit-top-bar">
-        <SiteLink className="article-back-link" to="/articles">← 返回思想森林</SiteLink>
+        <SiteLink className="article-back-link" to={fromList ? origin : '/articles'} onClick={event => {
+          if (!fromList || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+          event.preventDefault();
+          window.history.back();
+        }}>← 返回{fromLetters ? 'Astra 信箱' : fromList ? '文章列表' : '思想森林'}</SiteLink>
         <span className="exhibit-zone-tag" style={{ '--tag-color': curated.palette?.accent || '#15803d' }}>
           {curated.code} · {article.categoryName}
         </span>
@@ -1525,36 +1500,33 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
           <small>{formatDate(article.updatedAt)} · {article.viewCount || 0} 次阅读</small>
         </div>
       </header>
-      <ReadingTools article={article} />
-      <div className={`article-reading-layout ${headings.length > 0 ? 'has-toc' : 'no-toc'}`}>
-        <ArticleTableOfContents headings={headings} />
+      <ReadingTools article={article} size={size} onSize={changeSize} hasLetter={Boolean(article.astraReview)} />
+      <div className={`article-reading-layout ${headings.length > 1 ? 'has-toc' : 'no-toc'}`}>
+        {headings.length > 1 && <ArticleTableOfContents headings={headings} />}
         <div className="article-reading-main" ref={readingRef}>
           <Markdown content={article.content} headings={headings} />
-          {articleRelic ? (
+          {settings?.features?.treasureGame !== false && articleRelic ? (
             <div className="article-relic-strip">
               <span>读到这里，你在纸页间发现了一件闪光的小东西……</span>
               <HiddenRelicButton exhibitId={articleRelic} soundEnabled={soundEnabled} onNotify={onNotify} />
             </div>
           ) : null}
-          <AiReviewBlock review={article.aiReview} />
+          {article.letterPending && <p role="status">Astra 正在写回信，写好后会显示在这里。</p>}
+          {article.astraReview && (
+            <AstraLetter review={article.astraReview} year={curated.isAnnual ? curated.yearKey : null}
+              neighbors={data.letterNeighbors} Link={SiteLink} />
+          )}
+          {article.astraReview && article.aiReview?.status === 'ready' ? (
+            <details className="earlier-review">
+              <summary><Feather size={17} /> 阅读原有{article.aiReview.model === '智者评注' ? '智者评注' : ' AI 点评'} <ChevronDown size={17} /></summary>
+              <AiReviewBlock review={article.aiReview} />
+            </details>
+          ) : <AiReviewBlock review={article.aiReview} />}
           <RelatedReading data={data} />
           {settings?.features?.comments !== false ? (
             <section className="comment-section">
               <h2>评论</h2>
-              <form className="comment-form" onSubmit={submitComment}>
-                <input value={comment.author} onChange={(event) => setComment({ ...comment, author: event.target.value })} placeholder="你的名字" />
-                <textarea value={comment.content} onChange={(event) => setComment({ ...comment, content: event.target.value })} placeholder="写下你的评论" required />
-                <IconButton icon={Send}>发布评论</IconButton>
-              </form>
-              <div className="comment-list">
-                {comments.map((item) => (
-                  <div className="comment-item" key={item.id}>
-                    <strong>{item.author}</strong>
-                    <p>{item.content}</p>
-                    {item.reply ? <blockquote>{item.reply}</blockquote> : null}
-                  </div>
-                ))}
-              </div>
+              <VisitorNotes type="comment" endpoint={`${endpoint}/comments`} initialItems={data.comments} />
             </section>
           ) : null}
         </div>
@@ -1680,7 +1652,7 @@ function ArticleTableOfContents({ headings }) {
     const tocHeight = isNarrow ? (toc?.offsetHeight || 0) : 0;
     const offset = (header?.offsetHeight || 0) + tocHeight + 20;
     const top = target.getBoundingClientRect().top + window.scrollY - offset;
-    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    window.scrollTo({ top: Math.max(0, top), behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
     target.focus({ preventScroll: true });
     setActiveId(id);
   }
@@ -1731,6 +1703,7 @@ function ArticleTableOfContents({ headings }) {
                     type="button"
                     className={`article-toc-item is-chapter depth-${heading.depth} ${isActive ? 'active' : ''} ${isActiveGroup && !isActive ? 'has-active-child' : ''}`}
                     title={heading.title}
+                    aria-current={isActive ? 'location' : undefined}
                     onClick={() => {
                       if (hasChildren) {
                         setOverrides((prev) => ({ ...prev, [heading.id]: true }));
@@ -1760,6 +1733,7 @@ function ArticleTableOfContents({ headings }) {
                         type="button"
                         className={`article-toc-item depth-${child.depth} ${activeId === child.id ? 'active' : ''}`}
                         title={child.title}
+                        aria-current={activeId === child.id ? 'location' : undefined}
                         onClick={() => jumpToHeading(child.id)}
                       >
                         <span>{child.title}</span>
@@ -1823,83 +1797,7 @@ function AiReviewBlock({ review }) {
   );
 }
 
-function GalleryPage() {
-  const [mode, setMode] = useState('folder');
-  const { loading, error, data } = usePageData(() => api(`/public/albums?mode=${mode}`), [mode]);
-  const albums = data?.albums || [];
-
-  if (loading) return <Loading label="正在加载相册" />;
-  if (error) return <ErrorView message={error} />;
-
-  return (
-    <section className="page-shell gallery-page">
-      <div className="page-title row">
-        <div>
-          <span>Gallery</span>
-          <h1>生活相册</h1>
-          <p>把喜欢的瞬间，好好收藏。</p>
-        </div>
-        <div className="segmented">
-          <button className={mode === 'folder' ? 'active' : ''} onClick={() => setMode('folder')}><Folder size={17} />文件夹</button>
-          <button className={mode === 'date' ? 'active' : ''} onClick={() => setMode('date')}><Calendar size={17} />日期</button>
-        </div>
-      </div>
-      {mode === 'folder' ? (
-        <div className="album-wall">
-          {albums.map((album) => (
-            <section key={album.id || album.date} className="album-group">
-              <div className="album-title">
-                <h2>{album.title}</h2>
-                <p>{album.description}</p>
-              </div>
-              <PhotoWall photos={album.photos || []} />
-            </section>
-          ))}
-        </div>
-      ) : (
-        <div className="album-wall">
-          {albums.map((group) => (
-            <section key={group.date || group.id} className="album-group">
-              <div className="album-title">
-                <h2>{group.date}</h2>
-              </div>
-              <PhotoWall photos={group.photos || []} />
-            </section>
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
-function PhotoWall({ photos }) {
-  return (
-    <div className="photo-wall">
-      {photos.map((photo) => (
-        <figure key={photo.id}>
-          <img src={photo.imageUrl} alt={photo.title} />
-          <figcaption>
-            <strong>{photo.title}</strong>
-            <span>{photo.caption || photo.shotAt}</span>
-          </figcaption>
-        </figure>
-      ))}
-      {photos.length === 0 ? <EmptyState text="这个相簿还没有照片。" /> : null}
-    </div>
-  );
-}
-
 function MessageBoard({ initialMessages = [], intro = '' }) {
-  const [messages, setMessages] = useState(initialMessages);
-  const [form, setForm] = useState({ author: '', content: '' });
-
-  async function submit(event) {
-    event.preventDefault();
-    const result = await api('/public/messages', { method: 'POST', body: form });
-    setMessages([result.message, ...messages]);
-    setForm({ author: '', content: '' });
-  }
-
   return (
     <section className="message-board">
       <div className="section-head">
@@ -1907,20 +1805,7 @@ function MessageBoard({ initialMessages = [], intro = '' }) {
         <h2>留言板</h2>
         <p>{intro || '路过也好，常来也好，留句话再走吧。'}</p>
       </div>
-      <form className="message-form" onSubmit={submit}>
-        <input value={form.author} onChange={(event) => setForm({ ...form, author: event.target.value })} placeholder="你的名字" />
-        <textarea value={form.content} onChange={(event) => setForm({ ...form, content: event.target.value })} placeholder="写一条留言" required />
-        <IconButton icon={Send}>提交留言</IconButton>
-      </form>
-      <div className="message-list">
-        {messages.map((message) => (
-          <div key={message.id} className="message-item">
-            <strong>{message.author}</strong>
-            <p>{message.content}</p>
-            {message.reply ? <blockquote>{message.reply}</blockquote> : null}
-          </div>
-        ))}
-      </div>
+      <VisitorNotes type="message" endpoint="/public/messages" initialItems={initialMessages} />
     </section>
   );
 }
@@ -1954,6 +1839,13 @@ function AdminApp({ navigate }) {
   const [overview, setOverview] = useState(null);
   const [toasts, setToasts] = useState([]);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useModalFocus(menuOpen, () => setMenuOpen(false), '.admin-close');
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 761px)');
+    const close = () => { if (wide.matches) setMenuOpen(false); };
+    wide.addEventListener('change', close);
+    return () => wide.removeEventListener('change', close);
+  }, []);
   const [clock, setClock] = useState(() => new Date());
   const [studioMode, setStudioMode] = useState(() => {
     try {
@@ -1976,9 +1868,12 @@ function AdminApp({ navigate }) {
   }, []);
 
   const refreshOverview = useCallback(() => {
-    api('/admin/overview')
-      .then((res) => setOverview(res.overview || null))
-      .catch(() => {});
+    return api('/admin/overview')
+      .then(res => {
+        setOverview(res.overview || null);
+        return true;
+      })
+      .catch(() => false);
   }, []);
 
   useEffect(() => {
@@ -2006,20 +1901,26 @@ function AdminApp({ navigate }) {
   }, [studioMode]);
 
   async function logout() {
-    await api('/admin/logout', { method: 'POST' });
-    setUser(null);
-    setOverview(null);
+    try {
+      await api('/admin/logout', { method: 'POST' });
+      setMenuOpen(false);
+      setUser(null);
+      setOverview(null);
+    } catch (cause) {
+      notify(cause.message, 'error');
+    }
   }
 
   const selectTab = useCallback((key, intent = null) => {
     const next = VALID_ADMIN_TABS.includes(key) ? key : 'analytics';
     setTab(next);
+    window.scrollTo({ top: 0, behavior: 'instant' });
     setTabIntent(intent);
     setMenuOpen(false);
     try {
       const url = new URL(window.location.href);
       url.searchParams.set('tab', next);
-      window.history.replaceState(null, '', `${url.pathname}${url.search}`);
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}`);
     } catch {
       // Ignore URL update errors in test environments.
     }
@@ -2064,7 +1965,8 @@ function AdminApp({ navigate }) {
 
   return (
     <div className="admin-shell curator-studio" data-studio-mode={studioMode}>
-      <aside className={`admin-aside ${menuOpen ? 'is-open' : ''}`}>
+      <aside ref={menuRef} id="studio-navigation" aria-label="策展工作室导航"
+        role={menuOpen ? 'dialog' : undefined} aria-modal={menuOpen || undefined} className={`admin-aside ${menuOpen ? 'is-open' : ''}`}>
         <div className="admin-aside-head">
           <button className="brand admin-brand" onClick={() => navigate('/')}>
             <span className="brand-mark">ML</span>
@@ -2088,7 +1990,7 @@ function AdminApp({ navigate }) {
             <div className="studio-nav-group" key={group.title}>
               <div className="studio-nav-group-label">{group.title}</div>
               {group.items.map(({ key, code, Icon, label, hint, badge, badgeMuted }) => (
-                <button key={key} className={tab === key ? 'active' : ''} onClick={() => selectTab(key)}>
+                <button key={key} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'active' : ''} onClick={() => selectTab(key)}>
                   <span className="studio-nav-code">{code}</span>
                   <Icon size={16} />
                   <span className="studio-nav-copy">
@@ -2114,11 +2016,11 @@ function AdminApp({ navigate }) {
         <IconButton icon={LogOut} className="ghost admin-logout" onClick={logout}>退出登录</IconButton>
       </aside>
 
-      {menuOpen ? <button className="admin-scrim" aria-label="关闭后台导航" onClick={() => setMenuOpen(false)} /> : null}
+      {menuOpen ? <button className="admin-scrim" aria-hidden="true" tabIndex={-1} onClick={() => setMenuOpen(false)} /> : null}
 
-      <div className="admin-workspace">
+      <div className="admin-workspace" inert={menuOpen}>
         <header className="admin-mobile-bar">
-          <button className="admin-menu-toggle" aria-label="切换后台导航" onClick={() => setMenuOpen((value) => !value)}>
+          <button className="admin-menu-toggle" aria-label="切换后台导航" aria-expanded={menuOpen} aria-controls="studio-navigation" onClick={() => setMenuOpen((value) => !value)}>
             {menuOpen ? <X size={19} /> : <Menu size={19} />}
           </button>
           <div>
@@ -2176,6 +2078,7 @@ function AdminApp({ navigate }) {
           )}
           {tab === 'articles' && (
             <ArticlesWorkbench
+              aiConfigured={Boolean(overview?.ai?.astraEnabled)}
               initialIntent={tabIntent}
               onClearIntent={clearIntent}
               onChanged={refreshOverview}
@@ -2244,7 +2147,9 @@ function AdminApp({ navigate }) {
 }
 
 function LoginView({ onLogin, error, setError, navigate }) {
-  const [form, setForm] = useState({ username: 'root', password: '' });
+  const [form, setForm] = useState({ username: '', password: '' });
+  const [reveal, setReveal] = useState(false);
+  const [pending, setPending] = useState(false);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -2254,12 +2159,22 @@ function LoginView({ onLogin, error, setError, navigate }) {
 
   async function submit(event) {
     event.preventDefault();
+    if (pending) return;
+    if (!form.username.trim()) {
+      setError('请填写管理员账号。');
+      return;
+    }
+    setPending(true);
     setError('');
     try {
-      const result = await api('/admin/login', { method: 'POST', body: form });
+      const result = await api('/admin/login', {
+        method: 'POST', body: { username: form.username.trim(), password: form.password }
+      });
       onLogin(result.user);
     } catch (loginError) {
       setError(loginError.message);
+    } finally {
+      setPending(false);
     }
   }
 
@@ -2294,7 +2209,7 @@ function LoginView({ onLogin, error, setError, navigate }) {
             <span>CURATOR GATEWAY · 馆长航标站</span>
             <h2>照看一座持续生长的私人数字博物馆</h2>
             <p>
-              在这里维护 2018—2026 的文字档案、相册影像、时间节点、访客留言与全站备份。所有改动实时同步至群岛前台。
+              整理文章和照片，回复留言，备份馆藏。工作副本和私密草稿仅自己可见。
             </p>
             <div className="gateway-coords">
               <span>37°30&apos;N WEIHAI</span>
@@ -2304,21 +2219,31 @@ function LoginView({ onLogin, error, setError, navigate }) {
           </div>
         </aside>
 
-        <form className="login-panel gateway-form-pane" onSubmit={submit}>
+        <form className="login-panel gateway-form-pane" onSubmit={submit} aria-busy={pending} onChange={() => setError('')}>
           <div className="login-icon"><Shield size={24} /></div>
           <span className="gateway-kicker">CURATOR PASS · 策展人验证</span>
           <h1>馆长控制台登录</h1>
-          <p className="gateway-sub">请输入管理员凭证以开启馆藏编辑与备份权限。</p>
+          <p className="gateway-sub">登录后可管理馆藏、访客互动和站点备份。</p>
           <label className="gateway-field">
             <span>管理员账号</span>
-            <input value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} placeholder="账号" />
+            <input name="username" autoComplete="username" required readOnly={pending} value={form.username}
+              onChange={event => setForm({ ...form, username: event.target.value })} placeholder="请输入账号" />
           </label>
-          <label className="gateway-field">
-            <span>通行密钥</span>
-            <input value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} placeholder="密码" type="password" />
-          </label>
-          {error ? <p className="form-error">{error}</p> : null}
-          <IconButton icon={Shield} className="gateway-submit-btn">签发通行证并进入</IconButton>
+          <div className="gateway-field">
+            <label htmlFor="curator-password">密码</label>
+            <div className="gateway-password">
+              <input id="curator-password" name="password" autoComplete="current-password" required readOnly={pending}
+                value={form.password} onChange={event => setForm({ ...form, password: event.target.value })}
+                placeholder="请输入密码" type={reveal ? 'text' : 'password'} />
+              <button type="button" aria-label={reveal ? '隐藏密码' : '显示密码'} onClick={() => setReveal(!reveal)}>
+                {reveal ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+          </div>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <IconButton icon={Shield} className="gateway-submit-btn" disabled={pending}>
+            {pending ? '正在验证…' : '登录工作室'}
+          </IconButton>
           <button type="button" className="gateway-back-link" onClick={() => navigate('/')}>
             ← 返回人生群岛前台
           </button>
@@ -2339,27 +2264,19 @@ function AdminToolbar({ meta, children }) {
   );
 }
 
-function AdminModal({ open, title, subtitle, children, onClose, size = '' }) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
-
+function AdminModal({ open, title, subtitle, children, onClose, size = '', busy = false }) {
+  const dialogRef = useModalFocus(open, onClose, 'input:not([type="hidden"]):not([type="file"]), textarea, select');
   if (!open) return null;
 
   return (
     <div className="admin-modal-backdrop" onMouseDown={onClose}>
-      <div className={`admin-modal ${size}`} role="dialog" aria-modal="true" aria-label={title} onMouseDown={(event) => event.stopPropagation()}>
+      <div ref={dialogRef} className={`admin-modal ${size}`} role="dialog" aria-modal="true" aria-label={title} onMouseDown={(event) => event.stopPropagation()}>
         <header className="admin-modal-head">
           <div>
             <h2>{title}</h2>
             {subtitle ? <p>{subtitle}</p> : null}
           </div>
-          <button className="admin-modal-close" type="button" aria-label="关闭弹窗" onClick={onClose}>
+          <button className="admin-modal-close" disabled={busy} type="button" aria-label="关闭弹窗" onClick={onClose}>
             <X size={18} />
           </button>
         </header>
@@ -2461,32 +2378,17 @@ function AdminSection({ title, subtitle, children }) {
   );
 }
 
-function DataTable({ title, rows, columns }) {
+function Loading({ label }) {
+  return <div className="state-view" role="status"><div className="loader" /><p>{label}</p></div>;
+}
+
+function ErrorView({ message, retry }) {
   return (
-    <div className="data-table">
-      <h3>{title}</h3>
-      <table>
-        <thead>
-          <tr>{columns.map((column) => <th key={column}>{column}</th>)}</tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => (
-            <tr key={row.id || `${title}-${index}`}>
-              {columns.map((column) => <td key={column}>{column === 'createdAt' ? formatDateTime(row[column]) : row[column]}</td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div role="alert" className="state-view error">
+      <p>{message}</p>
+      {retry && <button type="button" className="quiet-link" onClick={retry}>重新加载</button>}
     </div>
   );
-}
-
-function Loading({ label }) {
-  return <div className="state-view"><div className="loader" /><p>{label}</p></div>;
-}
-
-function ErrorView({ message }) {
-  return <div className="state-view error"><p>{message}</p></div>;
 }
 
 function EmptyState({ text }) {
@@ -2494,21 +2396,8 @@ function EmptyState({ text }) {
 }
 
 function App() {
-  const [route, setRoute] = useState(routeFromLocation());
-
-  useEffect(() => {
-    const onPop = () => setRoute(routeFromLocation());
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, []);
-
-  const navigate = useCallback((to) => {
-    window.history.pushState(null, '', `${BASE_PATH}${to}`);
-    setRoute(routeFromLocation());
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
-
-  return <Shell route={route} navigate={navigate} />;
+  const route = useSiteRoute();
+  return <Shell route={route} navigate={goToRoute} />;
 }
 
 const root = import.meta.hot?.data?.root || createRoot(document.getElementById('root'));

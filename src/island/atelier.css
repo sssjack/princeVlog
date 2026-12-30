@@ -56,172 +56,139 @@
 
 /* ── 2. Curator's Command Palette (Ctrl/Cmd + K) ── */
 
-.cmd-backdrop {
-  align-items: flex-start;
-  padding-top: min(12vh, 96px);
+.island-modal-backdrop.cmd-backdrop {
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  padding: max(12px, min(11dvh, 94px)) 14px 14px;
+  background: rgb(15 29 24 / 58%);
+  backdrop-filter: blur(5px);
 }
-
-.cmd-palette {
-  width: min(640px, calc(100vw - 24px));
+.island-modal.cmd-palette {
+  display: flex;
+  flex-direction: column;
+  width: min(636px, 100%);
+  max-height: min(75dvh, 680px);
+  min-width: 0;
   padding: 0;
   overflow: hidden;
-  border: 2px solid #17211d;
-  border-radius: 12px;
-  background: #fdfaf3;
-  box-shadow: 10px 10px 0 rgba(23, 33, 29, 0.85);
+  background: var(--panel-solid);
+  color: var(--ink-strong);
+  border: 1px solid var(--line-strong);
+  border-radius: 15px;
+  box-shadow: 0 20px 64px #081c1745, 3px 4px 0 #15231d55;
 }
-
-.cmd-input-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 16px;
-  border-bottom: 1.5px solid #17211d;
-  background: #fffdf7;
-}
-
-.cmd-search-icon {
-  color: #e05a2b;
-  flex-shrink: 0;
-}
-
-.cmd-input-row input {
-  flex: 1;
-  border: 0;
-  background: transparent;
-  font-size: 15px;
-  font-weight: 600;
-  color: #17211d;
-  outline: none;
-}
-
-.cmd-esc {
-  font-family: var(--mono-font);
-  font-size: 10.5px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  border: 1px solid #c9c1b2;
-  background: #f5efe3;
-  color: #4b5550;
-}
-
-.cmd-close-x {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: #4b5550;
-  cursor: pointer;
-}
-
-.cmd-close-x:hover {
-  border-color: #17211d;
-  background: #f5efe3;
-}
-
-.cmd-results {
-  max-height: min(56vh, 420px);
-  overflow-y: auto;
-  padding: 8px;
-  display: grid;
-  gap: 4px;
-}
-
-.cmd-empty {
-  padding: 28px 16px;
-  text-align: center;
-  font-size: 13.5px;
-  color: #6b7570;
-}
-
-.cmd-item {
+.cmd-input-row, .cmd-item, .cmd-footer {
   display: flex;
   align-items: center;
   gap: 12px;
-  width: 100%;
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1.5px solid transparent;
+}
+.cmd-input-row {
+  padding: 10px 14px 10px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.cmd-search-icon { color: var(--accent-hover); flex: none; }
+.cmd-palette .cmd-input-row input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  outline: 0;
   background: transparent;
-  color: #17211d;
+  font: 600 17px/1.5 var(--sans-font);
+  color: var(--ink-strong);
+  box-shadow: none;
+}
+.cmd-input-row:focus-within { border-color: var(--accent-hover); }
+.cmd-close-x {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+}
+.cmd-close-x:hover { background: var(--soft); }
+.cmd-results-meta {
+  padding: 16px 22px 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.cmd-results {
+  padding: 2px 10px 12px;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scroll-padding: 10px;
+}
+.cmd-item {
+  width: 100%;
+  min-height: 64px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
   text-align: left;
   cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease;
 }
-
 .cmd-item.is-active {
-  background: #fffdf7;
-  border-color: #17211d;
-  box-shadow: 3px 3px 0 rgba(23, 33, 29, 0.16);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent-hover), transparent 45%);
 }
-
 .cmd-item-icon {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--cmd-accent, #e05a2b) 14%, #fff);
-  color: var(--cmd-accent, #e05a2b);
-  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--cmd-accent, var(--accent-hover)) 12%, var(--panel-solid));
+  color: var(--cmd-accent, var(--ink-strong));
 }
-
 .cmd-item-copy {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: grid;
+  gap: 4px;
 }
-
-.cmd-item-copy strong {
-  font-size: 14px;
-  font-weight: 700;
+.cmd-item-copy strong, .cmd-item-copy small {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  line-height: 1.45;
 }
-
-.cmd-item-copy small {
-  font-size: 12px;
-  color: #6b7570;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.cmd-item-group {
-  font-family: var(--mono-font);
-  font-size: 10.5px;
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: #f2ebe0;
-  color: #4b5550;
-  white-space: nowrap;
-}
-
-.cmd-item-arrow {
-  color: #9ca3af;
-  flex-shrink: 0;
-}
-
-.cmd-item.is-active .cmd-item-arrow {
-  color: var(--cmd-accent, #e05a2b);
-}
-
+.cmd-item-copy strong { font-size: 15px; color: var(--ink-strong); }
+.cmd-item-copy small { font-size: 13px; color: var(--muted); }
+.cmd-item-group { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.cmd-item-arrow { flex: none; color: var(--accent-hover); opacity: 0; }
+.cmd-item.is-active .cmd-item-arrow { opacity: 1; }
 .cmd-footer {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  padding: 10px 16px;
-  border-top: 1px dashed #c9c1b2;
-  background: #f5efe3;
-  font-family: var(--mono-font);
-  font-size: 11px;
-  color: #6b7570;
+  padding: 13px 22px;
+  border-top: 1px solid var(--line);
+  background: var(--soft);
+  font-size: 12px;
+  color: var(--muted);
+}
+@media (max-width: 600px), (max-height: 560px) {
+  .island-modal-backdrop.cmd-backdrop { padding: max(10px, env(safe-area-inset-top)) 10px; }
+  .island-modal.cmd-palette { max-height: calc(100dvh - 32px); }
+  .cmd-input-row { padding: 5px 5px 5px 14px; gap: 8px; }
+  .cmd-item { padding: 9px 8px; gap: 9px; }
+  .cmd-results-meta { padding: 12px 16px 6px; }
+  .cmd-results { padding: 2px 6px 8px; }
+  .cmd-palette .cmd-input-row input { font-size: 16px; }
+  .cmd-item-copy strong { white-space: normal; overflow-wrap: anywhere; }
+  .cmd-item-arrow, .cmd-footer { display: none; }
+}
+@media (max-width: 359px) {
+  .cmd-input-row > svg { display: none; }
+  .cmd-item-group { max-width: 4em; white-space: normal; }
 }
 
 /* ── 3. Ambient Soundscape Mixer Modal ── */

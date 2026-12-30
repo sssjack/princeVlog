@@ -2,9 +2,9 @@
 
 本文档记录 PrinceVlog 从本地开发、推送仓库到服务器上线的完整流程。当前线上访问路径为：
 
-- 前台：`http://www.clockwise.asia/princevlog/`
-- 后台：`http://www.clockwise.asia/princevlog/admin`
-- API：`http://www.clockwise.asia/princevlog/api`
+- 前台：`https://www.clockwise.asia/princevlog/`
+- 后台：`https://www.clockwise.asia/princevlog/admin`
+- API：`https://www.clockwise.asia/princevlog/api`
 
 > 安全提醒：不要把服务器密码、后台密码、`SESSION_SECRET` 或真实 `ADMIN_PASSWORD` 写入 Git 仓库。生产环境优先使用 `ADMIN_PASSWORD_HASH`。
 
@@ -125,14 +125,15 @@ ADMIN_USER=root
 ADMIN_PASSWORD_HASH='replace-with-scrypt-hash'
 SESSION_SECRET='replace-with-long-random-string'
 COOKIE_SECURE=false
-APIYI_LLM_API_KEY='replace-with-api-key'
+APIYI_LLM_API_KEY=
 APIYI_LLM_MODEL=gpt-5.6-luna
+ASTRA_REVIEWS_ENABLED=true
 APIYI_LLM_API_URL=https://api.apiyi.com/v1/chat/completions
 ```
 
 如果后续启用 HTTPS，可以把 `COOKIE_SECURE` 改为 `true`。
 
-`APIYI_LLM_API_KEY` 用于首页 Ask Prince AI、文章点评、年度总评及时间轴标题，统一使用 `APIYI_LLM_MODEL`（默认 `gpt-5.6-luna`）。已有点评缓存（包括离线写入的 `智者评注`）保留原始模型标记，只要 `sourceHash` 与 `formatVersion` 与正文一致，服务重启不会覆盖；若通过脚本离线修改正文或评注，需调用 `server/aiReview.js` 与 `server/timelineInsight.js` 提供的哈希函数同步更新 `sourceHash`。AI 问答只会把已发布文章、摘要和 AI 复盘检索片段发送给模型；草稿不会进入公开知识库。不要把真实 API Key 写入仓库。
+`APIYI_LLM_API_KEY` 配置在服务端。问答、年度总评和时间轴标题沿用 `APIYI_LLM_MODEL`。文章回信单独请求 `gpt-6.3-astra`，并检查网关返回的模型标识、文章来源及可见性。开启后，启动时会将缺少回信的公开文章排队发送给网关。若要停用新回信，设置 `ASTRA_REVIEWS_ENABLED=false` 并重启，已有有效回信仍可阅读。密钥和文章数据不进入 Git。
 
 注意：项目启动时自动读取 `.env`，已有进程环境变量优先。使用 PM2 更新配置时，请重新导入 `.env` 并使用 `--update-env` 重启。
 
@@ -224,18 +225,18 @@ systemctl reload nginx
 部署完成后依次检查：
 
 ```bash
-curl -I http://www.clockwise.asia/princevlog/
-curl -I http://www.clockwise.asia/princevlog/admin
-curl http://www.clockwise.asia/princevlog/api/public/bootstrap
-curl -X POST http://www.clockwise.asia/princevlog/api/public/profile-chat \
+curl -I https://www.clockwise.asia/princevlog/
+curl -I https://www.clockwise.asia/princevlog/admin
+curl https://www.clockwise.asia/princevlog/api/public/bootstrap
+curl -X POST https://www.clockwise.asia/princevlog/api/public/profile-chat \
   -H 'Content-Type: application/json' \
   -d '{"question":"Prince 这几年最大的变化是什么？"}'
 ```
 
 浏览器访问：
 
-- `http://www.clockwise.asia/princevlog/`
-- `http://www.clockwise.asia/princevlog/admin`
+- `https://www.clockwise.asia/princevlog/`
+- `https://www.clockwise.asia/princevlog/admin`
 
 后台登录后检查：
 
@@ -253,14 +254,14 @@ curl -X POST http://www.clockwise.asia/princevlog/api/public/profile-chat \
 ### 7.1 推荐方式：本地构建 + 独立发布目录（与当前线上一致）
 
 1. 在本地执行 `npm test` 与 `npm run build`，提交并推送代码到 `origin main`（不要提交 `tests/` 与未跟踪的本地素材如 `src/assets/site-backdrop-*.jpg`）。
-2. 将 `dist/`、`server/`、`src/`（排除上述未跟踪素材）、根目录配置文件及 `REVISION` 打包上传至服务器，解压到 `/opt/princevlog/releases/frontend-<rev>`。
+2. 将 `dist/`、`public/`、`server/`、`src/`（排除上述未跟踪素材）、根目录配置文件及 `REVISION` 打包上传至服务器，解压到 `/opt/princevlog/releases/frontend-<rev>`。
 3. 在服务器上复制私有配置并切换软链：
 
 ```bash
 REL=/opt/princevlog/releases/frontend-<rev>
 cp -a /opt/princevlog/current/.env "$REL/.env"
 chmod 600 "$REL/.env"
-ln -s /opt/princevlog/releases/20260601140542/node_modules "$REL/node_modules"
+ln -s "$(readlink -f /opt/princevlog/current/node_modules)" "$REL/node_modules"
 chmod -R a+rX "$REL/dist"
 ln -sfn "$REL" /opt/princevlog/current
 cd /opt/princevlog/current
@@ -292,7 +293,7 @@ pm2 restart princevlog --update-env
 ```bash
 pm2 status
 curl -I http://127.0.0.1:4210/princevlog/
-curl -I http://www.clockwise.asia/princevlog/
+curl -I https://www.clockwise.asia/princevlog/
 curl -X POST http://127.0.0.1:4210/princevlog/api/public/profile-chat \
   -H 'Content-Type: application/json' \
   -d '{"question":"Prince 这几年最大的变化是什么？"}'
@@ -309,7 +310,7 @@ mkdir -p /opt/princevlog/backups
 tar -czf /opt/princevlog/backups/princevlog-data-$(date +%F-%H%M%S).tar.gz -C /opt/princevlog data
 ```
 
-恢复或**离线修改 `data.json`** 前必须先停止服务（`server/store.js` 会在内存中缓存 `data.json`，并在每次访问请求结束时写回磁盘；不先停服可能导致实时访问写入覆盖你的修改）：
+恢复或**离线修改 `data.json`** 前必须先停止服务（`server/store.js` 会在内存中缓存 `data.json`，并在合并写入短时间内的访问记录；不先停服可能导致实时访问写入覆盖你的修改）：
 
 ```bash
 pm2 stop princevlog

@@ -64,7 +64,8 @@ export function getAnnualTimelineInsightSource(articles = []) {
       `标题：${cleanText(article.title)}`,
       `摘要：${cleanText(article.excerpt)}`,
       `时间节点：\n${events}`,
-      `已有 AI 点评：${cleanText(article.aiReview?.content)}`,
+      // Preserve the old chronology's source, without feeding new letters into another prompt.
+      ...(article.aiReview?.formatVersion === 'friend-letter-v1' ? [] : [`已有 AI 点评：${cleanText(article.aiReview?.content)}`]),
       `正文节选：\n${truncateText(article.content, MAX_ARTICLE_CHARS)}`
     ].join('\n\n');
   }).join('\n\n---\n\n');

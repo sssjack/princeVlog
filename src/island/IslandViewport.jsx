@@ -37,6 +37,8 @@ const PERIOD_ICONS = {
 };
 
 export const IslandViewport = forwardRef(function IslandViewport({
+  initialZone,
+  celebrateOnReady,
   onEnterZone,
   onOpenCodex,
   onOpenStory,
@@ -345,6 +347,19 @@ export const IslandViewport = forwardRef(function IslandViewport({
 
   const hoveredZone = hoveredZoneId ? getZoneById(hoveredZoneId) : null;
   const previewedZone = previewedZoneId ? getZoneById(previewedZoneId) : null;
+  const arrivalHandled = useRef(false);
+  useEffect(() => {
+    if (!sceneReady || arrivalHandled.current) return;
+    arrivalHandled.current = true;
+    if (initialZone && getZoneById(initialZone)) {
+      setPreviewedZoneId(initialZone);
+      sceneRef.current?.previewZone(initialZone);
+    }
+    if (celebrateOnReady) {
+      sceneRef.current?.celebrate();
+      showBubble(DAODAO_LINES.celebrate, { force: true, duration: 9000 });
+    }
+  }, [initialZone, celebrateOnReady, sceneReady, showBubble]);
   const period = DAY_PERIODS[periodId] || DAY_PERIODS.afternoon;
   const PeriodIcon = PERIOD_ICONS[period.id];
   const useThree = mode === '3d' && webglSupported && !sceneError;

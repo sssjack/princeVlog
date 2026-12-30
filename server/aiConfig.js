@@ -1,5 +1,5 @@
 const DEFAULT_API_URL = 'https://api.apiyi.com/v1/chat/completions';
-const DEFAULT_MODEL = 'gpt-5.6-luna';
+export const DEFAULT_MODEL = 'gpt-5.6-luna';
 
 export function isAiConfigured(env = process.env) {
   return Boolean(String(env.APIYI_LLM_API_KEY || '').trim());

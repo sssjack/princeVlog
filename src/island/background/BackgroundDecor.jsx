@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useImperativeHandle, useRef, useState } from 'react';
 import { playIslandChime } from '../config.js';
 import { ATLAS_EGG_MESSAGES } from './atlasConfig.js';
 
@@ -9,13 +9,17 @@ import { ATLAS_EGG_MESSAGES } from './atlasConfig.js';
 export function BackgroundDecor({
   pageTheme = 'home',
   quiet = false,
-  scrollProgress = 0,
+  routeRef,
 }) {
-  if (quiet) return null;
-
-  const clamped = Math.max(0, Math.min(1, Number(scrollProgress) || 0));
   const routeLength = 920;
-  const dashOffset = routeLength * (1 - Math.max(0.08, clamped));
+  const path = useRef(null);
+  const [stop, setStop] = useState(0);
+  useImperativeHandle(routeRef, () => progress => {
+    if (!path.current) return;
+    path.current.style.strokeDashoffset = String(routeLength * (1 - Math.max(0.08, progress)));
+    setStop(progress > 0.92 ? 3 : progress > 0.66 ? 2 : progress > 0.32 ? 1 : 0);
+  }, []);
+  if (quiet) return null;
 
   return (
     <div className={`atlas-layer atlas-decor is-${pageTheme}`} aria-hidden="true">
@@ -41,12 +45,12 @@ export function BackgroundDecor({
           strokeWidth="1.6"
           strokeLinecap="round"
           strokeDasharray={routeLength}
-          strokeDashoffset={dashOffset}
+          ref={path}
         />
         <circle cx="62" cy="40" r="3" fill="var(--accent)" opacity="0.55" />
-        <circle cx="56" cy="330" r="2.6" fill="currentColor" opacity={clamped > 0.32 ? 0.6 : 0.2} />
-        <circle cx="58" cy="630" r="2.6" fill="currentColor" opacity={clamped > 0.66 ? 0.6 : 0.2} />
-        <circle cx="54" cy="865" r="3.2" fill="var(--accent)" opacity={clamped > 0.92 ? 0.8 : 0.2} />
+        <circle cx="56" cy="330" r="2.6" fill="currentColor" opacity={stop >= 1 ? 0.6 : 0.2} />
+        <circle cx="58" cy="630" r="2.6" fill="currentColor" opacity={stop >= 2 ? 0.6 : 0.2} />
+        <circle cx="54" cy="865" r="3.2" fill="var(--accent)" opacity={stop >= 3 ? 0.8 : 0.2} />
       </svg>
 
       {/* Restrained floating sunlight motes (6 slow particles, edge-weighted) */}

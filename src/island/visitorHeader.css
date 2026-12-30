@@ -217,3 +217,25 @@
 @media (max-width: 339px) {
   .public-shell .site-header .header-passport-btn span { display: none; }
 }
+
+/* Float only when there is a real margin on each side of the 1180px spread. */
+.header-map-menu { display: none; }
+@media (max-width: 1600px) {
+  .public-shell .mini-island-map { display: none; }
+  .public-shell .header-map-menu { display: block; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  .public-shell .visitor-tools[open] .visitor-tool-list { width: min(284px, calc(100vw - 28px)); overscroll-behavior: contain; }
+  .header-map-menu .mini-map-zone-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+  .public-shell .header-map-menu .mini-map-zone-btn {
+    padding: 6px;
+    gap: 6px;
+    min-height: 40px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .public-shell .header-map-menu .mini-map-zone-btn.is-active { background: var(--accent-soft); }
+  .header-map-menu .mini-map-zone-btn i { flex: 0 0 7px; height: 7px; }
+}
+@media (max-width: 760px) {
+  .public-shell:has(:focus:is(input, textarea, select)) .back-to-top { display: none; }
+  .public-shell .back-to-top { bottom: calc(16px + env(safe-area-inset-bottom)); }
+}

@@ -187,8 +187,7 @@ function articleKnowledgeSource(article) {
     cleanText(article.title),
     cleanText(article.subtitle),
     cleanText(article.excerpt),
-    stripMarkdown(article.content),
-    cleanText(article.aiReview?.content)
+    stripMarkdown(article.content)
   ].filter(Boolean).join('\n\n');
 }
 
@@ -200,7 +199,6 @@ function publicArticlePayload(article) {
     slug: cleanText(article.slug || article.id),
     excerpt: cleanText(article.excerpt),
     content: String(article.content || ''),
-    aiReview: article.aiReview || {},
     status: article.status === 'draft' ? 'draft' : 'published',
     updatedAt: cleanText(article.updatedAt)
   };
@@ -249,7 +247,6 @@ export function buildProfileKnowledgeIndex(articles = [], {
       slug: article.slug,
       excerpt: article.excerpt,
       content: article.content,
-      aiReview: article.aiReview?.content,
       updatedAt: article.updatedAt
     }))), 'utf8')
     .digest('hex');
