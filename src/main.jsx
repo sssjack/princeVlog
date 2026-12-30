@@ -5,6 +5,7 @@ import { marked } from 'marked';
 import {
   Aperture,
   ArrowUp,
+  MailOpen,
   ArrowUpRight,
   BarChart3,
   Calendar,
@@ -1502,7 +1503,9 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
       </header>
       <ReadingTools article={article} size={size} onSize={changeSize} hasLetter={Boolean(article.astraReview)} />
       <div className={`article-reading-layout ${headings.length > 1 ? 'has-toc' : 'no-toc'}`}>
-        {headings.length > 1 && <ArticleTableOfContents headings={headings} />}
+        {headings.length > 1 && (article.astraReview
+          ? <ArticleTableOfContents headings={headings} hasLetter />
+          : <ArticleTableOfContents headings={headings} />)}
         <div className="article-reading-main" ref={readingRef}>
           <Markdown content={article.content} headings={headings} />
           {settings?.features?.treasureGame !== false && articleRelic ? (
@@ -1535,7 +1538,7 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
   );
 }
 
-function ArticleTableOfContents({ headings }) {
+function ArticleTableOfContents({ headings, hasLetter }) {
   const [activeId, setActiveId] = useState(headings[0]?.id || '');
   const [expandAll, setExpandAll] = useState(false);
   const [overrides, setOverrides] = useState({});
@@ -1560,6 +1563,7 @@ function ArticleTableOfContents({ headings }) {
   );
 
   const activeGroupId = useMemo(() => {
+    if (activeId === 'astra') return '';
     const found = groups.find(
       (group) => group.heading.id === activeId || group.children.some((child) => child.id === activeId)
     );
@@ -1567,7 +1571,7 @@ function ArticleTableOfContents({ headings }) {
   }, [groups, activeId]);
 
   const activeTitle = useMemo(
-    () => headings.find((item) => item.id === activeId)?.title || groups[0]?.heading.title || '',
+    () => activeId === 'astra' ? 'Astra 回信' : headings.find((item) => item.id === activeId)?.title || groups[0]?.heading.title || '',
     [headings, activeId, groups]
   );
 
@@ -1610,7 +1614,7 @@ function ArticleTableOfContents({ headings }) {
     const updateActiveHeading = () => {
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(() => {
-        const threshold = stickyOffset() + 38;
+        const threshold = stickyOffset() + 48;
         let current = headings[0]?.id || '';
 
         for (const heading of headings) {
@@ -1620,7 +1624,8 @@ function ArticleTableOfContents({ headings }) {
           }
         }
 
-        setActiveId(current);
+        const letter = hasLetter && document.getElementById('astra');
+        setActiveId(letter && letter.getBoundingClientRect().top <= threshold ? 'astra' : current);
       });
     };
 
@@ -1639,20 +1644,27 @@ function ArticleTableOfContents({ headings }) {
       window.removeEventListener('scroll', updateActiveHeading);
       window.removeEventListener('resize', onResize);
     };
-  }, [headings]);
+  }, [headings, hasLetter]);
 
   function jumpToHeading(id) {
     const isNarrow = window.matchMedia('(max-width: 980px)').matches;
     const disclosure = isNarrow ? document.querySelector('.toc-disclosure') : null;
     if (disclosure && disclosure.open) disclosure.open = false;
-    const target = document.getElementById(id);
+    const atTop = id === 'article-start';
+    const target = atTop ? document.querySelector('.article-detail h1') : document.getElementById(id);
     if (!target) return;
+    if (atTop) target.tabIndex = -1;
+    if (id === 'astra' || window.location.hash === '#astra') {
+      const url = new URL(window.location.href);
+      url.hash = id === 'astra' ? 'astra' : '';
+      window.history.replaceState(window.history.state, '', url);
+    }
     const header = document.querySelector('.site-header');
     const toc = document.querySelector('.article-toc-shell');
     const tocHeight = isNarrow ? (toc?.offsetHeight || 0) : 0;
     const offset = (header?.offsetHeight || 0) + tocHeight + 20;
     const top = target.getBoundingClientRect().top + window.scrollY - offset;
-    window.scrollTo({ top: Math.max(0, top), behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
+    window.scrollTo({ top: atTop ? 0 : Math.max(0, top), behavior: prefersReducedMotion() || id === 'astra' ? 'instant' : 'smooth' });
     target.focus({ preventScroll: true });
     setActiveId(id);
   }
@@ -1689,6 +1701,9 @@ function ArticleTableOfContents({ headings }) {
           </div>
         ) : null}
         <nav className="article-toc-list">
+          <button type="button" className="toc-top" onClick={() => jumpToHeading('article-start')}>
+            <ArrowUp size={14} /> 回到顶部
+          </button>
           {groups.map(({ heading, children }) => {
             const hasChildren = children.length > 0;
             const isActive = activeId === heading.id;
@@ -1744,6 +1759,12 @@ function ArticleTableOfContents({ headings }) {
               </div>
             );
           })}
+          {hasLetter && (
+            <button type="button" className="toc-letter" aria-current={activeId === 'astra' ? 'location' : undefined}
+              onClick={() => jumpToHeading('astra')}>
+              <MailOpen size={16} /> Astra 回信
+            </button>
+          )}
         </nav>
       </details>
     </aside>

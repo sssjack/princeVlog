@@ -67,7 +67,7 @@ function SearchDialog({
       if (article.astraTitle) {
         route('reply-' + article.id, article.astraTitle, '写给《' + article.title + '》',
           '/article/' + encodeURIComponent(article.slug) + '#astra', MailOpen, '回信',
-          [article.astraQuote, article.year, 'Astra 老友'].join(' '));
+          [article.astraQuote, article.year, 'GPT 6.3 Astra 老友 评价'].join(' '));
       }
       route('article-' + article.id, article.title,
         [article.year, article.categoryName, article.subtitle || article.excerpt].filter(Boolean).join(' · '),
@@ -216,11 +216,13 @@ function SearchDialog({
         'trips', 'zone-dock', 'zone-bazaar', 'act-codex', 'act-passport', 'act-ticket', 'act-soundscape'];
       return shortcuts.map(id => items.find(item => item.id === id)).filter(Boolean);
     }
+    const terms = q.split(/\s+/);
     const matches = [];
     for (const item of items) {
       const title = item.title.toLowerCase();
       const extra = [item.keywords, item.sub, item.group].join(' ').toLowerCase();
-      const rank = title === q ? 0 : title.startsWith(q) ? 1 : title.includes(q) ? 2 : extra.includes(q) ? 3 : -1;
+      const groupMatch = terms.every(part => title.includes(part) || extra.includes(part));
+      const rank = title === q ? 0 : title.startsWith(q) ? 1 : title.includes(q) ? 2 : extra.includes(q) ? 3 : groupMatch ? 4 : -1;
       if (rank >= 0) matches.push({ item, rank });
     }
     const results = matches.sort((a, b) => a.rank - b.rank).slice(0, 15).map(match => match.item);

@@ -237,6 +237,9 @@ curl -X POST https://www.clockwise.asia/princevlog/api/public/profile-chat \
 
 - `https://www.clockwise.asia/princevlog/`
 - `https://www.clockwise.asia/princevlog/admin`
+- [Astra 信箱](https://www.clockwise.asia/princevlog/articles?view=letters) 与 [2025 年回信](https://www.clockwise.asia/princevlog/article/my-2025-year-review#astra)
+
+批量验收时先通过 `GET /princevlog/api/public/articles` 获取公开文章标识，再请求 `GET /princevlog/api/public/articles/:slug?fields=review` 核对回信。此查询只读取回信状态和内容，不增加文章阅读次数。前端交互回归请使用独立数据副本，核对引文高亮、返回信纸和恢复原阅读进度。
 
 后台登录后检查：
 

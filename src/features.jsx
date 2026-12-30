@@ -25,7 +25,7 @@ import { RelicShowcase } from './island/RelicShowcase.jsx';
 import lighthouse from './assets/time-voyage.webp';
 import './homeHall.css';
 
-import { replaceSiteQuery, useLoad, useSiteQuery, cycleFocus } from './site.js';
+import { BASE, replaceSiteQuery, useLoad, useSiteQuery, cycleFocus } from './site.js';
 import { ExhibitHeading, CollectionEmpty, YearStories, SiteLink, Status, StoryCard, getArchiveSpan, pickCardVariant } from './collection/Collection.jsx';
 export { Cover, getArchiveSpan, SiteLink, StoryCard } from './collection/Collection.jsx';
 export { SearchArticles } from './collection/ArticleArchive.jsx';
@@ -64,6 +64,15 @@ function getTimeGreeting() {
   if (hour < 12) return '早安 · 把今天留下来';
   if (hour < 18) return '午后 · 慢慢翻几页';
   return '夜色温柔 · 适合阅读';
+}
+
+function albumCover(album) {
+  const demoCover = 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1200&q=80';
+  if (album.coverUrl === demoCover) {
+    const uploaded = album.photos.find(photo => photo.imageUrl?.startsWith(BASE + '/uploads/'));
+    if (uploaded) return uploaded.imageUrl;
+  }
+  return album.coverUrl || album.photos[0]?.imageUrl;
 }
 
 export function HomeExperience({
@@ -460,7 +469,7 @@ export function HomeExperience({
           </header>
           <div className="hall-prints">
             {albums.slice(0, 3).map((album) => {
-              const cover = album.coverUrl || album.photos[0]?.imageUrl;
+              const cover = albumCover(album);
               const photo = album.photos.find((item) => item.imageUrl === cover);
               const flipped = flippedAlbum === album.id;
               return (
@@ -626,7 +635,7 @@ export function PhotoGrid({ photos }) {
 }
 function AlbumCover({ album }) {
   const [failed, setFailed] = useState(false);
-  const image = album.coverUrl || album.photos[0]?.imageUrl;
+  const image = albumCover(album);
   return image && !failed ? (
     <img src={image} alt="" loading="lazy" onError={() => setFailed(true)} />
   ) : (
@@ -1184,6 +1193,8 @@ export function ReadingTools({ article, size = 0, onSize, hasLetter = false }) {
       setPercent(Math.round(value * 100));
       // Scrolling around the cover should not erase the last bookmark.
       if (event?.type !== 'scroll' || value < 0.02) return;
+      // Visiting an excerpt from an Astra letter is a detour, not a new bookmark.
+      if (node.querySelector('.astra-source')) return;
       if (value >= 0.98 && window.location.hash === '#astra') return;
       pending = value;
       window.clearTimeout(timer);

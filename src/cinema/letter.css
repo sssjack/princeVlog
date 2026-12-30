@@ -10,6 +10,25 @@
   font: 700 14px var(--sans-font);
 }
 .public-shell .reading-toolbar .read-astra:hover { background: #c8e6d6; }
+.article-toc-list .toc-top { display: none; }
+.article-toc-list :is(.toc-letter,.toc-top) {
+  align-items: center;
+  padding: 9px 10px;
+  gap: 8px;
+  color: #155b68;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font: 700 14px var(--sans-font);
+  cursor: pointer;
+}
+.article-toc-list .toc-letter { display: flex; margin-top: 4px; }
+.article-toc-list :is(.toc-letter,.toc-top):hover,
+.article-toc-list .toc-letter[aria-current] { background: #d7eee3; }
+@media (max-width:980px) {
+  .article-toc-list .toc-top { display: flex; }
+  .public-shell:has(.article-detail .article-toc) .back-to-top { display: none; }
+}
 .public-shell .article-reading-main .astra-letter {
   --post-ink: #16344a;
   margin: 36px auto 0;
@@ -148,7 +167,7 @@
 .astra-return button + button { border-left: 1px solid #fffa; }
 .astra-return button:hover { color: #ffcf57; }
 @media (max-width: 760px) {
-  .public-shell .article-reading-main .astra-letter { scroll-margin-top: 158px; padding: 28px 19px; }
+  .public-shell .article-reading-main .astra-letter { scroll-margin-top: 168px; padding: 28px 19px; }
   .astra-letter header.has-stamp { padding-right: 0; }
   .astra-letter .astra-stamp { width: 58px; height: 43px; top: -7px; padding: 2px; }
   .astra-letter .astra-byline { font-size: 13px; }

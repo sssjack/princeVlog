@@ -337,6 +337,41 @@
 @media (max-width: 1499px) {
   .public-shell .mini-island-map { display: none; }
 }
+@media (max-height: 620px) and (orientation: portrait) {
+  .year-projector { --strip-height: 88px; }
+  .film-stage { min-height: max(462px,calc(100svh - var(--strip-height))); padding-top: 196px; }
+  .film-art { height: 77%; }
+  .film-copy p { font-size: 13px; }
+  .film-actions { margin-top: 10px; }
+  .film-deck { padding-bottom: 5px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .year-projector { --strip-height: 78px; }
+  .year-projector .film-stage { min-height: max(295px,calc(100svh - var(--strip-height))); padding: 78px 5vw 14px; align-items: center; }
+  .film-art { height: 100%; }
+  .film-stage::after {
+    background: linear-gradient(90deg,#051c33d9,transparent 75%),
+      linear-gradient(#04192fa8,transparent 35%,transparent 68%,#091d30);
+  }
+  .film-content { width: 58vw; }
+  .film-copy .frame-heading { margin: 8px 0; }
+  .film-content .film-copy .frame-heading time { font-size: clamp(56px,18svh,82px); }
+  .film-content .film-copy .frame-heading span { margin-top: 8px; font-size: 4.2vw; }
+  .film-copy p { display: none; }
+  .film-actions { margin-top: 12px; }
+  .film-actions a { min-height: 40px; font-size: 14px; padding-inline: 14px; }
+  .film-location { top: auto; bottom: 9px; right: 5vw; left: auto; font-size: 12px; }
+  .film-deck { padding-block: 0; }
+  .film-strip button { flex-basis: 78px; max-width: 105px; font-size: 20px; }
+  .film-controls { display: flex; }
+  .film-controls .film-play { width: 40px; }
+}
+@media (max-height: 520px) and (orientation: landscape) and (max-width:760px) {
+  .year-projector .film-stage { padding-top: 100px; }
+  .film-overline { display: none; }
+  .film-actions { gap: 8px; }
+  .film-actions a { font-size: 13px; padding-inline: 10px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .year-projector *, .public-shell .site-header .brand svg { transition: none; animation: none; }
 }
