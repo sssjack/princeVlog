@@ -263,7 +263,8 @@ curl -X POST https://www.clockwise.asia/princevlog/api/public/profile-chat \
 set -eu
 ROOT=/opt/princevlog
 OLD=$(readlink -f "$ROOT/current")
-test -n "${REV:?}" && test "$(cat "${REL:?}/REVISION")" = "$REV"
+test -n "${REV:?}"
+test "$(cat "${REL:?}/REVISION")" = "$REV"
 test -s "$REL/dist/index.html"
 cmp "$OLD/package-lock.json" "$REL/package-lock.json"
 install -m 600 "$OLD/.env" "$REL/.env"
@@ -272,7 +273,12 @@ ln -s "$REL" "$ROOT/next-$REV"
 mv -Tf "$ROOT/next-$REV" "$ROOT/current"
 pm2 restart princevlog
 test "$(readlink -f /proc/$(pm2 pid princevlog)/cwd)" = "$REL"
-curl -fsS --retry 5 --retry-connrefused https://www.clockwise.asia/princevlog/ -o /dev/null
+# 系统自带的 curl 版本较旧，先等待本地进程就绪，再验证域名。
+for attempt in 1 2 3 4 5; do
+  if curl -fsS --max-time 4 http://127.0.0.1:4210/princevlog/ -o /dev/null; then break; fi
+  sleep 1
+done
+curl -fsS --max-time 8 https://www.clockwise.asia/princevlog/ | cmp - "$REL/dist/index.html"
 ```
 
 检查第 6 节列出的路径和后台鉴权。若新版本不可用，重新用临时软链接指向 `OLD`，原子替换 `current` 并重启同一进程。旧版本应保留对应依赖。切回代码时保留最新数据，避免丢失发布后的留言、草稿和编辑。
