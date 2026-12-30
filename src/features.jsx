@@ -6,6 +6,8 @@ import {
   X,
   Camera,
   Clock3,
+  Feather,
+  MailOpen,
   Sparkles,
   History,
   MapPin,
@@ -14,6 +16,7 @@ import {
   Map as MapIcon,
 } from 'lucide-react';
 import './features.css';
+import { ArticleResponses, clearResponseAnchor, jumpToResponse } from './cinema/readingAnchors.js';
 import { createSpotlightHandlers, createTiltHandlers, prefersReducedMotion, useReveal } from './motion.js';
 import { YEAR_CHRONICLE, getCuratedArticle, getCuratedYear } from './island/yearChronicle.js';
 import { ISLAND_ZONES } from './island/config.js';
@@ -300,6 +303,7 @@ export function HomeExperience({
           </summary>
           <div className="zone-directory">
             {ISLAND_ZONES.map((z) => {
+              if (!treasure.enabled && z.id === 'mist') return null;
               const locked = z.id === 'mist' && !treasure.unlocked;
               const body = (
                 <>
@@ -512,6 +516,22 @@ export function HomeExperience({
   );
 }
 
+function PhotoImage({ photo, full = false }) {
+  const [failed, setFailed] = useState(false);
+  if (failed || !photo.imageUrl) {
+    return (
+      <span className="gallery-unavailable">
+        <Camera size={27} />照片暂时无法显示
+        {full && photo.imageUrl && <button type="button" onClick={() => setFailed(false)}>重新加载</button>}
+      </span>
+    );
+  }
+  return (
+    <img src={photo.imageUrl} alt={photo.title || '生活照片'} loading={full ? 'eager' : 'lazy'}
+      decoding="async" onError={() => setFailed(true)} />
+  );
+}
+
 export function Lightbox({ photos, index, onClose, onIndex }) {
   const dialog = useRef(null);
   const touch = useRef(null);
@@ -565,10 +585,11 @@ export function Lightbox({ photos, index, onClose, onIndex }) {
       <figure
         key={photo.id || index}
         onTouchStart={(e) => {
-          touch.current = [e.touches[0].clientX, e.touches[0].clientY];
+          touch.current = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null;
         }}
+        onTouchCancel={() => { touch.current = null; }}
         onTouchEnd={(e) => {
-          if (!touch.current) return;
+          if (!touch.current || e.touches?.length || !e.changedTouches?.length) return;
           const dx = e.changedTouches[0].clientX - touch.current[0];
           const dy = e.changedTouches[0].clientY - touch.current[1];
           if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy))
@@ -576,12 +597,12 @@ export function Lightbox({ photos, index, onClose, onIndex }) {
           touch.current = null;
         }}
       >
-        <img src={photo.imageUrl} alt={photo.title || '生活照片'} />
-        <figcaption>
-          <strong>{photo.title}</strong>
-          <p>{photo.caption}</p>
+        <PhotoImage photo={photo} full />
+        <figcaption aria-live="polite" aria-atomic="true">
+          <strong>{photo.title || '未命名照片'}</strong>
+          {photo.caption && <p>{photo.caption}</p>}
           <span>
-            {photo.shotAt} · {index + 1} / {photos.length}
+            {photo.shotAt && `${date(photo.shotAt)} · `}{index + 1} / {photos.length}
           </span>
         </figcaption>
       </figure>
@@ -611,12 +632,7 @@ export function PhotoGrid({ photos }) {
             aria-label={`查看大图：${p.title}`}
           >
             <span className="photo-frame">
-              <img
-                src={p.imageUrl}
-                alt={p.title}
-                loading="lazy"
-                decoding="async"
-              />
+              <PhotoImage photo={p} key={p.imageUrl} />
             </span>
             <span>{p.title}</span>
           </button>
@@ -1167,7 +1183,8 @@ function readingRange(node) {
   };
 }
 
-export function ReadingTools({ article, size = 0, onSize, hasLetter = false }) {
+export function ReadingTools({ article, size = 0, onSize }) {
+  const responses = React.useContext(ArticleResponses);
   const [percent, setPercent] = useState(0);
   const [resume, setResume] = useState(0);
   const key = `pv-reading-${article.id}`;
@@ -1193,9 +1210,9 @@ export function ReadingTools({ article, size = 0, onSize, hasLetter = false }) {
       setPercent(Math.round(value * 100));
       // Scrolling around the cover should not erase the last bookmark.
       if (event?.type !== 'scroll' || value < 0.02) return;
-      // Visiting an excerpt from an Astra letter is a detour, not a new bookmark.
+      // A detour to the sentence cited in the letter should not move a bookmark.
       if (node.querySelector('.astra-source')) return;
-      if (value >= 0.98 && window.location.hash === '#astra') return;
+      if (value >= 0.98 && ['#astra', '#sage'].includes(window.location.hash)) return;
       pending = value;
       window.clearTimeout(timer);
       timer = window.setTimeout(persist, 250);
@@ -1216,13 +1233,14 @@ export function ReadingTools({ article, size = 0, onSize, hasLetter = false }) {
     };
   }, [key]);
   function continueReading() {
+    clearResponseAnchor();
     const node = document.querySelector('.article-reading-main > .markdown');
     if (!node) return;
     const { top, total } = readingRange(node);
     window.scrollTo({ top: top + resume * total, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
     setResume(0);
   }
-  const length = article.content.replace(/!\[[^\]]*\]\([^)]*\)|\s/g, '').length;
+  const minutes = article.readingMinutes || Math.max(1, Math.ceil(article.content.replace(/\s/g, '').length / 450));
   return (
     <>
       <div className="reading-progress" role="progressbar" aria-label="阅读进度"
@@ -1230,8 +1248,14 @@ export function ReadingTools({ article, size = 0, onSize, hasLetter = false }) {
         <i style={{ width: `${percent}%` }} />
       </div>
       <div className="reading-toolbar">
-        <span><Clock3 size={16} />约 {Math.max(1, Math.ceil(length / 450))} 分钟 · 已读 {percent}%</span>
-        {hasLetter && <a className="read-astra" href="#astra">读回信 <ArrowRight size={15} /></a>}
+        <span><Clock3 size={16} />约 {minutes} 分钟 · 已读 {percent}%</span>
+        {responses.length > 0 && <nav className="reading-responses" aria-label="文末评注与回信">
+          {responses.map(({ id, title }) => (
+            <a key={id} className={`read-${id}`} href={`#${id}`} onClick={jumpToResponse}>
+              {id === 'sage' ? <Feather size={15} /> : <MailOpen size={15} />}{title}
+            </a>
+          ))}
+        </nav>}
         {onSize && <div className="reading-size" role="group" aria-label="正文字号">
           <button type="button" aria-pressed={size === 0} onClick={() => onSize(0)} aria-label="标准字号">标</button>
           <button type="button" aria-pressed={size === 1} onClick={() => onSize(1)} aria-label="大字号">大</button>

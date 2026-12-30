@@ -199,17 +199,19 @@ export function useModalFocus(open, onClose, initialSelector = 'button') {
 
 // Native disclosure menus should close on outside focus or pointer input.
 // Do not affect ordinary article details that are intentionally left open.
-export function useDisclosureMenu() {
+export function useDisclosureMenu({ media } = {}) {
   const ref = useRef(null);
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
+    const screen = media && window.matchMedia(media);
     function dismiss(event) {
+      if (screen && !screen.matches) return;
       if (node.open && !node.contains(event.target)) node.open = false;
     }
     function key(event) {
       if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented || !node.open) return;
-      if (node.querySelector('[aria-expanded="true"]')) return;
+      if (screen ? !screen.matches : node.querySelector('[aria-expanded="true"]')) return;
       node.open = false;
       node.querySelector('summary').focus();
     }
@@ -221,6 +223,6 @@ export function useDisclosureMenu() {
       document.removeEventListener('focusin', dismiss);
       node.removeEventListener('keydown', key);
     };
-  }, []);
+  }, [media]);
   return ref;
 }

@@ -40,11 +40,17 @@
 .island-note-heading {
   justify-content: space-between;
   padding-bottom: clamp(12px, 1.05vw, 19px);
-  border-bottom: 1px solid #b8ada2;
+  border-bottom: 0;
   color: #075c55;
   font-size: clamp(14px, 1.15vw, 19px);
   font-weight: 750;
 }
+.island-stage .island-story-note { touch-action: pan-y pinch-zoom; }
+.island-note-heading > span:first-child { display: flex; align-items: center; gap: .55em; }
+.island-note-heading > span:first-child i { width: 1px; height: .9em; background: currentColor; opacity: .5; transform: rotate(19deg); margin: 0 .25em; }
+.island-note-track { display: flex; gap: 5px; height: 3px; }
+.island-note-track i { flex: 1; background: #ded5c9; border-radius: 3px; }
+.island-note-track .is-current { background: #12695f; }
 .island-note-heading span + span {
   font: 500 12px var(--mono-font);
   color: #756659;
@@ -71,6 +77,8 @@
   line-height: 1.8;
   min-height: 3.6em;
 }
+.island-note-copy p { text-wrap: pretty; }
+.island-note-copy p span { display: inline-block; max-width: 100%; }
 .island-note-actions, .island-stage .island-preview-actions {
   margin-top: clamp(17px, 1.5vw, 28px);
   gap: clamp(15px, 2vw, 32px);
@@ -91,7 +99,7 @@
   text-underline-offset: 6px;
   transition: color .2s, background .2s, transform .2s;
 }
-.island-note-actions button:first-child, .island-stage .island-preview-enter {
+.island-note-actions > button:first-child, .island-stage .island-preview-enter {
   min-height: clamp(44px, 3.45vw, 56px);
   padding: 0 clamp(14px, 1.8vw, 32px);
   color: #fff;
@@ -102,10 +110,57 @@
   text-decoration: none;
 }
 .island-note-actions button:hover { color: var(--map-accent); }
-.island-note-actions button:first-child:hover, .island-stage .island-preview-enter:hover {
+.island-note-actions > button:first-child:hover, .island-stage .island-preview-enter:hover {
   color: #fff;
   background: #9b2f06;
   transform: translateY(-2px);
+}
+.island-note-pager { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.island-note-pager button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid #9d9486;
+  border-radius: 50%;
+  color: var(--map-ink);
+}
+.island-note-pager button:hover { background: #f9e7cd; border-color: var(--map-accent); }
+.island-note-pager button:active { transform: scale(.94); }
+.island-touch-hint {
+  pointer-events: none;
+  z-index: 3;
+  position: absolute;
+  top: 5%;
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 24px;
+  padding: 7px 15px;
+  font: 550 13px/1.4 var(--sans-font);
+  color: #fff;
+  background: rgb(9 58 65 / 72%);
+  letter-spacing: .03em;
+  white-space: nowrap;
+}
+@container (max-width: 1150px) and (aspect-ratio > 106/100) {
+  .island-note-pager { gap: 4px; }
+  .island-note-pager button { min-height: 36px; width: 36px; height: 36px; }
+  .island-note-actions > button:first-child { font-size: 14px; gap: 5px; }
+  .island-note-heading > span:first-child svg { display: none; }
+}
+@container (min-width: 761px) and (max-width: 880px) and (aspect-ratio > 106/100) {
+  .island-stage .island-note-actions { gap: 5px; }
+  .island-note-actions > button:first-child svg { display: none; }
+  .island-note-heading > span:first-child { gap: .35em; }
+}
+@container (max-width: 760px) or (max-aspect-ratio: 106/100) {
+  .island-touch-hint { top: 15px; padding: 6px 13px; font-size: 12px; }
+  .island-story-note .island-note-copy p { min-height: 3.1em; }
+  .island-note-pager button { min-height: 41px; height: 41px; width: 41px; }
+}
+@container (max-height: 620px) and (max-width: 760px) {
+  .island-touch-hint { top: 8px; }
 }
 .island-stage .island-preview-actions { gap: 10px; flex-wrap: wrap; }
 .island-stage .island-preview-actions button { white-space: nowrap; }
@@ -224,7 +279,7 @@
   .island-note-copy h2, .island-stage .island-preview-card h3 { font-size: 2.55cqw; }
   .island-note-heading { font-size: 13px; }
   .island-note-actions { gap: 12px; }
-  .island-note-actions button:first-child { padding-inline: 10px; }
+  .island-note-actions > button:first-child { padding-inline: 10px; }
 }
 @media (max-width: 760px) {
   .island-stage { height: calc(100svh - 96px); min-height: 600px; }
@@ -259,4 +314,12 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .island-note-copy, .map-sheet { animation: none; }
+}
+
+.island-modal .codex-reset-check { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.codex-reset-check strong { font-size: 14px; color: var(--ink); }
+.codex-reset-check button { padding-inline: 10px; min-height: 40px; }
+.island-modal .codex-reset-check button:last-child { color: #983516; }
+@media (prefers-reduced-motion: reduce) {
+  .island-note-actions button { transition: none; }
 }

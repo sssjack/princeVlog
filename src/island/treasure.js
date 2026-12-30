@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { TICKET_GREETINGS } from './config.js';
 
+export const TreasureEnabled = createContext(true);
 const STORAGE_KEY = 'princevlog-island-treasure-v1';
 const READ_KEY = 'princevlog-island-read-articles-v1';
 const RECENT_KEY = 'princevlog-recent-reads-v1';
@@ -323,48 +324,49 @@ export function getReadArticleCount() {
   }
 }
 
-function makeTicketRecord() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
+function todayKey(now = new Date()) {
+  return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('.');
+}
+
+function makeTicketRecord(issuedDate) {
   const rand = String(Math.floor(1000 + Math.random() * 9000));
   const greeting = TICKET_GREETINGS[Math.floor(Math.random() * TICKET_GREETINGS.length)];
   return {
-    serial: `RND-${y}${m}${d}-${rand}`,
-    issuedDate: `${y}.${m}.${d}`,
+    serial: `RND-${issuedDate.replaceAll('.', '')}-${rand}`,
+    issuedDate,
     greeting,
     seen: false,
   };
 }
 
+let memoryTicket = null;
+
+function storeTicket(ticket) {
+  memoryTicket = ticket;
+  try { window.localStorage.setItem(TICKET_KEY, JSON.stringify(ticket)); } catch {}
+}
+
 export function getOrCreateVisitorTicket() {
+  const today = todayKey();
+  let ticket = memoryTicket;
   try {
     const raw = window.localStorage.getItem(TICKET_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed?.serial && parsed?.issuedDate) return { ticket: parsed, isNew: false };
-    }
-    const fresh = makeTicketRecord();
-    window.localStorage.setItem(TICKET_KEY, JSON.stringify(fresh));
-    return { ticket: fresh, isNew: true };
-  } catch {
-    return { ticket: makeTicketRecord(), isNew: false };
-  }
+    if (raw) ticket = JSON.parse(raw);
+  } catch {}
+  if (ticket?.serial && ticket.issuedDate === today) return { ticket, isNew: false };
+  const fresh = makeTicketRecord(today);
+  storeTicket(fresh);
+  return { ticket: fresh, isNew: true };
 }
 
 export function updateVisitorTicket(patch) {
-  const { ticket } = getOrCreateVisitorTicket();
-  const next = { ...ticket, ...patch };
-  try {
-    window.localStorage.setItem(TICKET_KEY, JSON.stringify(next));
-  } catch {
-    // Ignore.
-  }
+  const next = { ...getOrCreateVisitorTicket().ticket, ...patch };
+  storeTicket(next);
   return next;
 }
 
 export function useTreasureGame() {
+  const enabled = useContext(TreasureEnabled);
   const [state, setState] = useState(readState);
 
   useEffect(() => {
@@ -382,11 +384,12 @@ export function useTreasureGame() {
     };
   }, []);
 
-  const collect = useCallback((id) => collectExhibit(id), []);
+  const collect = useCallback((id) => enabled ? collectExhibit(id) : { added: false }, [enabled]);
   const has = useCallback((id) => state.found.includes(id), [state.found]);
-  const unlocked = state.found.length >= TREASURE_EXHIBITS.length;
+  const unlocked = enabled && state.found.length >= TREASURE_EXHIBITS.length;
 
   return {
+    enabled,
     exhibits: TREASURE_EXHIBITS,
     found: state.found,
     eggs: state.eggs,

@@ -1,8 +1,9 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowUpRight, CornerDownLeft, MailOpen, Quote, X } from 'lucide-react';
+import { ArrowUp, ArrowUpRight, Check, CornerDownLeft, Feather, Link2, MailOpen, Quote, X } from 'lucide-react';
 import { frameFor } from './frames.js';
 import { request } from '../site.js';
+import { jumpToResponse, returnToArticle } from './readingAnchors.js';
 import './letter.css';
 
 export function useReviewedArticle(article, endpoint) {
@@ -69,7 +70,36 @@ function quoteRange(root, quote) {
   return null;
 }
 
-export function AstraLetter({ review, year, neighbors = [], Link }) {
+function CopyLetterLink() {
+  const [status, setStatus] = useState('');
+  const input = useRef(null);
+  const url = window.location.origin + window.location.pathname + '#astra';
+  useEffect(() => {
+    if (status === 'manual') input.current?.select();
+    if (status !== 'done') return;
+    const timer = setTimeout(() => setStatus(''), 2200);
+    return () => clearTimeout(timer);
+  }, [status]);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setStatus('done');
+    } catch {
+      setStatus('manual');
+      input.current?.select();
+    }
+  }
+  return (
+    <>
+      <button type="button" onClick={copy} aria-live="polite">
+        {status === 'done' ? <><Check size={15} />链接已复制</> : <><Link2 size={15} />复制回信链接</>}
+      </button>
+      {status === 'manual' && <input ref={input} aria-label="回信链接，请手动复制" readOnly value={url} onFocus={e => e.target.select()} />}
+    </>
+  );
+}
+
+export function AstraLetter({ review, year, neighbors = [], Link, sageLabel }) {
   const letter = useRef(null);
   const [passage, setPassage] = useState(null);
   const [atSource, setAtSource] = useState(false);
@@ -84,12 +114,6 @@ export function AstraLetter({ review, year, neighbors = [], Link }) {
   useLayoutEffect(() => {
     const root = letter.current?.closest('.article-reading-main')?.querySelector('.markdown');
     setPassage(findPassage(root, review.quote));
-    const onHashChange = () => {
-      if (window.location.hash === '#astra') openLetter();
-    };
-    onHashChange();
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
   }, [review]);
 
   useEffect(() => {
@@ -127,7 +151,7 @@ export function AstraLetter({ review, year, neighbors = [], Link }) {
   return (
     <section id="astra" className="astra-letter" ref={letter} tabIndex={-1} aria-labelledby="astra-heading">
       <header className={stamp ? 'has-stamp' : ''}>
-        <div className="astra-byline"><MailOpen size={19} /> GPT 6.3 Astra 的评价</div>
+        <div className="astra-byline"><MailOpen size={19} /> GPT-6.3 Astra 回信</div>
         {stamp && <img className="astra-stamp" alt="" loading="lazy" src={stamp} width="90" height="66" />}
         <h2 id="astra-heading">{review.title}</h2>
         {review.updatedAt && <time dateTime={review.updatedAt}>{new Date(review.updatedAt).toLocaleDateString('zh-CN', {
@@ -142,7 +166,12 @@ export function AstraLetter({ review, year, neighbors = [], Link }) {
       <div className="astra-body">
         {review.content.split(/\n+/).filter(Boolean).map((paragraph, i) => <p key={i}>{paragraph}</p>)}
       </div>
-      <footer>GPT 6.3 Astra <span>根据本篇原文生成的回信</span></footer>
+      <footer>
+        <span>由 GPT-6.3 Astra 根据本篇原文生成</span>
+        <CopyLetterLink />
+        {sageLabel && <a href="#sage" onClick={jumpToResponse}><Feather size={15} />{sageLabel}</a>}
+        <button type="button" onClick={returnToArticle}><ArrowUp size={15} />回到原文</button>
+      </footer>
       <nav className="letter-neighbors" aria-label="继续读信">
         {neighbors.map(item => (
           <Link key={item.slug} to={`/article/${encodeURIComponent(item.slug)}#astra`}>

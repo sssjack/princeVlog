@@ -3,63 +3,6 @@
    Unified Paper & Darkroom tokens, zero double-header clutter, tactile UI
    ========================================================================== */
 
-/* ── 0. Public Announcement Bar (driven by Admin Settings) ── */
-.site-announcement-bar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 7px 16px;
-  background: #122622;
-  color: #fdfaf3;
-  font-size: 12.5px;
-  font-weight: 600;
-  border-bottom: 1.5px solid #0e1512;
-}
-
-.site-announcement-bar svg {
-  color: #f4d58d;
-  flex-shrink: 0;
-}
-
-.site-announcement-link {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 9px;
-  border-radius: 999px;
-  border: 1px solid rgba(244, 213, 141, 0.45);
-  background: rgba(244, 213, 141, 0.14);
-  color: #f4d58d;
-  font-size: 11.5px;
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.site-announcement-link:hover {
-  background: #e05a2b;
-  border-color: #e05a2b;
-  color: #fff;
-}
-
-.site-announcement-close {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  margin-left: 4px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: rgba(253, 250, 243, 0.72);
-  cursor: pointer;
-}
-
-.site-announcement-close:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
-}
-
 /* ── 1. Studio Shell Semantic Tokens (Paper & Darkroom) ── */
 .admin-shell.curator-studio {
   --studio-bg: #f3ede0;
@@ -1642,3 +1585,7 @@
   .curator-studio .studio-row-actions { gap: 6px; }
   .curator-studio .admin-list.list-first { max-height: none; }
 }
+
+.studio-article-badges .studio-badge a { color: inherit; text-underline-offset: 3px; }
+.studio-article-badges .studio-badge a:hover { text-decoration: underline; }
+.studio-article-row .studio-icon-btn:disabled { opacity: .6; cursor: wait; }

@@ -434,7 +434,7 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
   async function persist() {
     await mkdir(path.dirname(dbPath), { recursive: true });
     const tmpPath = `${dbPath}.${process.pid}.tmp`;
-    await writeFile(tmpPath, JSON.stringify(data, null, 2), 'utf8');
+    await writeFile(tmpPath, JSON.stringify(data, null, 2), { encoding: 'utf8', mode: 0o600 });
     await rename(tmpPath, dbPath);
   }
 
@@ -788,13 +788,13 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
           content: input.content === undefined ? article.content : String(input.content),
           excerpt: cleanText(input.excerpt, article.excerpt),
           recommended: input.recommended === undefined ? article.recommended : toBool(input.recommended),
-          status: input.status === 'draft' ? 'draft' : 'published',
+          status: input.status === undefined ? article.status : input.status === 'draft' ? 'draft' : 'published',
           visibility: input.visibility === undefined ? article.visibility : input.visibility === 'public' ? 'public' : 'private',
           year: input.year ?? article.year ?? ''
         };
         const history = data.revisions[articleId] || [];
         data.revisions[articleId] = [{ ...JSON.parse(JSON.stringify(article)), revisionId: id(), savedAt: now() }, ...history].slice(0, 50);
-        const reviewSourceChanged = ['title', 'subtitle', 'content', 'excerpt', 'status', 'visibility']
+        const reviewSourceChanged = ['title', 'subtitle', 'content', 'excerpt']
           .some((key) => article[key] !== nextArticle[key]);
         const timestamp = now();
         Object.assign(article, {
@@ -814,14 +814,11 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
         const nextStatus = patch.status === undefined ? article.status : (patch.status === 'draft' ? 'draft' : 'published');
         const nextVisibility = patch.visibility === undefined ? article.visibility : (patch.visibility === 'public' ? 'public' : 'private');
         const nextRecommended = patch.recommended === undefined ? article.recommended : toBool(patch.recommended);
-        const visibilityChanged = nextStatus !== article.status || nextVisibility !== article.visibility;
         const timestamp = now();
         Object.assign(article, {
           status: nextStatus,
           visibility: nextVisibility,
           recommended: nextRecommended,
-          aiReview: visibilityChanged ? pendingAiReview(article.aiReview, timestamp) : normalizeAiReview(article.aiReview, timestamp),
-          astraReview: visibilityChanged ? null : article.astraReview,
           updatedAt: timestamp
         });
         return projectArticle(article);

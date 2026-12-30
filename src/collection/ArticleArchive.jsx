@@ -8,7 +8,7 @@ import { goToRoute, replaceSiteQuery, useDisclosureMenu, useLoad, useSiteQuery }
 import { CollectionEmpty, ExhibitHeading, SiteLink, Status, StoryCard, getArchiveSpan, pickCardVariant } from './Collection.jsx';
 
 const ARCHIVE_THEMES = [
-  { id: 'shenzhen', label: '深漂三部曲', re: /深圳|深漂|南下|南方/ },
+  { id: 'shenzhen', label: '深圳岁月', re: /深圳|深漂|南下|南方/ },
   { id: 'degree', label: '学历长征', re: /自考|学历|本科|学位|学士|毕业/ },
   { id: 'code', label: '转行与技术', re: /代码|程序员|编程|Python|Java|转行|服务器|网站|ThinkPad/i },
   { id: 'home', label: '归乡与出发', re: /威海|济南|返威|回威海|返乡|告别/ },
@@ -152,7 +152,7 @@ function ArticleRows({ articles }) {
             <time>{article.year}</time>
             <h2>{article.title}</h2>
             <span>{article.categoryName || '未分类'}</span>
-            <small>{article.readingMinutes || 1} 分钟</small>
+            <small>{article.isTeaser ? '预告' : `${article.readingMinutes || 1} 分钟`}</small>
             <ArrowRight size={17} />
           </SiteLink>
         </article>
@@ -192,7 +192,10 @@ export function SearchArticles({ soundEnabled = false, onNotify, onOpenTimeMachi
 
   const results = useMemo(() => {
     const records = state.data?.articles || [];
-    const all = letters ? records.filter(article => article.astraTitle) : records;
+    const all = letters
+      ? records.filter(article => article.astraTitle)
+        .sort((a, b) => Number(a.readingMinutes === 1) - Number(b.readingMinutes === 1))
+      : records;
     const themes = ARCHIVE_THEMES.map(theme => ({ ...theme, articles: [] }));
     for (const article of all) {
       const text = articleThemeText(article);
@@ -209,7 +212,9 @@ export function SearchArticles({ soundEnabled = false, onNotify, onOpenTimeMachi
 
   function readRandom() {
     if (!articles.length) return;
-    const pick = articles[Math.floor(Math.random() * articles.length)];
+    const complete = articles.filter(article => !article.isTeaser);
+    const pool = complete.length ? complete : articles;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
     onNotify?.(`为你选了《${pick.title}》`, 2800);
     goToRoute(`/article/${encodeURIComponent(pick.slug)}`);
   }

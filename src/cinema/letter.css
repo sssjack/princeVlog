@@ -1,17 +1,28 @@
-.public-shell .reading-toolbar .read-astra {
+/* Both pieces are full sections, and both are addressable from the reader. */
+.reading-responses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.public-shell .article-detail .reading-responses + .reading-size { margin-left: 0; }
+.public-shell .reading-toolbar .reading-responses a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
-  padding: 9px 12px;
-  border-radius: 8px;
+  min-height: 42px;
+  padding: 8px 13px;
+  border-radius: 9px;
+  border: 1px solid transparent;
   text-decoration: none;
-  background: #e6f0ea;
-  color: #0b5754;
-  font: 700 14px var(--sans-font);
+  font: 650 14px var(--sans-font);
 }
-.public-shell .reading-toolbar .read-astra:hover { background: #c8e6d6; }
-.article-toc-list .toc-top { display: none; }
-.article-toc-list :is(.toc-letter,.toc-top) {
+.reading-responses .read-astra { color: #115650; background: #e3f0eb; }
+.reading-responses .read-sage { color: #734423; background: #f8edda; }
+.public-shell .reading-toolbar .reading-responses a:hover { border-color: currentColor; }
+.article-toc-list .toc-top {
+  display: none;
   align-items: center;
   padding: 9px 10px;
   gap: 8px;
@@ -22,13 +33,63 @@
   font: 700 14px var(--sans-font);
   cursor: pointer;
 }
-.article-toc-list .toc-letter { display: flex; margin-top: 4px; }
-.article-toc-list :is(.toc-letter,.toc-top):hover,
-.article-toc-list .toc-letter[aria-current] { background: #d7eee3; }
-@media (max-width:980px) {
-  .article-toc-list .toc-top { display: flex; }
-  .public-shell:has(.article-detail .article-toc) .back-to-top { display: none; }
+.article-toc-list .toc-top:hover { background: #d7eee3; }
+.public-shell .article-toc-list .toc-response {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  padding: 8px 10px;
+  color: var(--accent-hover);
 }
+.public-shell .article-toc-list .toc-response:first-of-type { margin-top: 7px; }
+.public-shell .article-toc-list .toc-response.active { box-shadow: inset 3px 0 var(--accent-hover); background: var(--accent-soft); }
+.public-shell .article-toc-list .toc-response:hover { text-decoration: underline; text-underline-offset: 3px; }
+.public-shell .article-reading-main .sage-notes {
+  --quill: #865027;
+  position: relative;
+  overflow-wrap: anywhere;
+  margin: 32px 0 0;
+  padding: clamp(24px, 3.6vw, 50px);
+  border: 1px solid #d5cbb7;
+  border-radius: 10px;
+  background: #fffdf8;
+  color: #382d24;
+  scroll-margin-top: 108px;
+  box-shadow: 0 6px 18px #46301c08;
+}
+.public-shell .article-reading-main .sage-notes::before { display: none; }
+.sage-notes header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0 0 23px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #dcd2bc;
+  color: #755b46;
+  font: 500 13px/1.35 var(--mono-font);
+}
+.public-shell .sage-notes header h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 auto 0 0;
+  font: 750 clamp(22px,2vw,29px)/1.45 var(--reading-font);
+  letter-spacing: .02em;
+  color: #493322;
+}
+.sage-notes header svg { color: var(--quill); }
+.public-shell .article-reading-main .sage-notes p {
+  margin: 0;
+  white-space: pre-line;
+  color: inherit;
+  font: 500 clamp(17px,1.2vw,19px)/2 var(--reading-font);
+  text-wrap: pretty;
+}
+.public-shell .article-reading-main .sage-notes p + p { margin-top: 1.2em; }
+.public-shell .article-detail[data-reading-size="large"] .sage-notes p { font-size: 20px; }
+.public-shell .article-reading-main > .markdown { scroll-margin-top: 112px; }
 .public-shell .article-reading-main .astra-letter {
   --post-ink: #16344a;
   margin: 36px auto 0;
@@ -66,7 +127,7 @@
   border: 2px dashed #aaa899;
   transform: rotate(6deg);
 }
-.astra-byline, .astra-letter footer, .astra-quote small, .earlier-review summary {
+.astra-byline, .astra-letter footer, .astra-quote small {
   display: flex;
   gap: 9px;
   align-items: center;
@@ -112,23 +173,32 @@
   padding-top: 19px;
   font: 700 14px var(--sans-font);
 }
-.astra-letter footer span { color: #606964; font-size: 12px; font-weight: 500; }
-.earlier-review { margin-top: 22px; }
-.earlier-review summary {
-  min-height: 52px;
-  padding: 9px 15px;
-  list-style: none;
-  font-weight: 600;
-  font-size: 14px;
-  color: var(--ink);
+.astra-letter footer span { margin-right: auto; color: #565f59; font-size: 13px; font-weight: 500; }
+.astra-letter footer :is(a,button) {
+  min-height: 42px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 5px;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 650 14px var(--sans-font);
+  color: #195853;
+  text-decoration: none;
+  background: transparent;
   cursor: pointer;
-  background: var(--panel-solid);
-  border: 1px solid var(--line);
-  border-radius: 10px;
 }
-.earlier-review summary::-webkit-details-marker { display: none; }
-.earlier-review summary svg:last-child { margin-left: auto; }
-.earlier-review[open] summary svg:last-child { transform: rotate(180deg); }
+.astra-letter footer :is(a,button):hover { background: #e3f0eb; }
+.astra-letter footer input { min-width: 0; flex-basis: 100%; order: 3; }
+@media (max-width: 980px) {
+  .article-toc-list .toc-top { display: flex; min-height: 42px; }
+  .public-shell:has(.article-detail .article-toc) .back-to-top { display: none; }
+  .public-shell .article-reading-main > .markdown,
+  .public-shell .article-reading-main .astra-letter,
+  .public-shell .article-reading-main .sage-notes { scroll-margin-top: 148px; }
+  .public-shell .article-toc-list .toc-response { min-height: 42px; }
+}
 .public-shell .markdown .astra-source { outline: none; }
 ::highlight(astra-excerpt) { background: #ffda65; color: #102a3a; }
 .public-shell .markdown .astra-source-fallback {
@@ -167,7 +237,23 @@
 .astra-return button + button { border-left: 1px solid #fffa; }
 .astra-return button:hover { color: #ffcf57; }
 @media (max-width: 760px) {
-  .public-shell .article-reading-main .astra-letter { scroll-margin-top: 168px; padding: 28px 19px; }
+  .public-shell .article-reading-main .sage-notes,
+  .public-shell .article-reading-main .astra-letter { padding: 26px 18px 20px; margin-top: 26px; }
+  .public-shell .article-reading-main > .markdown,
+  .public-shell .article-reading-main .astra-letter,
+  .public-shell .article-reading-main .sage-notes { scroll-margin-top: 116px; }
+  .public-shell .article-reading-layout.has-toc .article-reading-main > :is(.markdown,.astra-letter,.sage-notes) { scroll-margin-top: 168px; }
+  .public-shell .article-reading-main .sage-notes p,
+  .public-shell .article-reading-main .astra-body p { font-size: 16.5px; line-height: 1.95; }
+  .public-shell .article-detail[data-reading-size="large"] .sage-notes p { font-size: 19px; }
+  .sage-notes header { margin-bottom: 17px; padding-bottom: 14px; }
+  .sage-notes header time { font-size: 12px; }
+  .public-shell .article-detail .reading-toolbar .reading-responses { order: 3; width: 100%; }
+  .public-shell .article-detail .reading-toolbar .reading-responses a { flex: 1; font-size: 14px; padding: 5px; }
+  .public-shell .article-detail .reading-toolbar .reading-size { margin-left: auto; }
+  .public-shell .article-detail .reading-toolbar .reading-resume { order: 4; }
+  .astra-letter footer span { flex-basis: 100%; }
+  .astra-letter footer :is(a,button) { font-size: 13px; padding: 0 1px; }
   .astra-letter header.has-stamp { padding-right: 0; }
   .astra-letter .astra-stamp { width: 58px; height: 43px; top: -7px; padding: 2px; }
   .astra-letter .astra-byline { font-size: 13px; }
@@ -262,13 +348,13 @@
   .envelope:hover img { transform: rotate(0) scale(1.04); }
 }
 @media (max-width: 760px) {
-  .public-shell .article-detail .reading-toolbar .read-astra { font-size: 13px; padding-inline: 8px; min-height: 40px; }
-  .read-astra svg { display: none; }
   .public-shell .letter-collection .envelope { padding: 12px 18px 14px; }
   .envelope-head { min-height: 43px; }
   .envelope-head img { width: 62px; height: 46px; }
   .public-shell .envelope h2 { font-size: 22px; }
 }
 @media (max-width: 370px) {
-  .public-shell .article-detail .reading-toolbar .read-astra { order: 3; justify-content: center; width: 100%; }
+  .astra-letter footer :is(a,button) svg { display: none; }
+  .astra-letter header.has-stamp .astra-stamp { width: 46px; height: 36px; }
+  .public-shell .article-detail .reading-toolbar .reading-responses a { font-size: 13px; }
 }

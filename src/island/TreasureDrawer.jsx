@@ -50,6 +50,8 @@ export function TreasureCodexModal({
   onRead,
   onReset,
 }) {
+  const [confirmReset, setConfirmReset] = useState(false);
+  useEffect(() => { if (!open) setConfirmReset(false); }, [open]);
   const dialogRef = useModalFocus(open, onClose);
   if (!open) return null;
   const foundSet = new Set(found);
@@ -114,9 +116,17 @@ export function TreasureCodexModal({
         </div>
 
         <footer className="codex-footer">
-          <button type="button" className="codex-reset-btn" onClick={onReset}>
-            <RotateCcw size={14} /> 重置探索进度
-          </button>
+          {confirmReset ? (
+            <div className="codex-reset-check" role="group" aria-label="确认重置探索进度">
+              <strong>清空这台设备上的展品和彩蛋记录？</strong>
+              <button type="button" className="codex-reset-btn" autoFocus onClick={() => setConfirmReset(false)}>保留记录</button>
+              <button type="button" className="codex-reset-btn" onClick={() => { onReset(); setConfirmReset(false); }}>确认清空</button>
+            </div>
+          ) : (
+            <button type="button" className="codex-reset-btn" onClick={() => setConfirmReset(true)}>
+              <RotateCcw size={14} /> 重置探索进度
+            </button>
+          )}
           {unlocked ? (
             <button type="button" className="codex-vault-btn" onClick={() => { onClose(); onVisitVault?.(); }}>
               <Unlock size={16} /> 登上迷雾收藏岛

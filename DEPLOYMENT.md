@@ -1,6 +1,6 @@
 # PrinceVlog 部署文档
 
-本文档记录 PrinceVlog 从本地开发、推送仓库到服务器上线的完整流程。当前线上访问路径为：
+已有线上服务的常规更新请直接查看[第 7 节](#7-后续更新部署)。域名根路径还有其他服务，PrinceVlog 仅使用以下子路径。
 
 - 前台：`https://www.clockwise.asia/princevlog/`
 - 后台：`https://www.clockwise.asia/princevlog/admin`
@@ -84,7 +84,7 @@ https://github.com/sssjack/princeVlog.git
 apt update
 apt install -y git nginx curl
 
-# 安装 Node.js，建议使用 Node 20 LTS 或更新的 LTS 版本
+# 安装 Node.js，建议使用 适合构建的 Node.js 22.12+
 node -v
 npm -v
 
@@ -92,7 +92,7 @@ npm -v
 npm install -g pm2
 ```
 
-如果服务器还没有 Node.js，建议用 NodeSource、nvm 或系统包管理器安装 Node 20 LTS。
+如果服务器还没有 Node.js，建议用 NodeSource、nvm 或系统包管理器安装 Node.js 22.12+。
 
 ### 4.2 拉取项目
 
@@ -101,6 +101,7 @@ mkdir -p /opt/princevlog
 cd /opt/princevlog
 git clone https://github.com/sssjack/princeVlog.git app
 cd /opt/princevlog/app
+git rev-parse HEAD > REVISION
 ```
 
 ### 4.3 安装依赖并构建
@@ -114,37 +115,37 @@ npm run build
 
 ### 4.4 配置生产环境变量
 
-在 `/opt/princevlog/app/.env` 写入生产配置。示例：
+首次部署可在 `/opt/princevlog/app/.env` 中配置以下内容，替换示例里的密码哈希与随机会话密钥，并将文件权限设为 `600`。生产后台通过 HTTPS 访问。
 
-```bash
+```dotenv
 BASE_PATH=/princevlog
 PORT=4210
 DATA_DIR=/opt/princevlog/data
 UPLOAD_DIR=/opt/princevlog/data/uploads
 ADMIN_USER=root
-ADMIN_PASSWORD_HASH='replace-with-scrypt-hash'
-SESSION_SECRET='replace-with-long-random-string'
-COOKIE_SECURE=false
+ADMIN_PASSWORD_HASH=<替换为下方生成的密码哈希>
+SESSION_SECRET=<替换为随机密钥>
+COOKIE_SECURE=true
 APIYI_LLM_API_KEY=
 APIYI_LLM_MODEL=gpt-5.6-luna
-ASTRA_REVIEWS_ENABLED=true
+ASTRA_REVIEWS_ENABLED=false
 APIYI_LLM_API_URL=https://api.apiyi.com/v1/chat/completions
 ```
 
-如果后续启用 HTTPS，可以把 `COOKIE_SECURE` 改为 `true`。
-
-`APIYI_LLM_API_KEY` 配置在服务端。问答、年度总评和时间轴标题沿用 `APIYI_LLM_MODEL`。文章回信单独请求 `gpt-6.3-astra`，并检查网关返回的模型标识、文章来源及可见性。开启后，启动时会将缺少回信的公开文章排队发送给网关。若要停用新回信，设置 `ASTRA_REVIEWS_ENABLED=false` 并重启，已有有效回信仍可阅读。密钥和文章数据不进入 Git。
-
-注意：项目启动时自动读取 `.env`，已有进程环境变量优先。使用 PM2 更新配置时，请重新导入 `.env` 并使用 `--update-env` 重启。
-
-生成后台密码哈希的方式：
+在受信任的服务器终端生成密码哈希，明文密码通过标准输入传入。已有站点应保留原有认证配置。
 
 ```bash
 cd /opt/princevlog/app
-node --input-type=module -e "import { hashPassword } from './server/auth.js'; console.log(await hashPassword(process.argv[1]));" '<your-admin-password>'
+read -r -s -p "后台密码 " PV_PASSWORD
+printf '\n'
+printf '%s' "$PV_PASSWORD" | node --input-type=module -e "import { readFileSync } from 'node:fs'; import { hashPassword } from './server/auth.js'; const p=readFileSync(0,'utf8'); if(!p) process.exit(1); console.log(await hashPassword(p))"
+unset PV_PASSWORD
+openssl rand -hex 32
 ```
 
-把输出的 `scrypt$...` 填到 `ADMIN_PASSWORD_HASH`。不要把明文密码写进仓库。
+程序读取各版本根目录下的 `.env`，进程里已有的同名变量优先。仅在有意调整配置时更新进程环境。请勿将配置文件、PM2 环境转储或数据备份上传到仓库。
+
+问答、年度总评和时间轴标题使用 `APIYI_LLM_MODEL`。文章回信单独请求 `gpt-6.3-astra`。设置有效网关密钥并启用 `ASTRA_REVIEWS_ENABLED=true` 后，启动时会将缺少有效回信的已发布公开文章逐篇排队。请求包含本篇标题、副标题、摘要和完整正文。设为 `false` 可停止生成，已有有效回信仍可阅读。
 
 ### 4.5 创建数据目录
 
@@ -164,11 +165,9 @@ mkdir -p /opt/princevlog/data/uploads
 ### 4.6 使用 PM2 启动服务
 
 ```bash
-cd /opt/princevlog/app
-set -a
-. ./.env
-set +a
-pm2 start server/index.js --name princevlog --update-env
+# 仅首次创建 current 时运行
+ln -s /opt/princevlog/app /opt/princevlog/current
+pm2 start /opt/princevlog/current/server/index.js --cwd /opt/princevlog/current --name princevlog
 pm2 save
 pm2 startup
 ```
@@ -237,7 +236,7 @@ curl -X POST https://www.clockwise.asia/princevlog/api/public/profile-chat \
 
 - `https://www.clockwise.asia/princevlog/`
 - `https://www.clockwise.asia/princevlog/admin`
-- [Astra 信箱](https://www.clockwise.asia/princevlog/articles?view=letters) 与 [2025 年回信](https://www.clockwise.asia/princevlog/article/my-2025-year-review#astra)
+- [Astra 信箱](https://www.clockwise.asia/princevlog/articles?view=letters)、[2025 年智者评注](https://www.clockwise.asia/princevlog/article/my-2025-year-review#sage) 和 [2025 年回信](https://www.clockwise.asia/princevlog/article/my-2025-year-review#astra)。原评注全文在前，回信在后。两者上方都没有折叠开关。
 
 批量验收时先通过 `GET /princevlog/api/public/articles` 获取公开文章标识，再请求 `GET /princevlog/api/public/articles/:slug?fields=review` 核对回信。此查询只读取回信状态和内容，不增加文章阅读次数。前端交互回归请使用独立数据副本，核对引文高亮、返回信纸和恢复原阅读进度。
 
@@ -252,76 +251,46 @@ curl -X POST https://www.clockwise.asia/princevlog/api/public/profile-chat \
 
 ## 7. 后续更新部署
 
-> 说明：当前生产服务器运行 **Node 16.20.2**，而前端构建依赖 Vite 6 与 `three`（位于 `devDependencies`），因此生产更新**务必在本地完成 `npm test` 与 `npm run build`** 后再上传预构建的 `dist/`，不要在 Node 16 服务器上直接执行 `vite build`。
+线上 Node.js 为 16.20.2，前端在本地构建。生产服务通过 `/opt/princevlog/current` 软链接指向当前发布目录，PM2 保持单实例运行，数据存放在发布目录之外。每次仅更新 PrinceVlog。
 
-### 7.1 推荐方式：本地构建 + 独立发布目录（与当前线上一致）
-
-1. 在本地执行 `npm test` 与 `npm run build`，提交并推送代码到 `origin main`（不要提交 `tests/` 与未跟踪的本地素材如 `src/assets/site-backdrop-*.jpg`）。
-2. 将 `dist/`、`public/`、`server/`、`src/`（排除上述未跟踪素材）、根目录配置文件及 `REVISION` 打包上传至服务器，解压到 `/opt/princevlog/releases/frontend-<rev>`。
-3. 在服务器上复制私有配置并切换软链：
-
-```bash
-REL=/opt/princevlog/releases/frontend-<rev>
-cp -a /opt/princevlog/current/.env "$REL/.env"
-chmod 600 "$REL/.env"
-ln -s "$(readlink -f /opt/princevlog/current/node_modules)" "$REL/node_modules"
-chmod -R a+rX "$REL/dist"
-ln -sfn "$REL" /opt/princevlog/current
-cd /opt/princevlog/current
-set -a
-. ./.env
-set +a
-pm2 restart princevlog --update-env
-```
-
-（如新增了服务端 `dependencies` 运行时依赖，需在兼容 Node 版本的环境中重新准备 `node_modules`。）
-
-### 7.2 备选方式：Node 20+ 单目录直接拉取构建
-
-本地完成开发并推送到 GitHub 后，服务器执行：
+1. 检查工作区、远端版本与服务器 `REVISION`，确认没有尚未合并的其他发布。运行本地测试和 `npm run build`，仅提交需要发布的文件并推送到 `origin main`。
+2. 按 Git 提交打包 `server/`、`src/`、`public/`、依赖清单、构建配置和文档，附上同一版本的 `dist/` 与包含完整提交号的 `REVISION`。不要包含测试、数据、照片、私有配置或本地临时文件。
+3. 上传后验证 SHA-256，解压到新的 `/opt/princevlog/releases/<版本>`。保留旧版本和私有配置，先按第 8 节做备份。仅当依赖锁文件与运行时环境一致时，才能复用现有 `node_modules`。如依赖有变，先在独立目录准备好与服务器兼容的生产依赖。
+4. 用隔离的数据副本和独立监听端口验证文章、原评注、回信、静态资源和权限。演练时禁用真实模型和其他外部写入，勿同时启动两个连接正式数据的进程。
+5. 仅切换代码时，可以参考以下 Bash 命令。`REL` 为本次已解压的绝对路径，`REV` 为本次提交号。若需变更数据，先按第 8 节停服并核对数据后再切换。
 
 ```bash
-cd /opt/princevlog/app
-git pull --ff-only origin main
-npm ci
-npm run build
-set -a
-. ./.env
-set +a
-pm2 restart princevlog --update-env
+set -eu
+ROOT=/opt/princevlog
+OLD=$(readlink -f "$ROOT/current")
+test -n "${REV:?}" && test "$(cat "${REL:?}/REVISION")" = "$REV"
+test -s "$REL/dist/index.html"
+cmp "$OLD/package-lock.json" "$REL/package-lock.json"
+install -m 600 "$OLD/.env" "$REL/.env"
+ln -s "$(readlink -f "$OLD/node_modules")" "$REL/node_modules"
+ln -s "$REL" "$ROOT/next-$REV"
+mv -Tf "$ROOT/next-$REV" "$ROOT/current"
+pm2 restart princevlog
+test "$(readlink -f /proc/$(pm2 pid princevlog)/cwd)" = "$REL"
+curl -fsS --retry 5 --retry-connrefused https://www.clockwise.asia/princevlog/ -o /dev/null
 ```
 
-验证：
-
-```bash
-pm2 status
-curl -I http://127.0.0.1:4210/princevlog/
-curl -I https://www.clockwise.asia/princevlog/
-curl -X POST http://127.0.0.1:4210/princevlog/api/public/profile-chat \
-  -H 'Content-Type: application/json' \
-  -d '{"question":"Prince 这几年最大的变化是什么？"}'
-```
-
-如果只是更新文章、相册、分类、留言回复等内容，不需要重新部署代码，直接在后台操作即可。
+检查第 6 节列出的路径和后台鉴权。若新版本不可用，重新用临时软链接指向 `OLD`，原子替换 `current` 并重启同一进程。旧版本应保留对应依赖。切回代码时保留最新数据，避免丢失发布后的留言、草稿和编辑。
 
 ## 8. 数据备份与恢复
 
-备份：
-
 ```bash
-mkdir -p /opt/princevlog/backups
-tar -czf /opt/princevlog/backups/princevlog-data-$(date +%F-%H%M%S).tar.gz -C /opt/princevlog data
+umask 077
+BACKUP=/opt/princevlog/backups/$(date +%Y%m%d-%H%M%S)
+mkdir -p "$BACKUP"
+readlink -f /opt/princevlog/current > "$BACKUP/previous-release"
+tar -czf "$BACKUP/data.tar.gz" -C /opt/princevlog data
+tar -tzf "$BACKUP/data.tar.gz" > /dev/null
 ```
 
-恢复或**离线修改 `data.json`** 前必须先停止服务（`server/store.js` 会在内存中缓存 `data.json`，并在合并写入短时间内的访问记录；不先停服可能导致实时访问写入覆盖你的修改）：
+每次部署先备份 `data.json` 和 `uploads/`。恢复或离线修改 JSON 前先执行 `pm2 stop princevlog`，确认进程已停止，再复制最新文件并核对。存储层在内存中维护数据，在线覆盖文件会导致写入冲突。
 
-```bash
-pm2 stop princevlog
-tar -xzf /opt/princevlog/backups/<backup-file>.tar.gz -C /opt/princevlog
-pm2 start princevlog
-```
-
-建议在每次代码部署前、批量导入文章或相册前备份一次。
+只更新回信时，应按文章 ID 与原文摘要值核对，验证网关模型和原文引句，逐条替换 `astraReview`。确保 `aiReview`、文章正文、评论、统计、照片与年度数据保持不变。通过同一文件系统内的临时文件原子替换，重启后复核。完整恢复时先将备份解压到独立目录，核实内容和时间范围后再操作。
 
 ## 9. 常用维护命令
 
@@ -332,12 +301,8 @@ pm2 status
 # 查看日志
 pm2 logs princevlog
 
-# 重启服务，先导入生产环境变量
-cd /opt/princevlog/app
-set -a
-. ./.env
-set +a
-pm2 restart princevlog --update-env
+# 使用现有环境重启单个服务
+pm2 restart princevlog
 
 # 停止服务
 pm2 stop princevlog
@@ -359,7 +324,7 @@ systemctl reload nginx
 确认 `npm run build` 已生成 `dist/`，并检查 PM2 日志：
 
 ```bash
-ls -la /opt/princevlog/app/dist
+ls -la /opt/princevlog/current/dist
 pm2 logs princevlog
 ```
 
@@ -383,7 +348,7 @@ curl http://127.0.0.1:4210/princevlog/api/public/bootstrap
 - `SESSION_SECRET`
 - `COOKIE_SECURE`
 
-如果当前是 HTTP 访问，`COOKIE_SECURE` 应为 `false`。
+线上通过 HTTPS 登录。若本地使用 HTTP 开发，设置本地 `COOKIE_SECURE=false`。
 
 ### 上传图片后不显示
 

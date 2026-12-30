@@ -36,6 +36,7 @@ export function IslandFallback({
   periodId = 'afternoon',
   unlocked = false,
   found = [],
+  treasureEnabled = true,
   highlightedZoneId = null,
   onHoverZone = () => {},
   onSelectZone = () => {},
@@ -49,7 +50,7 @@ export function IslandFallback({
       <div className="island-chart-world">
         <img src={chart} width="1586" height="992" alt="" draggable="false" fetchPriority="high" />
         {ISLAND_ZONES.map(({ id, name }) => {
-          if (!zones[id]) return null;
+          if (!zones[id] || (!treasureEnabled && id === 'mist')) return null;
           const locked = id === 'mist' && !unlocked;
           return (
             <button

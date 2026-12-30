@@ -32,7 +32,7 @@ export function HiddenRelicButton({ exhibitId, soundEnabled = false, onNotify })
   const treasure = useTreasureGame();
   const [justCollected, setJustCollected] = useState(false);
   const exhibit = TREASURE_EXHIBITS.find((e) => e.id === exhibitId);
-  if (!exhibit) return null;
+  if (!treasure.enabled || !exhibit) return null;
   const found = treasure.has(exhibitId);
   const Icon = ICONS[exhibit.symbol] || Sparkles;
 
@@ -61,7 +61,7 @@ export function HiddenRelicButton({ exhibitId, soundEnabled = false, onNotify })
       title={found ? exhibit.name : '发现一件闪光的失踪展品！点击收入图鉴'}
     >
       <Icon size={15} />
-      <span>{found ? `已收入：${exhibit.shortName}` : `拾取失踪展品 · ${exhibit.shortName}`}</span>
+      <span>{found ? `已收入：${exhibit.shortName}` : `拾取 · ${exhibit.shortName}`}</span>
       {found ? <Check size={14} /> : null}
     </button>
   );

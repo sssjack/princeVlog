@@ -10,7 +10,7 @@ import { mkdir, readdir, stat } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { createAdminAuth, hashPassword } from './auth.js';
 import { getAiConfig, isAiConfigured } from './aiConfig.js';
-import { createArticleReviewQueue, publicArticleReview } from './aiReview.js';
+import { publicArticleReview } from './aiReview.js';
 import { ASTRA_MODEL, canReview, createAstraQueue, currentAstraReview } from './astraReview.js';
 import { loadEnvFile } from './env.js';
 import { normalizeIp } from './geo.js';
@@ -53,6 +53,11 @@ function publicLetter(article) {
   return { title, quote, content, model, updatedAt };
 }
 
+function readingMinutes(article) {
+  const text = String(article.content || '').replace(/!\[[^\]]*\]\([^)]*\)|\s/g, '');
+  return Math.max(1, Math.ceil(text.length / 450));
+}
+
 function publicArticleSummary(article) {
   const letter = currentAstraReview(article);
   return {
@@ -60,7 +65,8 @@ function publicArticleSummary(article) {
     astraTitle: letter?.title || '',
     astraQuote: letter?.quote || '',
     year: articleYear(article),
-    readingMinutes: Math.max(1, Math.ceil(String(article.content || "").length / 450)),
+    readingMinutes: readingMinutes(article),
+    isTeaser: article.content?.length < 100 && /敬请期待|未完待续/.test(article.content),
     title: article.title,
     subtitle: article.subtitle,
     slug: article.slug,
@@ -129,22 +135,28 @@ function visitMiddleware(store, basePath) {
   // A single navigation can issue several requests. Merge just the analytics
   // writes, never delay a visitor message, an article save or a new draft.
   let buffer = [];
+  let pending = Promise.resolve();
   let timer;
   function flush() {
     clearTimeout(timer);
     timer = undefined;
-    if (!buffer.length) return;
+    if (!buffer.length) return pending;
     const batch = buffer;
     buffer = [];
-    store.recordVisits(batch).catch(() => console.error('Cannot save visit statistics'));
+    // The store serializes writes, so the latest completion includes all earlier batches.
+    pending = store.recordVisits(batch).then(
+      () => undefined,
+      () => console.error('Cannot save visit statistics')
+    );
+    return pending;
   }
-  return (req, res, next) => {
-    const startedPath = req.originalUrl || req.url;
-    const shouldRecord = startedPath.startsWith(basePath)
-      && !startedPath.includes('/assets/')
-      && !startedPath.includes('/uploads/')
-      && !startedPath.includes('/api/admin/analytics')
-      && !startedPath.includes('/api/admin/overview');
+  function record(req, res, next) {
+    const startedPath = (req.originalUrl || req.url).split('?')[0];
+    const shouldRecord = startedPath.startsWith(basePath + '/')
+      && !startedPath.startsWith(basePath + '/assets/')
+      && !startedPath.startsWith(basePath + '/uploads/')
+      && !startedPath.startsWith(basePath + '/api/admin/')
+      && startedPath !== basePath + '/admin';
 
     if (!shouldRecord) return next();
     res.once('finish', () => {
@@ -153,7 +165,7 @@ function visitMiddleware(store, basePath) {
       buffer.push({
         ip,
         createdAt: new Date().toISOString(),
-        path: startedPath.split('?')[0],
+        path: startedPath,
         method: req.method,
         statusCode: res.statusCode,
         userAgent: req.headers['user-agent'] || ''
@@ -163,7 +175,8 @@ function visitMiddleware(store, basePath) {
     });
 
     next();
-  };
+  }
+  return { record, flush };
 }
 
 function createPublicRateLimit({ windowMs = 60_000, max = 8 } = {}) {
@@ -214,7 +227,6 @@ export async function createApp() {
   const distDir = path.join(projectRoot, 'dist');
   const store = createStore(process.env.DB_PATH || path.join(dataDir, 'data.json'), { seedDemo: true });
   await store.init();
-  const articleReviewer = createArticleReviewQueue({ store });
   const astra = createAstraQueue({ store });
   const annualTimelineInsightQueue = createAnnualTimelineInsightQueue({ store });
   const timelineTitleQueue = createTimelineTitleQueue({ store });
@@ -230,11 +242,13 @@ export async function createApp() {
   app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());
-  app.use(visitMiddleware(store, basePath));
+  const visits = visitMiddleware(store, basePath);
+  app.use(visits.record);
+  app.locals.flushVisits = visits.flush;
 
   const router = express.Router();
   router.use('/api', (_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
-  installLibraryRoutes(router, { store, adminOnly, asyncHandler, uploadDir, summary: publicArticleSummary });
+  installLibraryRoutes(router, { store, adminOnly, asyncHandler, uploadDir, summary: publicArticleSummary, flushVisits: visits.flush });
 
   router.get('/api/public/bootstrap', asyncHandler(async (_req, res) => {
     const [settings, categories, recommendedArticles, latestArticles, albums, messages, backgroundPhotos] = await Promise.all([
@@ -331,6 +345,7 @@ export async function createApp() {
       }));
     res.json({ article: {
       ...detail,
+      readingMinutes: readingMinutes(detail),
       aiReview: publicArticleReview(detail),
       astraReview: publicLetter(detail),
       letterPending: !astraReview && astra.isBusy(detail.id)
@@ -468,7 +483,17 @@ export async function createApp() {
   }));
 
   router.get('/api/admin/articles', adminOnly, asyncHandler(async (req, res) => {
-    res.json({ articles: await store.listArticles({ includeDrafts: true, search: req.query.search }) });
+    const articles = await store.listArticles({ includeDrafts: true, search: req.query.search });
+    if (req.query.fields === 'reviews') {
+      res.locals.skipVisit = true;
+      return res.json({ articles: articles.map(article => ({
+        id: article.id,
+        reviewing: astra.isBusy(article.id),
+        status: currentAstraReview(article) ? 'ready' : article.astraReview?.status === 'failed' ? 'failed' : null,
+        updatedAt: article.astraReview?.updatedAt
+      })) });
+    }
+    res.json({ articles: articles.map(article => ({ ...article, reviewing: astra.isBusy(article.id) })) });
   }));
 
   router.post('/api/admin/articles', adminOnly, asyncHandler(async (req, res) => {
@@ -489,36 +514,17 @@ export async function createApp() {
     res.json({ article });
   }));
 
-  router.post('/api/admin/articles/:id/ai-review', adminOnly, asyncHandler(async (req, res) => {
-    const existing = await store.getArticle(req.params.id, { includeDrafts: true });
-    if (!existing) {
-      res.status(404).json({ error: '文章不存在' });
-      return;
-    }
-    if (!isAiConfigured()) {
-      res.status(400).json({ error: '尚未配置 AI 模型密钥（APIYI_LLM_API_KEY）' });
-      return;
-    }
-    if (existing.status !== 'published' || existing.visibility === 'private') {
-      res.status(400).json({ error: '仅已发布且公开的文章支持生成 AI 评注' });
-      return;
-    }
-    const queued = articleReviewer.enqueueArticle(existing, { force: true });
-    res.json({ ok: true, queued });
-  }));
-
-  router.post('/api/admin/articles/ai-reviews/backfill', adminOnly, asyncHandler(async (_req, res) => {
-    res.json(await articleReviewer.enqueueMissingReviews());
-  }));
-
-  router.post('/api/admin/articles/:id/astra-review', adminOnly, asyncHandler(async (req, res) => {
+  // Older dashboards can still request a review. Both routes write to the
+  // separate Astra field, never to the archived critique.
+  router.post(['/api/admin/articles/:id/astra-review', '/api/admin/articles/:id/ai-review'], adminOnly, asyncHandler(async (req, res) => {
     if (!astra.enabled) return res.status(400).json({ error: 'Astra 回信尚未启用' });
-    const article = await store.getArticle(req.params.id);
+    const article = await store.getArticle(req.params.id, { includeDrafts: true });
+    if (!article) return res.status(404).json({ error: '文章不存在' });
     if (!canReview(article)) return res.status(400).json({ error: '仅公开发布且有正文的文章可生成回信' });
-    res.json({ queued: astra.enqueue(article, { force: true }) });
+    res.json({ ok: true, queued: astra.enqueue(article, { force: true }) });
   }));
 
-  router.post('/api/admin/articles/astra-reviews/backfill', adminOnly, asyncHandler(async (_req, res) => {
+  router.post(['/api/admin/articles/astra-reviews/backfill', '/api/admin/articles/ai-reviews/backfill'], adminOnly, asyncHandler(async (_req, res) => {
     res.json(await astra.backfill());
   }));
 
@@ -536,6 +542,7 @@ export async function createApp() {
 
   router.get('/api/admin/overview', adminOnly, asyncHandler(async (_req, res) => {
     const dbPath = process.env.DB_PATH || path.join(dataDir, 'data.json');
+    await visits.flush();
     const overview = await store.getAdminOverview();
     let dbSizeBytes = 0;
     try {
@@ -657,6 +664,7 @@ export async function createApp() {
   }));
 
   router.get('/api/admin/analytics', adminOnly, asyncHandler(async (_req, res) => {
+    await visits.flush();
     res.json({ analytics: await store.getAnalytics() });
   }));
 
@@ -711,7 +719,7 @@ if (entryPath && realpathSync(entryPath) === fileURLToPath(import.meta.url)) {
   const server = app.listen(port, '0.0.0.0', () => console.log(`PrinceVlog listening on port ${port}`));
   // Let pending writes (including the short visit batch) finish on PM2 reload.
   const close = () => {
-    server.close();
+    server.close(() => { void app.locals.flushVisits(); });
     server.closeIdleConnections?.();
   };
   process.once('SIGTERM', close);

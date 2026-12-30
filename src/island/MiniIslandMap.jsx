@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { ChevronUp, Compass, Lock, Map } from 'lucide-react';
+import { TreasureEnabled } from './treasure.js';
 import { ISLAND_ZONES, getZoneById } from './config.js';
 
 const MINI_PINS = {
@@ -12,9 +13,10 @@ const MINI_PINS = {
 };
 
 export function ZoneShortcuts({ isHome, activeZoneId, unlocked, onSelectZone }) {
+  const enabled = useContext(TreasureEnabled);
   return (
     <div className="mini-map-zone-list">
-      {ISLAND_ZONES.map((z) => {
+      {ISLAND_ZONES.filter(z => enabled || z.id !== 'mist').map((z) => {
         const locked = z.id === 'mist' && !unlocked;
         const isActive = activeZoneId === z.id;
         return (
@@ -49,6 +51,7 @@ export function MiniIslandMap({
   onOpenFullMap,
   onSelectZone,
 }) {
+  const enabled = useContext(TreasureEnabled);
   const [expanded, setExpanded] = useState(false);
 
   const wrapper = useRef(null);
@@ -105,7 +108,7 @@ export function MiniIslandMap({
             onOpenFullMap?.();
           }}
           aria-label="打开完整人生群岛地图"
-          title="探索完整 3D 群岛"
+          title={isHome ? '回到顶部完整 3D 岛屿' : '返回首页完整 3D 岛屿'}
         >
           <svg viewBox="0 0 130 88" className="mini-map-svg" aria-hidden="true">
             {/* Mist islet */}
@@ -118,7 +121,7 @@ export function MiniIslandMap({
             {/* Connecting dashed bridge */}
             <line x1="31" y1="42" x2="39" y2="45" stroke="#8d5b3e" strokeWidth="2.5" strokeDasharray={unlocked ? 'none' : '2 2'} />
             {/* 6 Zone dots */}
-            {ISLAND_ZONES.map((z) => {
+            {ISLAND_ZONES.filter(z => enabled || z.id !== 'mist').map((z) => {
               const pt = MINI_PINS[z.id];
               if (!pt) return null;
               const isActive = activeZoneId === z.id;
@@ -141,7 +144,7 @@ export function MiniIslandMap({
           </svg>
           <span className="mini-map-copy">
             <small><Map size={11} /> {activeZone ? activeZone.name : '人生群岛'}</small>
-            <strong>逛 3D 群岛</strong>
+            <strong>{isHome ? '回到全景岛' : '返回 3D 岛'}</strong>
           </span>
         </button>
 

@@ -71,6 +71,7 @@ export function PassportModal({
   relicCount = 0,
   relicTotal = 10,
   eggCount = 0,
+  treasureEnabled = true,
   unlocked = false,
   onOpenCodex,
 }) {
@@ -81,7 +82,8 @@ export function PassportModal({
 
   const { ticket } = getOrCreateVisitorTicket();
   const readCount = getReadArticleCount();
-  const stampCount = Object.keys(stamps).length;
+  const zones = ISLAND_ZONES.filter(zone => treasureEnabled || zone.id !== 'mist');
+  const stampCount = zones.filter(zone => stamps[zone.id]).length;
   const rank = getExplorerRank(stampCount, relicCount, readCount);
 
   return (
@@ -117,28 +119,28 @@ export function PassportModal({
             </div>
 
             <dl className="passport-facts">
-              <div><dt>护照编号</dt><dd>{ticket.serial}</dd></div>
-              <div><dt>签发日期</dt><dd>{ticket.issuedDate}</dd></div>
-              <div><dt>展区邮戳</dt><dd>{stampCount} / {ISLAND_ZONES.length}</dd></div>
-              <div><dt>寻宝展品</dt><dd>{relicCount} / {relicTotal}</dd></div>
+              <div><dt>当日票号</dt><dd>{ticket.serial}</dd></div>
+              <div><dt>登岛日期</dt><dd>{ticket.issuedDate}</dd></div>
+              <div><dt>展区邮戳</dt><dd>{stampCount} / {zones.length}</dd></div>
+              {treasureEnabled && <div><dt>寻宝展品</dt><dd>{relicCount} / {relicTotal}</dd></div>}
               <div><dt>已读馆藏</dt><dd>{readCount} 篇</dd></div>
               <div><dt>发现彩蛋</dt><dd>{eggCount} 个</dd></div>
             </dl>
 
             <p className="passport-note">
-              每抵达一个展区，护照都会自动盖上一枚专属复古邮戳；所有记录仅保存在本地浏览器，不采集任何隐私。
+              抵达展区时自动盖章。票号每天更新，邮戳和阅读记录留在这台设备的浏览器里。
             </p>
           </section>
 
           {/* Right Page: 6 Exhibition Visa Stamps */}
           <section className="passport-page is-right">
             <header className="passport-stamps-head">
-              <span><Stamp size={14} /> 六大展区通关邮戳</span>
+              <span><Stamp size={14} /> 展区通关邮戳</span>
               <small>VISAS &amp; ENDORSEMENTS</small>
             </header>
 
             <div className="passport-stamps-grid">
-              {ISLAND_ZONES.map((z) => {
+              {zones.map((z) => {
                 const dateStamped = stamps[z.id];
                 const locked = z.id === 'mist' && !unlocked;
                 const shape = STAMP_SHAPES[z.id] || 'round';

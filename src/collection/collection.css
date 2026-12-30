@@ -548,7 +548,6 @@
   .public-shell .article-detail .reading-toolbar .reading-resume { width: 100%; min-height: 42px; }
   .public-shell .article-detail .article-reading-layout { gap: 12px; }
   .public-shell .article-reading-main > .markdown { padding: 22px 18px; font-size: 16px; line-height: 1.92; }
-  .public-shell .article-toc[open] { max-height: min(55svh, 400px); overflow: auto; overscroll-behavior: contain; }
   .public-shell .visitor-note :is(input,textarea) { width: 100%; min-width: 0; font-size: 16px; }
   .gallery-page .gallery-toolbar-row { gap: 8px; margin-bottom: 16px; }
   .gallery-page .gallery-toolbar-row .segmented button { min-height: 40px; padding: 6px 14px; font-size: 14px; }
@@ -558,4 +557,22 @@
 @media (max-width: 380px) {
   .public-shell .gallery-page .photo-count svg { display: none; }
   .gallery-page .gallery-toolbar-row .segmented button { padding-inline: 9px; }
+}
+
+.gallery-unavailable {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 148px;
+  height: 100%;
+  padding: 14px;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.photo-dialog .gallery-unavailable { color: white; min-height: 38dvh; }
+.photo-dialog .gallery-unavailable button { width: auto; height: auto; padding: 11px 19px; border-radius: 30px; }
+@media (prefers-reduced-motion: reduce) {
+  .photo-dialog figure { animation: none; }
 }

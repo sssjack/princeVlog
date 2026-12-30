@@ -1,11 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import DOMPurify from 'dompurify';
-import { marked } from 'marked';
 import {
   Aperture,
   ArrowUp,
-  MailOpen,
   ArrowUpRight,
   BarChart3,
   Calendar,
@@ -28,6 +25,7 @@ import {
   Layers,
   Lock,
   LogOut,
+  MailOpen,
   Map as MapIcon,
   Menu,
   MessageCircle,
@@ -62,8 +60,8 @@ import { createTiltHandlers } from './motion.js';
 import { RelicReading, findRelicPassage } from './island/RelicReading.jsx';
 import './island/visitor.css';
 import './island/visitorHeader.css';
-import './admin/admin-studio.css';
 import { YearProjector } from './cinema/YearProjector.jsx';
+import { ArticleResponses, clearResponseAnchor, jumpToResponse, useReadingAnchor } from './cinema/readingAnchors.js';
 import { AstraLetter, useReviewedArticle } from './cinema/AstraLetter.jsx';
 import './cinema/cinema.css';
 import './collection/collection.css';
@@ -82,11 +80,13 @@ import { PassportModal, recordZoneStamp } from './island/PassportModal.jsx';
 import { GlobalBackground } from './island/background/GlobalBackground.jsx';
 import { YEAR_CHRONICLE, getCuratedArticle } from './island/yearChronicle.js';
 import { RADIO_BROADCASTS, detectLocalDayPeriod, getZoneByPath, playIslandChime } from './island/config.js';
-import { getOrCreateVisitorTicket, getRelicForArticleSlug, getRelicForYear, recordArticleRead, useTreasureGame } from './island/treasure.js';
+import { TreasureEnabled, getOrCreateVisitorTicket, getRelicForArticleSlug, getRelicForYear, recordArticleRead, useTreasureGame } from './island/treasure.js';
 import aboutAvatarUrl from './assets/about-avatar.jpg';
 
 const IslandViewport = React.lazy(() => import('./island/IslandViewport.jsx')
   .then(module => ({ default: module.IslandViewport })));
+
+const AdminWorkspace = React.lazy(() => import('./admin/admin-studio.css').then(() => ({ default: AdminApp })));
 
 // The studio tools are only needed once a curator signs in.
 const studioSection = name => React.lazy(() => import('./admin/AdminStudio.jsx')
@@ -162,14 +162,25 @@ function createHeadingId(text, index, usedIds) {
     .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 56) || `section-${index + 1}`;
-  const count = usedIds.get(base) || 0;
-  usedIds.set(base, count + 1);
-  return count ? `${base}-${count + 1}` : base;
+  let count = usedIds.get(base) || 0;
+  let id = base;
+  while (usedIds.has(id)) id = `${base}-${++count}`;
+  usedIds.set(base, count || 1);
+  if (id !== base) usedIds.set(id, 1);
+  return id;
 }
 
-function extractArticleHeadings(content) {
+// Keep Markdown off the home page. The reader requests this chunk while the
+// article is loading, and the editor can reuse the same parser and sanitizer.
+let markdownTools;
+function loadMarkdownTools() {
+  return markdownTools ??= Promise.all([import('marked'), import('dompurify')])
+    .then(([{ marked }, { default: DOMPurify }]) => ({ marked, DOMPurify }));
+}
+
+function extractArticleHeadings(content, marked) {
   try {
-    const usedIds = new Map();
+    const usedIds = new Map([['sage', 1], ['astra', 1], ['sage-title', 1], ['astra-heading', 1], ['main-content', 1]]);
     return marked.lexer(content || '')
       .filter((token) => token.type === 'heading' && token.depth >= 1 && token.depth <= 6)
       .map((token, index) => {
@@ -196,6 +207,7 @@ function escapeHtmlAttr(value) {
 }
 
 const Markdown = React.memo(function Markdown({ content, headings = [] }) {
+  const { marked, DOMPurify } = React.use(loadMarkdownTools());
   const ref = useRef(null);
   const html = useMemo(() => {
     const clean = DOMPurify.sanitize(marked.parse(content || ''));
@@ -212,7 +224,7 @@ const Markdown = React.memo(function Markdown({ content, headings = [] }) {
         : `${cleanedAttrs} class="markdown-heading"`;
       return `<h${level}${nextAttrs} id="${safeId}" tabindex="-1">`;
     });
-  }, [content, headings]);
+  }, [content, headings, marked, DOMPurify]);
   const markup = useMemo(() => ({ __html: html }), [html]);
 
   useEffect(() => {
@@ -226,7 +238,7 @@ const Markdown = React.memo(function Markdown({ content, headings = [] }) {
     });
   }, [headings, html]);
 
-  return <div ref={ref} className="markdown" dangerouslySetInnerHTML={markup} />;
+  return <div ref={ref} className="markdown" tabIndex={-1} dangerouslySetInnerHTML={markup} />;
 });
 
 function IconButton({ icon: Icon, children, className = '', ...props }) {
@@ -258,6 +270,7 @@ function FadeIn({ children, className = '', delay = 0, tag: Tag = 'div', ...prop
 }
 
 function Footer({ onSummonMascot }) {
+  const treasureEnabled = React.useContext(TreasureEnabled);
   return (
     <footer className="site-footer">
       <div className="footer-inner">
@@ -269,7 +282,7 @@ function Footer({ onSummonMascot }) {
         <nav className="footer-links" aria-label="更多内容">
           <SiteLink to="/articles?view=letters">Astra 信箱</SiteLink>
           <SiteLink to="/bazaar">不正经集市</SiteLink>
-          <SiteLink to="/vault">迷雾收藏岛</SiteLink>
+          {treasureEnabled && <SiteLink to="/vault">迷雾收藏岛</SiteLink>}
           <SiteLink to="/moments">此刻</SiteLink>
           <SiteLink to="/projects">作品</SiteLink>
           <SiteLink to="/trips">旅行</SiteLink>
@@ -330,7 +343,7 @@ function Shell({ route, navigate }) {
   if (admin) {
     return (
       <React.Suspense fallback={<Loading label="正在打开工作室" />}>
-        <AdminApp navigate={navigate} />
+        <AdminWorkspace navigate={navigate} />
       </React.Suspense>
     );
   }
@@ -338,7 +351,7 @@ function Shell({ route, navigate }) {
   return (
     <PublicLayout navigate={navigate} path={path}>
       {(ctx) => (
-        <>
+        <React.Suspense fallback={<Loading label="正在打开内容" />}>
           {(path === '/' || path === '/island') && <HomePage navigate={navigate} ctx={ctx} island={path === '/island'} />}
           {path === '/articles' && <SearchArticles onOpenTimeMachine={ctx.openTimeMachine} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
           {path === '/timeline' && <TimelinePage navigate={navigate} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} onOpenTimeMachine={ctx.openTimeMachine} />}
@@ -346,12 +359,14 @@ function Shell({ route, navigate }) {
           {path === '/gallery' && <GalleryExperience soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} />}
           {path === '/about' && <AboutPage soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} settings={ctx.settings} />}
           {path === '/bazaar' && <BazaarPage navigate={navigate} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} customQuotes={ctx.settings?.bazaarQuotes} />}
-          {path === '/vault' && <MistVaultPage navigate={navigate} onOpenCodex={ctx.openCodex} />}
+          {path === '/vault' && (ctx.treasureEnabled
+            ? <MistVaultPage navigate={navigate} onOpenCodex={ctx.openCodex} />
+            : <MissingPage title="迷雾收藏岛暂未开放" />)}
           {(['/moments', '/years', '/projects', '/trips'].includes(path) || year || trip) && (
             <LibraryPage key={path} path={path} Markdown={Markdown} soundEnabled={ctx.soundEnabled} onNotify={ctx.notify} onOpenTimeMachine={ctx.openTimeMachine} />
           )}
           {!PAGE_NAMES[path] && !articleId && !year && !trip && <MissingPage />}
-        </>
+        </React.Suspense>
       )}
     </PublicLayout>
   );
@@ -363,6 +378,7 @@ function PublicLayout({ children, navigate, path }) {
   const [periodId, setPeriodId] = useState(() => detectLocalDayPeriod());
   const bootstrap = useLoad('/public/bootstrap');
   const siteSettings = bootstrap.data?.settings;
+  const treasureEnabled = siteSettings?.features?.treasureGame !== false;
   const [announcementDismissed, setAnnouncementDismissed] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const barRef = useRef(null);
@@ -389,6 +405,7 @@ function PublicLayout({ children, navigate, path }) {
   const [hasUnseenTicket, setHasUnseenTicket] = useState(false);
   const islandRef = useRef(null);
   const toastTimerRef = useRef(0);
+  const mapTimer = useRef(0);
   const logoTapRef = useRef({ count: 0, timer: 0 });
   const treasure = useTreasureGame();
 
@@ -399,7 +416,12 @@ function PublicLayout({ children, navigate, path }) {
     toastTimerRef.current = window.setTimeout(() => setToast(''), duration);
   }, []);
 
-  useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
+  useEffect(() => () => {
+    window.clearTimeout(toastTimerRef.current);
+    window.clearTimeout(logoTapRef.current.timer);
+  }, []);
+
+  useEffect(() => () => window.clearTimeout(mapTimer.current), [path]);
 
   useEffect(() => {
     const period = siteSettings?.island?.defaultPeriod;
@@ -408,7 +430,10 @@ function PublicLayout({ children, navigate, path }) {
 
   // A dot on the visitor menu keeps the first view free of notifications.
   useEffect(() => {
-    setHasUnseenTicket(!getOrCreateVisitorTicket().ticket.seen);
+    const syncTicket = () => setHasUnseenTicket(!getOrCreateVisitorTicket().ticket.seen);
+    syncTicket();
+    window.addEventListener('focus', syncTicket);
+    return () => window.removeEventListener('focus', syncTicket);
   }, []);
 
   // Reset hero visibility, scroll zone & auto-stamp Passport on route change
@@ -460,18 +485,21 @@ function PublicLayout({ children, navigate, path }) {
     setPassportOpen(false);
   }, [path]);
 
+  useEffect(() => {
+    if (!yearWarp && !transitionZone) return;
+    const timer = window.setTimeout(() => {
+      setYearWarp(null);
+      setTransitionZone(null);
+    }, yearWarp ? 760 : 400);
+    return () => window.clearTimeout(timer);
+  }, [yearWarp, transitionZone]);
+
   const travelToYear = useCallback((yearKey) => {
     const key = String(yearKey);
     setTimeMachineOpen(false);
     playIslandChime('warp', soundEnabled);
     const meta = YEAR_CHRONICLE[key];
-    const onHome = isIsland;
-    if (onHome) {
-      window.scrollTo?.({ top: 0, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
-      islandRef.current?.focusTimeLighthouse();
-    }
-    const reduced = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
-    window.setTimeout(() => {
+    if (!prefersReducedMotion()) {
       setYearWarp({
         year: key,
         code: meta?.code,
@@ -481,12 +509,11 @@ function PublicLayout({ children, navigate, path }) {
         accent: meta?.palette?.accent,
         bg: meta?.palette?.bg,
       });
-      window.setTimeout(() => {
-        navigate(`/year/${key}`);
-        window.setTimeout(() => setYearWarp(null), reduced ? 120 : 420);
-      }, reduced ? 200 : 980);
-    }, onHome && !reduced ? 620 : 40);
-  }, [navigate, path, soundEnabled]);
+    }
+    // Start loading the destination under the transition. Delayed pushes
+    // used to send the reader away even after a different navigation.
+    navigate(`/year/${key}`);
+  }, [navigate, soundEnabled]);
 
   const locateZone = useCallback((zoneId) => {
     if (!isIsland) {
@@ -494,13 +521,15 @@ function PublicLayout({ children, navigate, path }) {
       return;
     }
     window.scrollTo?.({ top: 0, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
-    window.setTimeout(() => islandRef.current?.previewZone(zoneId), 260);
+    window.clearTimeout(mapTimer.current);
+    mapTimer.current = window.setTimeout(() => islandRef.current?.previewZone(zoneId), prefersReducedMotion() ? 0 : 240);
   }, [isIsland, navigate]);
 
   const openFullMap = useCallback(() => {
     if (isIsland) {
       window.scrollTo?.({ top: 0, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
-      window.setTimeout(() => islandRef.current?.resetView(), 200);
+      window.clearTimeout(mapTimer.current);
+      islandRef.current?.resetView();
     } else {
       navigate('/island');
     }
@@ -520,18 +549,19 @@ function PublicLayout({ children, navigate, path }) {
 
   const navigateToClue = useCallback((exhibit) => {
     if (!exhibit) return;
+    if (exhibit.route.startsWith('/article/')) {
+      const key = exhibit.route.match(/20\d{2}/)?.[0];
+      const article = library?.articles?.find(a => a.slug && getCuratedArticle(a).yearKey === key);
+      if (article) navigate(`/article/${encodeURIComponent(article.slug)}?relic=${exhibit.id}`);
+      else setOpenRelic(exhibit);
+      return;
+    }
     if (exhibit.onIsland) {
       locateZone(exhibit.zoneId);
       return;
     }
-    if (exhibit.route.startsWith('/article/')) {
-      const article = library?.articles?.find(a => a.slug && getCuratedArticle(a).yearKey === exhibit.route.match(/20\d{2}/)?.[0]);
-      if (article) navigate(`/article/${encodeURIComponent(article.slug)}`);
-      else setOpenRelic(exhibit);
-      return;
-    }
     navigate(exhibit.route);
-  }, [library, locateZone, navigate, path]);
+  }, [library, locateZone, navigate]);
 
   useEffect(() => {
     try {
@@ -593,11 +623,8 @@ function PublicLayout({ children, navigate, path }) {
 
   const enterZone = useCallback((zone) => {
     if (!zone) return;
-    setTransitionZone(zone);
-    window.setTimeout(() => {
-      navigate(zone.route);
-      window.setTimeout(() => setTransitionZone(null), 260);
-    }, 460);
+    if (!prefersReducedMotion()) setTransitionZone(zone);
+    navigate(zone.route);
   }, [navigate]);
 
   function handleBrandClick() {
@@ -621,7 +648,8 @@ function PublicLayout({ children, navigate, path }) {
   const isArticle = path.startsWith('/article/');
   const isHome = path === '/';
   const ctx = {
-    openCodex: () => setCodexOpen(true),
+    treasureEnabled,
+    openCodex: () => { if (treasureEnabled) setCodexOpen(true); },
     openTimeMachine,
     openStory: setOpenRelic,
     onLibraryReady: setLibrary,
@@ -648,6 +676,7 @@ function PublicLayout({ children, navigate, path }) {
   const showMiniMap = !isArticle && (!(isHome || isIsland) || !heroInView);
 
   return (
+    <TreasureEnabled.Provider value={treasureEnabled}>
     <div className={`public-shell museum-shell ${isHome || isIsland ? 'is-home' : 'is-subpage'} ${isHome ? 'has-projector' : ''}`} data-theme={theme} data-period={periodId}>
       <a className="skip-to-content" href="#main-content">跳到正文</a>
       <GlobalBackground
@@ -792,7 +821,7 @@ function PublicLayout({ children, navigate, path }) {
       <ZoneTransition zone={transitionZone} yearWarp={yearWarp} />
       {openRelic && (
         <RelicReading item={openRelic} onClose={() => setOpenRelic(null)} onRead={setOpenRelic}
-          articles={library?.articles} onTravel={openTimeMachine} navigate={navigate} />
+          articles={library?.articles} soundEnabled={soundEnabled} onNotify={notify} onTravel={openTimeMachine} navigate={navigate} />
       )}
       <TimeMachineModal
         open={timeMachineOpen}
@@ -803,7 +832,7 @@ function PublicLayout({ children, navigate, path }) {
         onTravelYear={travelToYear}
       />
       <TreasureCodexModal
-        open={codexOpen}
+        open={treasureEnabled && codexOpen}
         onClose={() => setCodexOpen(false)}
         found={treasure.found}
         unlocked={treasure.unlocked}
@@ -828,7 +857,7 @@ function PublicLayout({ children, navigate, path }) {
         open={cmdOpen}
         library={library}
         libraryError={libraryError}
-        treasureEnabled={siteSettings?.features?.treasureGame !== false}
+        treasureEnabled={treasureEnabled}
         onClose={() => setCmdOpen(false)}
         navigate={navigate}
         onTravelYear={openTimeMachine}
@@ -851,11 +880,13 @@ function PublicLayout({ children, navigate, path }) {
         navigate={navigate}
         relicCount={treasure.count}
         relicTotal={treasure.total}
+        treasureEnabled={treasureEnabled}
         eggCount={treasure.eggs.length}
         unlocked={treasure.unlocked}
         onOpenCodex={() => setCodexOpen(true)}
       />
     </div>
+    </TreasureEnabled.Provider>
   );
 }
 
@@ -1433,7 +1464,17 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
     catch { return 0; }
   });
   const article = useReviewedArticle(data?.article, endpoint);
-  const headings = useMemo(() => extractArticleHeadings(article?.content || ''), [article?.content]);
+  useReadingAnchor(article);
+  const sageLabel = article?.aiReview?.status === 'ready'
+    ? (article.aiReview.model === '智者评注' ? '智者评注' : 'AI 点评') : '';
+  const hasLetter = Boolean(article?.astraReview);
+  const responses = useMemo(() => [
+    sageLabel && { id: 'sage', title: sageLabel },
+    hasLetter && { id: 'astra', title: 'Astra 回信' },
+  ].filter(Boolean), [sageLabel, hasLetter]);
+  const parser = loadMarkdownTools();
+  const marked = article ? React.use(parser).marked : null;
+  const headings = useMemo(() => marked ? extractArticleHeadings(article.content, marked) : [], [article?.content, marked]);
   const curated = useMemo(() => getCuratedArticle(article), [article]);
   const articleRelic = getRelicForArticleSlug(article?.slug)
     || (curated.isAnnual && getRelicForYear(curated.yearKey));
@@ -1450,7 +1491,7 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
   const readingRef = useRef(null);
 
   useLayoutEffect(() => {
-    if (!relicId || window.location.hash === '#astra') return undefined;
+    if (!relicId || ['#astra', '#sage'].includes(window.location.hash)) return undefined;
     const passage = findRelicPassage(readingRef.current?.querySelector('.markdown'), relicId);
     if (!passage) return undefined;
     passage.classList.add('relic-passage');
@@ -1476,6 +1517,7 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
   if (error) return <MissingPage title="暂时无法打开文章" description={error} retry={retry} />;
 
   return (
+    <ArticleResponses.Provider value={responses}>
     <article className="article-detail" data-reading-size={size ? 'large' : 'normal'}>
       <div className="article-top-crumb exhibit-top-bar">
         <SiteLink className="article-back-link" to={fromList ? origin : '/articles'} onClick={event => {
@@ -1501,11 +1543,9 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
           <small>{formatDate(article.updatedAt)} · {article.viewCount || 0} 次阅读</small>
         </div>
       </header>
-      <ReadingTools article={article} size={size} onSize={changeSize} hasLetter={Boolean(article.astraReview)} />
+      <ReadingTools article={article} size={size} onSize={changeSize} />
       <div className={`article-reading-layout ${headings.length > 1 ? 'has-toc' : 'no-toc'}`}>
-        {headings.length > 1 && (article.astraReview
-          ? <ArticleTableOfContents headings={headings} hasLetter />
-          : <ArticleTableOfContents headings={headings} />)}
+        {headings.length > 1 && <ArticleTableOfContents headings={headings} />}
         <div className="article-reading-main" ref={readingRef}>
           <Markdown content={article.content} headings={headings} />
           {settings?.features?.treasureGame !== false && articleRelic ? (
@@ -1514,17 +1554,12 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
               <HiddenRelicButton exhibitId={articleRelic} soundEnabled={soundEnabled} onNotify={onNotify} />
             </div>
           ) : null}
+          <AiReviewBlock review={article.aiReview} />
           {article.letterPending && <p role="status">Astra 正在写回信，写好后会显示在这里。</p>}
           {article.astraReview && (
             <AstraLetter review={article.astraReview} year={curated.isAnnual ? curated.yearKey : null}
-              neighbors={data.letterNeighbors} Link={SiteLink} />
+              neighbors={data.letterNeighbors} sageLabel={sageLabel} Link={SiteLink} />
           )}
-          {article.astraReview && article.aiReview?.status === 'ready' ? (
-            <details className="earlier-review">
-              <summary><Feather size={17} /> 阅读原有{article.aiReview.model === '智者评注' ? '智者评注' : ' AI 点评'} <ChevronDown size={17} /></summary>
-              <AiReviewBlock review={article.aiReview} />
-            </details>
-          ) : <AiReviewBlock review={article.aiReview} />}
           <RelatedReading data={data} />
           {settings?.features?.comments !== false ? (
             <section className="comment-section">
@@ -1535,10 +1570,14 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
         </div>
       </div>
     </article>
+    </ArticleResponses.Provider>
   );
 }
 
-function ArticleTableOfContents({ headings, hasLetter }) {
+function ArticleTableOfContents({ headings }) {
+  const disclosureRef = useDisclosureMenu({ media: '(max-width: 980px)' });
+  const responses = React.useContext(ArticleResponses);
+  const sections = useMemo(() => [...headings, ...responses], [headings, responses]);
   const [activeId, setActiveId] = useState(headings[0]?.id || '');
   const [expandAll, setExpandAll] = useState(false);
   const [overrides, setOverrides] = useState({});
@@ -1563,7 +1602,7 @@ function ArticleTableOfContents({ headings, hasLetter }) {
   );
 
   const activeGroupId = useMemo(() => {
-    if (activeId === 'astra') return '';
+    if (activeId === 'sage' || activeId === 'astra') return '';
     const found = groups.find(
       (group) => group.heading.id === activeId || group.children.some((child) => child.id === activeId)
     );
@@ -1571,16 +1610,16 @@ function ArticleTableOfContents({ headings, hasLetter }) {
   }, [groups, activeId]);
 
   const activeTitle = useMemo(
-    () => activeId === 'astra' ? 'Astra 回信' : headings.find((item) => item.id === activeId)?.title || groups[0]?.heading.title || '',
-    [headings, activeId, groups]
+    () => sections.find((item) => item.id === activeId)?.title || groups[0]?.heading.title || '',
+    [sections, activeId, groups]
   );
 
   useEffect(() => {
     const media = window.matchMedia('(min-width: 981px)');
-    const update = () => { const node = document.querySelector('.toc-disclosure'); if (node) node.open = media.matches; };
+    const update = () => { if (disclosureRef.current) disclosureRef.current.open = media.matches; };
     update(); media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
-  }, [headings]);
+  }, [headings, disclosureRef]);
 
   useEffect(() => {
     setActiveId(headings[0]?.id || '');
@@ -1598,7 +1637,7 @@ function ArticleTableOfContents({ headings, hasLetter }) {
       const toc = document.querySelector('.article-toc-shell');
       if (!toc) return;
       if (narrowScreen.matches) {
-        toc.style.setProperty('--article-toc-sticky-top', `${Math.round((header?.offsetHeight || 88) + 6)}px`);
+        toc.style.setProperty('--article-toc-sticky-top', `${header?.offsetHeight || 88}px`);
       } else {
         toc.style.removeProperty('--article-toc-sticky-top');
       }
@@ -1617,15 +1656,14 @@ function ArticleTableOfContents({ headings, hasLetter }) {
         const threshold = stickyOffset() + 48;
         let current = headings[0]?.id || '';
 
-        for (const heading of headings) {
+        for (const heading of sections) {
           const node = document.getElementById(heading.id);
           if (node && node.getBoundingClientRect().top <= threshold) {
             current = heading.id;
           }
         }
 
-        const letter = hasLetter && document.getElementById('astra');
-        setActiveId(letter && letter.getBoundingClientRect().top <= threshold ? 'astra' : current);
+        setActiveId(current);
       });
     };
 
@@ -1644,27 +1682,23 @@ function ArticleTableOfContents({ headings, hasLetter }) {
       window.removeEventListener('scroll', updateActiveHeading);
       window.removeEventListener('resize', onResize);
     };
-  }, [headings, hasLetter]);
+  }, [headings, sections]);
 
   function jumpToHeading(id) {
+    clearResponseAnchor();
     const isNarrow = window.matchMedia('(max-width: 980px)').matches;
-    const disclosure = isNarrow ? document.querySelector('.toc-disclosure') : null;
+    const disclosure = isNarrow ? disclosureRef.current : null;
     if (disclosure && disclosure.open) disclosure.open = false;
     const atTop = id === 'article-start';
     const target = atTop ? document.querySelector('.article-detail h1') : document.getElementById(id);
     if (!target) return;
     if (atTop) target.tabIndex = -1;
-    if (id === 'astra' || window.location.hash === '#astra') {
-      const url = new URL(window.location.href);
-      url.hash = id === 'astra' ? 'astra' : '';
-      window.history.replaceState(window.history.state, '', url);
-    }
     const header = document.querySelector('.site-header');
     const toc = document.querySelector('.article-toc-shell');
     const tocHeight = isNarrow ? (toc?.offsetHeight || 0) : 0;
     const offset = (header?.offsetHeight || 0) + tocHeight + 20;
     const top = target.getBoundingClientRect().top + window.scrollY - offset;
-    window.scrollTo({ top: atTop ? 0 : Math.max(0, top), behavior: prefersReducedMotion() || id === 'astra' ? 'instant' : 'smooth' });
+    window.scrollTo({ top: atTop ? 0 : Math.max(0, top), behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
     target.focus({ preventScroll: true });
     setActiveId(id);
   }
@@ -1682,7 +1716,7 @@ function ArticleTableOfContents({ headings, hasLetter }) {
 
   return (
     <aside className="article-toc-shell" aria-label="文章目录">
-      <details className="article-toc toc-disclosure">
+      <details ref={disclosureRef} className="article-toc toc-disclosure">
         <summary className="article-toc-kicker">
           <span className="article-toc-kicker-main">
             <FileText size={15} />
@@ -1759,12 +1793,12 @@ function ArticleTableOfContents({ headings, hasLetter }) {
               </div>
             );
           })}
-          {hasLetter && (
-            <button type="button" className="toc-letter" aria-current={activeId === 'astra' ? 'location' : undefined}
-              onClick={() => jumpToHeading('astra')}>
-              <MailOpen size={16} /> Astra 回信
-            </button>
-          )}
+          {responses.map(({ id, title }) => (
+            <a className={`article-toc-item toc-response ${activeId === id ? 'active' : ''}`} key={id}
+              aria-current={activeId === id ? 'location' : undefined} href={`#${id}`} onClick={jumpToResponse}>
+              {id === 'sage' ? <Feather size={15} /> : <MailOpen size={15} />}{title}
+            </a>
+          ))}
         </nav>
       </details>
     </aside>
@@ -1773,47 +1807,16 @@ function ArticleTableOfContents({ headings, hasLetter }) {
 
 function AiReviewBlock({ review }) {
   if (review?.status !== 'ready' || !review.content) return null;
-  const isSage = review.model === '智者评注';
-  const paragraphs = String(review.content)
-    .split(/\n{2,}/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-
-  if (isSage) {
-    return (
-      <section className="ai-review-block is-sage" aria-label="AI 点评与智者寄语">
-        <div className="ai-review-title">
-          <Feather size={18} />
-          <span>AI 点评</span>
-          <em className="ai-review-badge">智者长评 · 阅卷寄语</em>
-        </div>
-        <details open className="ai-review-sage-details">
-          <summary className="ai-review-sage-summary">
-            <span>致这一年的你</span>
-            <ChevronDown size={15} className="ai-review-sage-caret" aria-hidden="true" />
-          </summary>
-          <div className="ai-review-prose">
-            {paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
-          </div>
-          <p className="ai-review-note">循本篇实录而写，愿作回望来路时的一盏小灯。</p>
-        </details>
-        <small>{review.model} · {formatDate(review.updatedAt)}</small>
-      </section>
-    );
-  }
-
+  const sage = review.model === '智者评注';
+  const paragraphs = review.content.split(/\r?\n\s*\r?\n/).map(part => part.trim()).filter(Boolean);
   return (
-    <section className="ai-review-block">
-      <div className="ai-review-title">
-        <Sparkles size={18} />
-        <span>AI 点评</span>
-      </div>
-      <details>
-        <summary>{review.content.slice(0, 95)}… 展开点评</summary>
-        {paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
-        <p>依据：本页文章，仅供复盘参考。</p>
-      </details>
-      <small>{review.model || 'AI'} · {formatDate(review.updatedAt)}</small>
+    <section id="sage" className="ai-review-block sage-notes" aria-labelledby="sage-title" tabIndex={-1}>
+      <header>
+        <h2 id="sage-title"><Feather size={21} aria-hidden="true" />{sage ? '智者评注' : 'AI 点评'}</h2>
+        {!sage && review.model && <span>{review.model}</span>}
+        {review.updatedAt && <time dateTime={review.updatedAt}>{formatDate(review.updatedAt)}</time>}
+      </header>
+      {paragraphs.map((paragraph, i) => <p key={i}>{paragraph}</p>)}
     </section>
   );
 }

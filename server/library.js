@@ -78,7 +78,7 @@ async function* backupStream(snapshot, uploadDir) {
 
 export function installLibraryRoutes(
   router,
-  { store, adminOnly, asyncHandler, uploadDir, summary },
+  { store, adminOnly, asyncHandler, uploadDir, summary, flushVisits },
 ) {
   async function library() {
     const [articles, albums, moments, years, projects, trips] =
@@ -208,6 +208,7 @@ export function installLibraryRoutes(
     '/api/admin/backup',
     adminOnly,
     asyncHandler(async (_req, res) => {
+      await flushVisits();
       const snapshot = await store.exportData();
       res.setHeader('Content-Type', 'application/gzip');
       res.setHeader(

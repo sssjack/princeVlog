@@ -470,6 +470,10 @@ export function createIslandScene(container, options = {}) {
     setPeriod,
     setFound,
     celebrate,
+    pointToZone(zoneId) {
+      const zone = getZoneById(zoneId);
+      if (zone && !reducedMotion) mascot.setState('point', 2.1, zone.position);
+    },
     triggerMascot: (state, duration) => mascot.setState(state, duration),
     dispose() {
       disposed = true;

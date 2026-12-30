@@ -383,11 +383,11 @@ export function DashboardOverview({
           <div className="studio-ai-icon"><Bot size={20} /></div>
           <div>
             <strong>
-              AI 策展引擎 · {overview?.ai?.configured ? `已连接 (${overview.ai.model})` : '未配置密钥'}
+              {overview?.ai?.configured ? (overview.ai.astraEnabled ? '文章回信 · GPT-6.3 Astra' : '文章回信已停用') : 'AI 服务未配置'}
             </strong>
             <small>
               {overview?.ai?.configured
-                ? `接口网关：${overview.ai.apiHost} · 年度洞察：${overview.timelineInsightStatus === 'ready' ? '已就绪' : overview.timelineInsightStatus === 'failed' ? '异常' : '待生成'}`
+                ? `问答及时间轴 · ${overview.ai.model} ｜ 年度洞察 ${overview.timelineInsightStatus === 'ready' ? '已就绪' : overview.timelineInsightStatus === 'failed' ? '异常' : '待生成'}`
                 : '请在服务器 .env 中配置 APIYI_LLM_API_KEY 以启用自动评注与问答'}
             </small>
           </div>
@@ -479,6 +479,10 @@ export function ArticlesWorkbench({
   };
 
   const [articles, setArticles] = useState([]);
+  const hasJobs = articles.some(item => item.reviewing);
+  const reviewCallbacks = useRef(null);
+  reviewCallbacks.current = { onChanged, notify };
+  const requested = useRef(new Map());
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -540,6 +544,50 @@ export function ArticlesWorkbench({
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!hasJobs) return;
+    const controller = new AbortController();
+    let timer;
+    let errors = 0;
+    async function refresh() {
+      if (!document.hidden) {
+        try {
+          const result = await studioApi('/admin/articles?fields=reviews', { signal: controller.signal });
+          if (controller.signal.aborted) return;
+          errors = 0;
+          const latest = new Map(result.articles.map(item => [item.id, item]));
+          let finished = false;
+          for (const [id, before] of requested.current) {
+            const state = latest.get(id);
+            if (state?.reviewing) continue;
+            requested.current.delete(id);
+            finished = true;
+            const changed = state?.status === 'ready' && state.updatedAt !== before;
+            reviewCallbacks.current.notify(changed ? '新回信已发布' : state?.status === 'ready'
+              ? '未能生成新回信，原回信已保留' : '暂未生成回信，请检查文章状态或稍后重试', changed ? 'success' : 'info');
+          }
+          setArticles(current => current.map(article => {
+            const state = latest.get(article.id);
+            if (!state) return article.reviewing ? { ...article, reviewing: false } : article;
+            const astraReview = state.status ? { ...article.astraReview, status: state.status, updatedAt: state.updatedAt } : null;
+            return { ...article, reviewing: state.reviewing, astraReview };
+          }));
+          if (finished || !result.articles.some(item => item.reviewing)) reviewCallbacks.current.onChanged?.();
+        } catch {
+          if (controller.signal.aborted) return;
+          errors += 1;
+          if (errors === 3) reviewCallbacks.current.notify('暂时无法更新回信状态，将自动重试', 'info');
+        }
+      }
+      timer = setTimeout(refresh, Math.min(30000, 5000 * (errors + 1)));
+    }
+    timer = setTimeout(refresh, 5000);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [hasJobs]);
 
   useEffect(() => {
     if (!initialIntent) return;
@@ -704,13 +752,18 @@ export function ArticlesWorkbench({
   }
 
   async function handleRegenerateAi(article) {
-    if (article.astraReview?.status === 'ready' && !window.confirm('重新生成成功后将替换这封回信。继续吗？')) return;
+    if (article.reviewing) return;
+    if (article.astraReview?.status === 'ready' && !window.confirm('重写成功后将替换这封 Astra 回信，原有智者评注不受影响。继续吗？')) return;
+    function setBusy(value) {
+      setArticles(current => current.map(item => item.id === article.id ? { ...item, reviewing: value } : item));
+    }
+    setBusy(true);
     try {
       const result = await studioApi(`/admin/articles/${article.id}/astra-review`, { method: 'POST' });
-      notify(result.queued ? `《${article.title}》已加入 Astra 回信队列` : '这篇文章已在回信队列中', 'success');
-      await loadData();
-      onChanged?.();
+      requested.current.set(article.id, article.astraReview?.updatedAt);
+      notify(result.queued ? `《${article.title}》已加入 Astra 回信队列` : '这篇文章已在回信队列中', 'info');
     } catch (e) {
+      setBusy(false);
       notify(e.message, 'error');
     }
   }
@@ -885,7 +938,10 @@ export function ArticlesWorkbench({
                   <span className="studio-badge">{words.toLocaleString()} 字 · {article.viewCount || 0} 阅读</span>
                   {isPub && isPublicVis && words > 0 && (aiConfigured || article.astraReview) && (
                     <span className={`studio-badge ${article.astraReview?.status === 'ready' ? 'is-pub' : 'is-draft'}`}>
-                      {article.astraReview?.status === 'ready' ? 'Astra 已回信' : article.astraReview?.status === 'failed' ? 'Astra 回信失败' : '待回信'}
+                      {article.reviewing ? 'Astra 写信中…' : article.astraReview?.status === 'ready'
+                        ? <a href={`${BASE_PATH}/article/${encodeURIComponent(article.slug || article.id)}#astra`}
+                          target="_blank" rel="noreferrer" title="打开文末回信">Astra 已回信 ↗</a>
+                        : article.astraReview?.status === 'failed' ? 'Astra 回信失败' : '待回信'}
                     </span>
                   )}
                 </div>
@@ -949,11 +1005,12 @@ export function ArticlesWorkbench({
                   <button
                     type="button"
                     className="studio-icon-btn"
-                    title="生成 Astra 回信"
+                    disabled={article.reviewing}
+                    title={article.reviewing ? 'Astra 正在写信' : '生成 Astra 回信'}
                     aria-label={`为《${article.title}》生成 Astra 回信`}
                     onClick={() => handleRegenerateAi(article)}
                   >
-                    <Wand2 size={14} />
+                    {article.reviewing ? <RefreshCw size={14} /> : <Wand2 size={14} />}
                   </button>
                 ) : null}
                 <button type="button" className="studio-icon-btn" aria-label="编辑文章" title="编辑文章" onClick={() => openEdit(article)}>

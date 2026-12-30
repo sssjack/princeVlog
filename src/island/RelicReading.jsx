@@ -2,6 +2,8 @@ import React, { useLayoutEffect, useRef } from 'react';
 import { ArrowRight, BookOpen, Clock3, X } from 'lucide-react';
 import { TREASURE_EXHIBITS } from './treasure.js';
 import { YEAR_CHRONICLE, extractArticleYearKey } from './yearChronicle.js';
+import { cycleFocus } from '../site.js';
+import { HiddenRelicButton } from './HiddenRelicButton.jsx';
 import './relicReading.css';
 
 // The exhibit descriptions are public curatorial text, independent of whether
@@ -56,7 +58,7 @@ export function findRelicPassage(root, id) {
     || Array.from(root.querySelectorAll('h1, h2, h3, h4, h5, h6')).find(matches);
 }
 
-export function RelicReading({ item, articles, onRead, onClose, onTravel, navigate }) {
+export function RelicReading({ item, articles, onRead, onClose, onTravel, navigate, soundEnabled, onNotify }) {
   const dialogRef = useRef(null);
   const titleRef = useRef(null);
   const story = stories[item.id];
@@ -91,7 +93,7 @@ export function RelicReading({ item, articles, onRead, onClose, onTravel, naviga
   return (
     <dialog ref={dialogRef} className="relic-reading" aria-labelledby="relic-title"
       onCancel={event => { event.preventDefault(); onClose(); }}
-      onKeyDown={event => event.stopPropagation()}
+      onKeyDown={event => { cycleFocus(event, event.currentTarget); event.stopPropagation(); }}
       onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
       <div className="relic-leaf" key={item.id} style={{ '--relic-ink': item.color }}>
         <div className="relic-rail">
@@ -105,6 +107,9 @@ export function RelicReading({ item, articles, onRead, onClose, onTravel, naviga
           {story && <p>{story.reflection}</p>}
         </article>
         <div className="relic-links">
+          {Array.isArray(articles) && item.route.startsWith('/article/') && !article && (
+            <HiddenRelicButton exhibitId={item.id} soundEnabled={soundEnabled} onNotify={onNotify} />
+          )}
           {article && (
             <button type="button" onClick={() => visit(`/article/${encodeURIComponent(article.slug)}?relic=${item.id}`)}>
               <BookOpen size={16} /> 读当年的原文
