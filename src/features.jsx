@@ -92,7 +92,7 @@ export function HomeExperience({
   const bootstrap = bootstrapState || ownBootstrap;
   const [mottoIndex, setMottoIndex] = useState(0);
   const [notePaused, setNotePaused] = useState(false);
-  const noteTilt = useMemo(() => createTiltHandlers(4.5), []);
+  const noteTilt = useMemo(() => createTiltHandlers(2.2), []);
   const [shelf, setShelf] = useState('featured');
   const [flippedAlbum, setFlippedAlbum] = useState(null);
   const treasure = useTreasureGame();

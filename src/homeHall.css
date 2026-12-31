@@ -1,22 +1,24 @@
-/* Ground floor, below the interactive map. */
+/* Ground floor, below the projector or interactive map. */
 .museum-hall {
   scroll-margin-top: 78px;
   display: flow-root;
 }
 
 .museum-hall .feature-section {
-  padding-block: clamp(24px, 3vw, 40px);
+  padding-block: clamp(32px, 3.8vw, 52px);
 }
 
 .museum-hall .feature-hero.feature-width {
-  padding-block: 8px 36px;
+  padding-block: clamp(52px, 5.5vw, 76px) clamp(44px, 4.8vw, 62px);
+  gap: clamp(40px, 5.5vw, 80px);
   border: none;
 }
 
 .museum-hall .feature-hero h2 {
-  margin: 0 0 12px;
+  margin: 0 0 16px;
   font-family: var(--display-font);
   font-size: clamp(30px, 3.5vw, 48px);
+  line-height: 1.22;
   text-wrap: balance;
 }
 
@@ -37,13 +39,29 @@
   letter-spacing: .09em;
 }
 
-.museum-hall .hero-masthead { margin-bottom: 12px; }
-.museum-hall .hero-copy .feature-actions { gap: 12px; margin-top: 20px; }
-.museum-hall .hero-copy .real-stats { margin-top: 18px; }
-.museum-hall .museum-radio-wrap { padding-top: 0; }
+.museum-hall .hero-masthead { margin-bottom: 16px; }
+.museum-hall .hero-copy .feature-actions { gap: 12px; margin-top: 28px; }
+.museum-hall .hero-copy .real-stats { margin-top: 22px; }
+
+.museum-shell .museum-hall .now-note-stage {
+  margin: 0 10px 10px 0;
+}
+
+.museum-shell .museum-hall .now-note-stage:hover .now-note {
+  --ty: -2px;
+}
+
+.museum-hall .museum-radio-wrap {
+  padding-top: 0;
+  margin-bottom: clamp(24px, 2.8vw, 36px);
+}
+
+.museum-shell .museum-hall .museum-radio-bar {
+  padding: 12px 18px;
+}
 
 .hall-directory {
-  margin-block: 16px;
+  margin-block: clamp(24px, 2.8vw, 36px) clamp(24px, 3vw, 40px);
   border-block: 1px solid var(--line-strong);
 }
 
@@ -51,7 +69,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 62px;
+  min-height: 64px;
   font: 700 18px/1.5 var(--display-font);
   list-style: none;
 }
@@ -60,6 +78,8 @@
 .hall-directory summary svg:last-child { margin-left: auto; }
 .hall-directory[open] summary svg:last-child { transform: rotate(180deg); }
 .hall-directory[open] { border-bottom: 0; }
+.hall-directory[open] .zone-directory { margin-top: 4px; }
+.museum-hall .zone-dir-item { padding: 24px 24px 22px; gap: 12px; }
 .hall-directory summary:hover { color: var(--accent-hover); }
 
 .hall-heading,
@@ -290,6 +310,13 @@
 }
 
 @media (max-width: 760px) {
+  .museum-hall .feature-hero.feature-width {
+    padding-block: 36px 32px;
+    gap: 28px;
+  }
+  .museum-hall .hero-copy .feature-actions { margin-top: 22px; }
+  .museum-shell .museum-hall .now-note-stage { margin: 0; }
+  .hall-directory { margin-block: 20px 24px; }
   .hall-heading { flex-wrap: wrap; gap: 6px 12px; margin-bottom: 14px; }
   .hall-heading a { font-size: 13px; gap: 2px; }
   .hall-shelves { order: 3; flex-basis: 100%; gap: 22px; }
