@@ -125,7 +125,7 @@
 }
 .film-content { width: min(46vw,680px); }
 .film-copy { animation: credit-in .4s ease-out; }
-.film-overline, .film-location, .film-actions, .film-actions a {
+.film-overline, .film-location, .film-actions, .film-actions :is(a, button) {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -166,8 +166,8 @@
   text-wrap: balance;
   text-shadow: 0 1px 7px #0b1b2d;
 }
-.film-actions { margin-top: clamp(20px,2.1vw,38px); }
-.film-actions a {
+.film-actions { margin-top: clamp(20px,2.1vw,38px); flex-wrap: wrap; }
+.film-actions :is(a, button) {
   border-radius: 999px;
   min-height: clamp(48px,3.65vw,58px);
   padding: 0 clamp(22px,1.9vw,34px);
@@ -175,8 +175,13 @@
   transition: transform .2s ease, background .2s ease;
 }
 .film-actions a.film-read { background: var(--reel-sun); color: var(--reel-night); }
-.film-actions a:hover { transform: translateY(-2px); }
+.film-actions :is(a, button):hover { transform: translateY(-2px); }
 .film-actions .film-read:hover { background: #ffe699; }
+.film-actions .film-letter {
+  border: 1px solid #fffef4b3;
+  background: #091d3099;
+}
+.film-actions .film-letter:hover { background: var(--reel-night); border-color: var(--reel-sun); }
 .film-location {
   position: absolute;
   bottom: clamp(17px, 2vw, 32px);
@@ -310,7 +315,7 @@
   .film-overline { gap: 7px; font-size: 12px; text-shadow: 0 1px 4px #071529; }
   .film-overline i { width: 22px; }
   .film-actions { margin-top: 18px; }
-  .film-actions a { min-height: 46px; padding: 0 18px; font-size: 14px; gap: 7px; }
+  .film-actions :is(a, button) { min-height: 46px; padding: 0 18px; font-size: 14px; gap: 7px; }
   .film-location { left: 6vw; bottom: auto; top: 101px; font-size: 12px; text-shadow: 0 1px 5px #071529; }
   .film-deck { gap: 8px; padding: 0 0 12px 4vw; }
   .film-strip { gap: 11px; padding: 8px 6vw 8px 6px; }
@@ -322,7 +327,7 @@
   .film-controls button:not(.film-play) { height: 37px; }
 }
 @media (max-width: 358px) {
-  .film-actions a { padding-inline: 12px; }
+  .film-actions :is(a, button) { padding-inline: 12px; }
   .film-art { height: 72%; }
 }
 @media (max-width: 760px) and (max-height: 720px) {
@@ -357,7 +362,7 @@
   .film-content .film-copy .frame-heading span { margin-top: 8px; font-size: 4.2vw; }
   .film-copy p { display: none; }
   .film-actions { margin-top: 12px; }
-  .film-actions a { min-height: 40px; font-size: 14px; padding-inline: 14px; }
+  .film-actions :is(a, button) { min-height: 40px; font-size: 14px; padding-inline: 14px; }
   .film-location { top: auto; bottom: 9px; right: 5vw; left: auto; font-size: 12px; }
   .film-deck { padding-block: 0; }
   .film-strip button { flex-basis: 78px; max-width: 105px; font-size: 20px; }
@@ -367,7 +372,7 @@
 @media (max-height: 520px) and (orientation: landscape) and (max-width:760px) {
   .year-projector .film-stage { padding-top: 100px; }
   .film-overline { display: none; }
-  .film-actions a { font-size: 13px; padding-inline: 10px; }
+  .film-actions :is(a, button) { font-size: 13px; padding-inline: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .year-projector *, .public-shell .site-header .brand svg { transition: none; animation: none; }

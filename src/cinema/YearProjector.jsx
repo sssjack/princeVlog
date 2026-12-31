@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, Clapperboard, MapPin, Pause, Play, RefreshCw } from 'lucide-react';
 import { annualFrames, frameFor } from './frames.js';
+import { LetterDialog, LETTER_SLUG } from './LetterFilm.jsx';
 
 const DURATION = 7200;
 const FRAME_KEY = 'pv-last-frame';
@@ -17,6 +18,7 @@ export function YearProjector({ articles, error, covered, Link, onVisibilityChan
   const strip = useRef(null);
   const touch = useRef(null);
   const [playing, setPlaying] = useState(false);
+  const [letterOpen, setLetterOpen] = useState(false);
   const [requested, setRequested] = useState(preferredYear);
   const current = frames.find(f => f.year === requested) || [...frames].reverse().find(f => !f.teaser) || frames[0];
   const index = frames.indexOf(current);
@@ -88,7 +90,7 @@ export function YearProjector({ articles, error, covered, Link, onVisibilityChan
   }, [running, index, frames]);
 
   function handleKey(event) {
-    if (!hasFilm || event.altKey || event.metaKey || event.ctrlKey || event.isComposing) return;
+    if (letterOpen || !hasFilm || event.altKey || event.metaKey || event.ctrlKey || event.isComposing) return;
     const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: count - 1 }[event.key];
     if (typeof next !== 'number') return;
     event.preventDefault();
@@ -142,6 +144,12 @@ export function YearProjector({ articles, error, covered, Link, onVisibilityChan
               <Link className="film-read" to={url || '/articles'}>
                 {current?.teaser ? '看预告' : current ? '读这一年' : '读文章'} <ArrowRight size={19} />
               </Link>
+              {current?.article?.slug === LETTER_SLUG && !current.teaser && (
+                <button type="button" className="film-letter" aria-haspopup="dialog"
+                  onClick={() => { setPlaying(false); setLetterOpen(true); }}>
+                  <Play size={17} fill="currentColor" aria-hidden="true" /> 看一封信
+                </button>
+              )}
             </div>
           </> : <p className="film-wait" role="status"><Clapperboard size={20} /> 正在装入年记…</p>}
         </div>
@@ -167,6 +175,7 @@ export function YearProjector({ articles, error, covered, Link, onVisibilityChan
           ))}
         </div>
       </div>}
+      {letterOpen && <LetterDialog onClose={() => setLetterOpen(false)} />}
     </section>
   );
 }

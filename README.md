@@ -8,6 +8,8 @@ PrinceVlog 收录了 Prince 从 2018 到 2026 年的九篇年记、照片和生�
 
 [《这一年，我的2026》](https://www.clockwise.asia/princevlog/article/my-2026-year-review) 从潍坊面试写起。沿着这一年的路，可以读到五台山的七十八公里、川西的风雪和十二月两家人的第一张合影。
 
+[《写给可欣的一封信》](https://www.clockwise.asia/princevlog/year/2026#letter) 是一段 12 分 22 秒的对话视频，配乐《白昼渐长》。首页选中 2026 年后可点「看一封信」，也可以从[年记目录的「年末来信」](https://www.clockwise.asia/princevlog/article/my-2026-year-review#letter)打开。点击后才载入 B 站播放器，默认关闭自动播放与弹幕。收起或关闭播放器即可停止播放。
+
 [2025 年的年记](https://www.clockwise.asia/princevlog/article/my-2025-year-review) 写到一张迟来的学位证，也写到为迎接萌萌忙碌起来的一家人。文末可以阅读[智者评注](https://www.clockwise.asia/princevlog/article/my-2025-year-review#sage)。
 
 ## 参观路线

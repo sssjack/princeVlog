@@ -6,7 +6,6 @@ import {
   X,
   Camera,
   Clock3,
-  Feather,
   Sparkles,
   History,
   MapPin,
@@ -15,7 +14,8 @@ import {
   Map as MapIcon,
 } from 'lucide-react';
 import './features.css';
-import { SageLabel, clearSageAnchor, jumpToSage } from './cinema/readingAnchors.js';
+import { ArticleExtras, clearReadingAnchor, isReadingAnchor, jumpToReadingAnchor } from './cinema/readingAnchors.js';
+import { LetterFilm, LETTER_SLUG } from './cinema/LetterFilm.jsx';
 import { createSpotlightHandlers, createTiltHandlers, prefersReducedMotion, useReveal } from './motion.js';
 import { YEAR_CHRONICLE, getCuratedArticle, getCuratedYear } from './island/yearChronicle.js';
 import { ISLAND_ZONES } from './island/config.js';
@@ -899,6 +899,7 @@ export function LibraryPage({ path, Markdown, soundEnabled = false, onNotify, on
     const nextYear = yearPos >= 0 && yearPos < sortedYears.length - 1 ? sortedYears[yearPos + 1] : null;
     const yearMoments = (data.moments || []).filter((m) => String(m.date || '').startsWith(String(year.year)));
     const yearRelic = getRelicForYear(year.year);
+    const hasLetter = String(year.year) === '2026' && year.articles.some(a => a.slug === LETTER_SLUG);
     const featuredEvents = year.events.filter((e) => e.featured);
     const highlightEvents = (featuredEvents.length >= 3 ? featuredEvents : year.events).slice(0, 8);
     const shownEvents = showAllEvents ? year.events : highlightEvents;
@@ -927,9 +928,10 @@ export function LibraryPage({ path, Markdown, soundEnabled = false, onNotify, on
         <dl className="year-stats-strip" style={{ '--plate-accent': meta.palette?.accent || 'var(--accent)' }}>
           <div><dt>当年文章</dt><dd>{year.articles.length}</dd></div>
           <div><dt>时间节点</dt><dd>{year.events.length}</dd></div>
-          <div><dt>年度影像</dt><dd>{year.photos.length}</dd></div>
+          <div><dt>年度影像</dt><dd>{year.photos.length + Number(hasLetter)}</dd></div>
           <div><dt>生活短记</dt><dd>{yearMoments.length}</dd></div>
         </dl>
+        {hasLetter && <LetterFilm variant="year" />}
         {year.content && (
           <section>
             <h2>这一年的重要经历</h2>
@@ -1180,7 +1182,7 @@ function readingRange(node) {
 }
 
 export function ReadingTools({ article, size = 0, onSize }) {
-  const sageLabel = React.useContext(SageLabel);
+  const extras = React.useContext(ArticleExtras);
   const [percent, setPercent] = useState(0);
   const [resume, setResume] = useState(0);
   const key = `pv-reading-${article.id}`;
@@ -1207,7 +1209,7 @@ export function ReadingTools({ article, size = 0, onSize }) {
       // Scrolling around the cover should not erase the last bookmark.
       if (event?.type !== 'scroll' || value < 0.02) return;
       // Jumping directly to the notes should preserve the article bookmark.
-      if (value >= 0.98 && window.location.hash === '#sage') return;
+      if (value >= 0.98 && isReadingAnchor()) return;
       pending = value;
       window.clearTimeout(timer);
       timer = window.setTimeout(persist, 250);
@@ -1228,7 +1230,7 @@ export function ReadingTools({ article, size = 0, onSize }) {
     };
   }, [key]);
   function continueReading() {
-    clearSageAnchor();
+    clearReadingAnchor();
     const node = document.querySelector('.article-reading-main > .markdown');
     if (!node) return;
     const { top, total } = readingRange(node);
@@ -1244,10 +1246,12 @@ export function ReadingTools({ article, size = 0, onSize }) {
       </div>
       <div className="reading-toolbar">
         <span><Clock3 size={16} />约 {minutes} 分钟 · 已读 {percent}%</span>
-        {sageLabel && <nav className="reading-responses" aria-label="文末评注">
-          <a className="read-sage" href="#sage" onClick={jumpToSage}>
-            <Feather size={15} />{sageLabel}
-          </a>
+        {extras.length > 0 && <nav className="reading-responses" aria-label="文末内容">
+          {extras.map(({ id, title, Icon }) => (
+            <a key={id} className={`read-${id}`} href={`#${id}`} onClick={jumpToReadingAnchor}>
+              <Icon size={15} aria-hidden="true" />{title}
+            </a>
+          ))}
         </nav>}
         {onSize && <div className="reading-size" role="group" aria-label="正文字号">
           <button type="button" aria-pressed={size === 0} onClick={() => onSize(0)} aria-label="标准字号">标</button>

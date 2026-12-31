@@ -17,6 +17,7 @@ import {
   EyeOff,
   Feather,
   FileText,
+  Film,
   Folder,
   Github,
   Headphones,
@@ -60,7 +61,8 @@ import { RelicReading, findRelicPassage } from './island/RelicReading.jsx';
 import './island/visitor.css';
 import './island/visitorHeader.css';
 import { YearProjector } from './cinema/YearProjector.jsx';
-import { SageLabel, clearSageAnchor, jumpToSage, useReadingAnchor } from './cinema/readingAnchors.js';
+import { LetterFilm, LETTER_SLUG } from './cinema/LetterFilm.jsx';
+import { ArticleExtras, clearReadingAnchor, isReadingAnchor, jumpToReadingAnchor, useReadingAnchor } from './cinema/readingAnchors.js';
 import './cinema/reviews.css';
 import './cinema/cinema.css';
 import './collection/collection.css';
@@ -177,9 +179,10 @@ function loadMarkdownTools() {
     .then(([{ marked }, { default: DOMPurify }]) => ({ marked, DOMPurify }));
 }
 
-function extractArticleHeadings(content, marked) {
+function extractArticleHeadings(content, marked, hasLetter) {
   try {
     const usedIds = new Map([['sage', 1], ['sage-title', 1], ['main-content', 1]]);
+    if (hasLetter) usedIds.set('letter', 1);
     return marked.lexer(content || '')
       .filter((token) => token.type === 'heading' && token.depth >= 1 && token.depth <= 6)
       .map((token, index) => {
@@ -1461,12 +1464,17 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
     catch { return 0; }
   });
   const article = data?.article;
+  const hasLetter = article?.slug === LETTER_SLUG;
   const sageLabel = article?.aiReview?.status === 'ready' && article.aiReview.content
     ? (article.aiReview.model === '智者评注' ? '智者评注' : 'AI 点评') : '';
-  useReadingAnchor(Boolean(sageLabel));
+  const extras = useMemo(() => [
+    hasLetter && { id: 'letter', title: '年末来信', Icon: Film },
+    sageLabel && { id: 'sage', title: sageLabel, Icon: Feather },
+  ].filter(Boolean), [hasLetter, sageLabel]);
+  useReadingAnchor(extras);
   const parser = loadMarkdownTools();
   const marked = article ? React.use(parser).marked : null;
-  const headings = useMemo(() => marked ? extractArticleHeadings(article.content, marked) : [], [article?.content, marked]);
+  const headings = useMemo(() => marked ? extractArticleHeadings(article.content, marked, hasLetter) : [], [article?.content, marked, hasLetter]);
   const curated = useMemo(() => getCuratedArticle(article), [article]);
   const articleRelic = getRelicForArticleSlug(article?.slug)
     || (curated.isAnnual && getRelicForYear(curated.yearKey));
@@ -1482,7 +1490,7 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
   const readingRef = useRef(null);
 
   useLayoutEffect(() => {
-    if (!relicId || window.location.hash === '#sage') return undefined;
+    if (!relicId || isReadingAnchor()) return undefined;
     const passage = findRelicPassage(readingRef.current?.querySelector('.markdown'), relicId);
     if (!passage) return undefined;
     passage.classList.add('relic-passage');
@@ -1508,7 +1516,7 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
   if (error) return <MissingPage title="暂时无法打开文章" description={error} retry={retry} />;
 
   return (
-    <SageLabel.Provider value={sageLabel}>
+    <ArticleExtras.Provider value={extras}>
     <article className="article-detail" data-reading-size={size ? 'large' : 'normal'}>
       <div className="article-top-crumb exhibit-top-bar">
         <SiteLink className="article-back-link" to={fromList ? origin : '/articles'} onClick={event => {
@@ -1545,6 +1553,7 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
               <HiddenRelicButton exhibitId={articleRelic} soundEnabled={soundEnabled} onNotify={onNotify} />
             </div>
           ) : null}
+          {hasLetter && <LetterFilm variant="article" />}
           <AiReviewBlock review={article.aiReview} />
           <RelatedReading data={data} />
           {settings?.features?.comments !== false ? (
@@ -1556,14 +1565,14 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
         </div>
       </div>
     </article>
-    </SageLabel.Provider>
+    </ArticleExtras.Provider>
   );
 }
 
 function ArticleTableOfContents({ headings }) {
   const disclosureRef = useDisclosureMenu({ media: '(max-width: 980px)' });
-  const sageLabel = React.useContext(SageLabel);
-  const sections = useMemo(() => sageLabel ? [...headings, { id: 'sage', title: sageLabel }] : headings, [headings, sageLabel]);
+  const extras = React.useContext(ArticleExtras);
+  const sections = useMemo(() => [...headings, ...extras], [headings, extras]);
   const [activeId, setActiveId] = useState(headings[0]?.id || '');
   const [expandAll, setExpandAll] = useState(false);
   const [overrides, setOverrides] = useState({});
@@ -1588,12 +1597,12 @@ function ArticleTableOfContents({ headings }) {
   );
 
   const activeGroupId = useMemo(() => {
-    if (activeId === 'sage') return '';
+    if (extras.some(item => item.id === activeId)) return '';
     const found = groups.find(
       (group) => group.heading.id === activeId || group.children.some((child) => child.id === activeId)
     );
     return found?.heading.id || groups[0]?.heading.id || '';
-  }, [groups, activeId]);
+  }, [groups, activeId, extras]);
 
   const activeTitle = useMemo(
     () => sections.find((item) => item.id === activeId)?.title || groups[0]?.heading.title || '',
@@ -1671,7 +1680,7 @@ function ArticleTableOfContents({ headings }) {
   }, [headings, sections]);
 
   function jumpToHeading(id) {
-    clearSageAnchor();
+    clearReadingAnchor();
     const isNarrow = window.matchMedia('(max-width: 980px)').matches;
     const disclosure = isNarrow ? disclosureRef.current : null;
     if (disclosure && disclosure.open) disclosure.open = false;
@@ -1779,12 +1788,12 @@ function ArticleTableOfContents({ headings }) {
               </div>
             );
           })}
-          {sageLabel && (
-            <a className={`article-toc-item toc-response ${activeId === 'sage' ? 'active' : ''}`}
-              aria-current={activeId === 'sage' ? 'location' : undefined} href="#sage" onClick={jumpToSage}>
-              <Feather size={15} />{sageLabel}
+          {extras.map(({ id, title, Icon }) => (
+            <a key={id} className={`article-toc-item toc-response ${activeId === id ? 'active' : ''}`}
+              aria-current={activeId === id ? 'location' : undefined} href={`#${id}`} onClick={jumpToReadingAnchor}>
+              <Icon size={15} aria-hidden="true" />{title}
             </a>
-          )}
+          ))}
         </nav>
       </details>
     </aside>
