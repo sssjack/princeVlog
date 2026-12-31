@@ -583,7 +583,7 @@ export const IslandViewport = forwardRef(function IslandViewport({
         document.getElementById('museum-hall')?.scrollIntoView({
           behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
         });
-      }}>本期特展 <ChevronDown size={17} /></a>
+      }}>馆长来信 <ChevronDown size={17} /></a>
 
       <div className="map-dock" ref={mapPanel}>
         <button type="button" aria-label="地图设置" title="地图设置" aria-expanded={panel === 'settings'}

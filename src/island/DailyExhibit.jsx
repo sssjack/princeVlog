@@ -48,7 +48,7 @@ export function DailyExhibit({ articles = [], albums = [], LinkComponent = Defau
   const pool = useMemo(() => {
     const items = [];
     const nonPlaceholder = (articles || []).filter(
-      (a) => a?.slug && !(String(a.slug).includes('2026') && (a.readingMinutes || 0) <= 1 && (articles.length > 2))
+      (a) => a?.slug && !a.isTeaser
     );
     const artSource = nonPlaceholder.length ? nonPlaceholder : (articles || []);
 

@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { locationForIp } from './geo.js';
-import { CONTENT_KINDS, normalizeEntry, isPublic, articleYear } from './content.js';
+import { CONTENT_KINDS, normalizeEntry, isPublic, articleYear, annualTitleYear } from './content.js';
 import { astraHash, canReview, currentAstraReview } from './astraReview.js';
 
 const MAX_VISITS = 10000;
@@ -463,9 +463,8 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
   }
 
   function extractAnnualArticleYear(article) {
-    const title = cleanText(article?.title);
-    const titleMatch = title.match(/\u8fd9\u4e00\u5e74--.*?(20\d{2})/u);
-    if (titleMatch) return Number(titleMatch[1]);
+    const titleYear = annualTitleYear(article?.title);
+    if (titleYear) return titleYear;
 
     const slug = cleanText(article?.slug).toLowerCase();
     const slugPatterns = [
@@ -731,8 +730,8 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
         .filter((article) => recommended === undefined || article.recommended === toBool(recommended))
         .filter((article) => {
           if (!normalizedSearch) return true;
-          const letter = currentAstraReview(article);
-          return [article.title, article.subtitle, article.excerpt, article.content, letter?.title, letter?.content]
+          const review = currentAstraReview(article);
+          return [article.title, article.subtitle, article.excerpt, article.content, review?.title, review?.content]
             .some(value => value?.toLowerCase().includes(normalizedSearch));
         })
         .filter(article => !year || articleYear(article) === String(year))

@@ -145,7 +145,7 @@ openssl rand -hex 32
 
 程序读取各版本根目录下的 `.env`，进程里已有的同名变量优先。仅在有意调整配置时更新进程环境。请勿将配置文件、PM2 环境转储或数据备份上传到仓库。
 
-问答、年度总评和时间轴标题使用 `APIYI_LLM_MODEL`。文章回信单独请求 `gpt-6.3-astra`。设置有效网关密钥并启用 `ASTRA_REVIEWS_ENABLED=true` 后，启动时会将缺少有效回信的已发布公开文章逐篇排队。请求包含本篇标题、副标题、摘要和完整正文。设为 `false` 可停止生成，已有有效回信仍可阅读。
+问答、年度总评和时间轴标题使用 `APIYI_LLM_MODEL`。文章评价单独请求 `gpt-6.3-astra`。设置有效网关密钥并启用 `ASTRA_REVIEWS_ENABLED=true` 后，启动时会将缺少有效评价的已发布公开文章逐篇排队。请求包含本篇标题、副标题、摘要和完整正文。设为 `false` 可停止生成，已有有效评价仍可阅读。旧书信格式不会作为评价展示。首次切换前备份数据并检查待生成数量。
 
 ### 4.5 创建数据目录
 
@@ -236,9 +236,9 @@ curl -X POST https://www.clockwise.asia/princevlog/api/public/profile-chat \
 
 - `https://www.clockwise.asia/princevlog/`
 - `https://www.clockwise.asia/princevlog/admin`
-- [Astra 信箱](https://www.clockwise.asia/princevlog/articles?view=letters)、[2025 年智者评注](https://www.clockwise.asia/princevlog/article/my-2025-year-review#sage) 和 [2025 年回信](https://www.clockwise.asia/princevlog/article/my-2025-year-review#astra)。原评注全文在前，回信在后。两者上方都没有折叠开关。
+- [Astra 评价列表](https://www.clockwise.asia/princevlog/articles?view=reviews)、[2025 年智者评注](https://www.clockwise.asia/princevlog/article/my-2025-year-review#sage) 和 [2025 年评价](https://www.clockwise.asia/princevlog/article/my-2025-year-review#astra)。原评注全文在前，评价在后。两者上方都没有折叠开关。
 
-批量验收时先通过 `GET /princevlog/api/public/articles` 获取公开文章标识，再请求 `GET /princevlog/api/public/articles/:slug?fields=review` 核对回信。此查询只读取回信状态和内容，不增加文章阅读次数。前端交互回归请使用独立数据副本，核对引文高亮、返回信纸和恢复原阅读进度。
+批量验收时先通过 `GET /princevlog/api/public/articles` 获取公开文章标识，再请求 `GET /princevlog/api/public/articles/:slug?fields=review` 核对评价。此查询只读取评价状态和内容，不增加文章阅读次数。前端交互回归请使用独立数据副本，核对引文高亮、返回评价和恢复原阅读进度。
 
 后台登录后检查：
 
@@ -256,7 +256,7 @@ curl -X POST https://www.clockwise.asia/princevlog/api/public/profile-chat \
 1. 检查工作区、远端版本与服务器 `REVISION`，确认没有尚未合并的其他发布。运行本地测试和 `npm run build`，仅提交需要发布的文件并推送到 `origin main`。
 2. 按 Git 提交打包 `server/`、`src/`、`public/`、依赖清单、构建配置和文档，附上同一版本的 `dist/` 与包含完整提交号的 `REVISION`。不要包含测试、数据、照片、私有配置或本地临时文件。
 3. 上传后验证 SHA-256，解压到新的 `/opt/princevlog/releases/<版本>`。保留旧版本和私有配置，先按第 8 节做备份。仅当依赖锁文件与运行时环境一致时，才能复用现有 `node_modules`。如依赖有变，先在独立目录准备好与服务器兼容的生产依赖。
-4. 用隔离的数据副本和独立监听端口验证文章、原评注、回信、静态资源和权限。演练时禁用真实模型和其他外部写入，勿同时启动两个连接正式数据的进程。
+4. 用隔离的数据副本和独立监听端口验证文章、原评注、评价、静态资源和权限。演练时禁用真实模型和其他外部写入，勿同时启动两个连接正式数据的进程。
 5. 仅切换代码时，可以参考以下 Bash 命令。`REL` 为本次已解压的绝对路径，`REV` 为本次提交号。若需变更数据，先按第 8 节停服并核对数据后再切换。
 
 ```bash
@@ -296,7 +296,7 @@ tar -tzf "$BACKUP/data.tar.gz" > /dev/null
 
 每次部署先备份 `data.json` 和 `uploads/`。恢复或离线修改 JSON 前先执行 `pm2 stop princevlog`，确认进程已停止，再复制最新文件并核对。存储层在内存中维护数据，在线覆盖文件会导致写入冲突。
 
-只更新回信时，应按文章 ID 与原文摘要值核对，验证网关模型和原文引句，逐条替换 `astraReview`。确保 `aiReview`、文章正文、评论、统计、照片与年度数据保持不变。通过同一文件系统内的临时文件原子替换，重启后复核。完整恢复时先将备份解压到独立目录，核实内容和时间范围后再操作。
+只更新评价时，应按文章 ID 与原文摘要值核对，验证网关模型和原文引句，逐条替换 `astraReview`。确保 `aiReview`、文章正文、评论、统计、照片与年度数据保持不变。通过同一文件系统内的临时文件原子替换，重启后复核。完整恢复时先将备份解压到独立目录，核实内容和时间范围后再操作。
 
 ## 9. 常用维护命令
 

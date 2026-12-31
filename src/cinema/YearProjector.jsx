@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, ChevronLeft, ChevronRight, Clapperboard, MailOpen, MapPin, Pause, Play, RefreshCw } from 'lucide-react';
+import { ArrowRight, BookOpenText, ChevronLeft, ChevronRight, Clapperboard, MapPin, Pause, Play, RefreshCw } from 'lucide-react';
 import { annualFrames, frameFor } from './frames.js';
 
 const DURATION = 7200;
@@ -108,7 +108,7 @@ export function YearProjector({ articles, error, covered, Link, onVisibilityChan
     if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) select(index + (dx < 0 ? 1 : -1));
   }
 
-  const poster = current || frameFor(/^(201[89]|202[0-6])$/.test(requested) ? requested : '2025');
+  const poster = current || frameFor(/^(201[89]|202[0-6])$/.test(requested) ? requested : '2026');
   const Heading = current ? 'h1' : 'div';
   const url = current && `/article/${encodeURIComponent(current.article.slug)}`;
   return (
@@ -142,8 +142,8 @@ export function YearProjector({ articles, error, covered, Link, onVisibilityChan
               <Link className="film-read" to={url || '/articles'}>
                 {current?.teaser ? '看预告' : current ? '读这一年' : '读文章'} <ArrowRight size={19} />
               </Link>
-              {current?.article.astraTitle && <Link className="film-letter" to={url + '#astra'} title={current.article.astraTitle}>
-                <MailOpen size={18} /> Astra 回信
+              {current?.article.astraTitle && <Link className="film-review" to={url + '#astra'} title={current.article.astraTitle}>
+                <BookOpenText size={18} /> Astra 评价
               </Link>}
             </div>
           </> : <p className="film-wait" role="status"><Clapperboard size={20} /> 正在装入年记…</p>}

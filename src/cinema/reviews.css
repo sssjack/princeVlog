@@ -90,66 +90,48 @@
 .public-shell .article-reading-main .sage-notes p + p { margin-top: 1.2em; }
 .public-shell .article-detail[data-reading-size="large"] .sage-notes p { font-size: 20px; }
 .public-shell .article-reading-main > .markdown { scroll-margin-top: 112px; }
-.public-shell .article-reading-main .astra-letter {
-  --post-ink: #16344a;
-  margin: 36px auto 0;
+.public-shell .article-reading-main .astra-review {
+  margin: 32px 0 0;
   scroll-margin-top: 108px;
-  position: relative;
-  isolation: isolate;
-  padding: clamp(24px,4vw,58px);
+  padding: clamp(24px,3.6vw,50px);
+  overflow-wrap: anywhere;
   font-family: var(--sans-font);
-  color: var(--post-ink);
-  background: #fffcf2;
-  border: 1px solid #d9d6c9;
-  border-radius: 4px;
-  box-shadow: 0 5px 0 -2px #f1ead7, 0 6px 0 -2px #cdc9bb, 0 16px 40px #253e5110;
+  color: #16344a;
+  background: #fcfefd;
+  border: 1px solid #c2d7d3;
+  border-radius: 10px;
+  box-shadow: 0 6px 18px #113c4108;
 }
-.astra-letter::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 6px;
-  background: repeating-linear-gradient(115deg,#205f83 0 18px,transparent 18px 30px,#de5a37 30px 48px,transparent 48px 60px);
-}
-.astra-letter:focus { outline: none; }
-.astra-letter header { position: relative; }
-.astra-letter header.has-stamp { padding-right: 112px; }
-.astra-letter .astra-stamp {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 94px;
-  height: 72px;
-  object-fit: cover;
-  object-position: 73% center;
-  padding: 4px;
-  background: white;
-  border: 2px dashed #aaa899;
-  transform: rotate(6deg);
-}
-.astra-byline, .astra-letter footer, .astra-quote small {
+.astra-review:focus { outline: none; }
+.astra-meta, .astra-byline, .astra-review footer, .astra-quote small {
   display: flex;
   gap: 9px;
   align-items: center;
 }
-.astra-byline { color: #155b68; font-size: 14px; font-weight: 700; }
-.public-shell .astra-letter h2 {
-  font: 800 clamp(25px,2.5vw,36px)/1.35 var(--reading-font);
-  margin: .55em 0 .26em;
-  letter-spacing: -.035em;
+.astra-meta {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #c2d7d3;
+}
+.astra-byline { color: #115d59; font-size: 15px; font-weight: 700; }
+.public-shell .astra-review h2 {
+  color: #102e42;
+  font: 800 clamp(24px,2.3vw,34px)/1.45 var(--reading-font);
+  margin: .7em 0 0;
   text-wrap: balance;
 }
-.astra-letter time { color: #67665e; font: 13px var(--mono-font); }
-.astra-letter .astra-quote {
+.astra-review time { color: #50676c; font: 13px var(--mono-font); }
+.astra-review .astra-quote {
   width: 100%;
-  margin: 26px 0;
+  margin: 22px 0 0;
   padding: 17px 19px;
   display: grid;
   gap: 12px;
-  grid-template-columns: 20px 1fr auto;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
   align-items: center;
   text-align: left;
-  background: #eaf1ec;
+  background: #edf6f3;
   border: 0;
   border-left: 3px solid #277077;
   border-radius: 0 6px 6px 0;
@@ -157,24 +139,24 @@
   cursor: pointer;
   font: 600 16px/1.7 var(--reading-font);
 }
-.astra-letter .astra-quote:hover { background: #daeae1; }
+.astra-review .astra-quote:hover { background: #daeae1; }
 .astra-quote small { font: 600 13px var(--sans-font); gap: 3px; }
 .astra-body { margin-top: 24px; }
 .astra-body p {
   margin: 0 0 1.15em;
   font: 500 clamp(17px,1.2vw,19px)/2 var(--reading-font);
-  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
-.astra-letter footer {
+.astra-review footer {
   justify-content: flex-end;
   flex-wrap: wrap;
-  border-top: 1px solid #d3cfc0;
+  border-top: 1px solid #c2d7d3;
   margin-top: 30px;
   padding-top: 19px;
   font: 700 14px var(--sans-font);
 }
-.astra-letter footer span { margin-right: auto; color: #565f59; font-size: 13px; font-weight: 500; }
-.astra-letter footer :is(a,button) {
+.astra-review footer button:first-child { margin-right: auto; }
+.astra-review footer :is(a,button) {
   min-height: 42px;
   padding: 0 5px;
   border: 0;
@@ -189,13 +171,13 @@
   background: transparent;
   cursor: pointer;
 }
-.astra-letter footer :is(a,button):hover { background: #e3f0eb; }
-.astra-letter footer input { min-width: 0; flex-basis: 100%; order: 3; }
+.astra-review footer :is(a,button):hover { background: #e3f0eb; }
+.astra-review footer input { min-width: 0; flex-basis: 100%; order: 3; }
 @media (max-width: 980px) {
   .article-toc-list .toc-top { display: flex; min-height: 42px; }
   .public-shell:has(.article-detail .article-toc) .back-to-top { display: none; }
   .public-shell .article-reading-main > .markdown,
-  .public-shell .article-reading-main .astra-letter,
+  .public-shell .article-reading-main .astra-review,
   .public-shell .article-reading-main .sage-notes { scroll-margin-top: 148px; }
   .public-shell .article-toc-list .toc-response { min-height: 42px; }
 }
@@ -238,11 +220,11 @@
 .astra-return button:hover { color: #ffcf57; }
 @media (max-width: 760px) {
   .public-shell .article-reading-main .sage-notes,
-  .public-shell .article-reading-main .astra-letter { padding: 26px 18px 20px; margin-top: 26px; }
+  .public-shell .article-reading-main .astra-review { padding: 26px 18px 20px; margin-top: 26px; }
   .public-shell .article-reading-main > .markdown,
-  .public-shell .article-reading-main .astra-letter,
+  .public-shell .article-reading-main .astra-review,
   .public-shell .article-reading-main .sage-notes { scroll-margin-top: 116px; }
-  .public-shell .article-reading-layout.has-toc .article-reading-main > :is(.markdown,.astra-letter,.sage-notes) { scroll-margin-top: 168px; }
+  .public-shell .article-reading-layout.has-toc .article-reading-main > :is(.markdown,.astra-review,.sage-notes) { scroll-margin-top: 168px; }
   .public-shell .article-reading-main .sage-notes p,
   .public-shell .article-reading-main .astra-body p { font-size: 16.5px; line-height: 1.95; }
   .public-shell .article-detail[data-reading-size="large"] .sage-notes p { font-size: 19px; }
@@ -252,19 +234,17 @@
   .public-shell .article-detail .reading-toolbar .reading-responses a { flex: 1; font-size: 14px; padding: 5px; }
   .public-shell .article-detail .reading-toolbar .reading-size { margin-left: auto; }
   .public-shell .article-detail .reading-toolbar .reading-resume { order: 4; }
-  .astra-letter footer span { flex-basis: 100%; }
-  .astra-letter footer :is(a,button) { font-size: 13px; padding: 0 1px; }
-  .astra-letter header.has-stamp { padding-right: 0; }
-  .astra-letter .astra-stamp { width: 58px; height: 43px; top: -7px; padding: 2px; }
-  .astra-letter .astra-byline { font-size: 13px; }
-  .public-shell .astra-letter h2 { margin-top: 1em; }
-  .astra-letter .astra-quote { grid-template-columns: 18px 1fr; gap: 8px; padding: 13px; }
+  .astra-review footer :is(a,button) { font-size: 13px; padding: 0 1px; }
+  .astra-meta { padding-bottom: 12px; gap: 6px; }
+  .astra-review .astra-byline { font-size: 14px; gap: 6px; }
+  .astra-review time { font-size: 12px; }
+  .astra-review .astra-quote { grid-template-columns: 18px minmax(0, 1fr); gap: 8px; padding: 13px; }
   .astra-quote small { grid-column: 2; justify-self: end; min-height: 24px; }
-  .astra-letter footer { justify-content: flex-start; }
+  .astra-review footer { justify-content: flex-start; }
   .public-shell .reading-toolbar { gap: 8px; padding-inline: 12px; }
 }
 
-/* The inbox shares the catalogue's search, filters and page navigation. */
+/* The reviews share the catalogue's search, filters and page navigation. */
 .archive-modes {
   display: inline-flex;
   gap: 6px;
@@ -289,72 +269,74 @@
 }
 .archive-modes button:hover { color: var(--ink-strong); background: var(--accent-softer); }
 .archive-modes button[aria-pressed="true"] { background: #143650; color: #fffaf0; }
-.letter-collection {
+.review-collection {
   display: grid;
   grid-template-columns: repeat(auto-fit,minmax(min(100%,326px),1fr));
   gap: clamp(16px,2vw,25px);
 }
-.public-shell .letter-collection .envelope {
-  position: relative;
+.public-shell .review-collection .review-card {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 18px 24px 12px;
-  border: 1px solid #d3cec0;
+  padding: 24px;
+  border: 1px solid #c2d7d3;
   color: #173b54;
-  border-radius: 6px;
-  background: #fffdf5;
-  box-shadow: 0 4px 0 -1px #eee7d8,0 5px 0 -1px #c7c1b6,0 9px 20px #1e36470b;
+  border-radius: 10px;
+  background: #fcfefd;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-.public-shell .letter-collection .envelope::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 4px;
-  border-radius: 6px 6px 0 0;
-  background: repeating-linear-gradient(115deg,#205f83 0 15px,transparent 15px 24px,#de5a37 24px 39px,transparent 39px 48px);
+.public-shell .review-collection .review-card:is(:hover, :focus-visible) {
+  border-color: #106865;
+  box-shadow: 0 6px 18px #113c4112;
 }
-.envelope-head,.envelope-head span,.envelope-foot {
+.review-source {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 7px;
+  color: #106865;
+  font: 650 14px/1.5 var(--sans-font);
 }
-.envelope-head { color: #106865; font-size: 14px; font-weight: 650; min-height: 57px; }
-.envelope-head img { padding: 3px; border: 2px dashed #aaa899; transform: rotate(5deg); object-fit: cover; }
-.public-shell .envelope h2 { margin: 8px 0 12px; font: 750 24px/1.45 var(--reading-font); }
-.envelope p { font: 16px/1.7 var(--reading-font); margin: 0 0 24px; color: #465969; }
-.envelope-foot { border-top: 1px dashed #ccc4b2; margin-top: auto; padding-block: 14px 4px; font-size: 13px; }
-.envelope-foot svg { flex: none; }
-.envelope:hover .envelope-foot { color: var(--accent-hover); }
-.letter-neighbors {
+.review-card svg { flex: none; }
+.public-shell .review-card h2 {
+  margin: 16px 0 20px;
+  font: 750 24px/1.45 var(--reading-font);
+  text-wrap: pretty;
+}
+.review-card blockquote {
+  display: flex;
+  gap: 10px;
+  margin: auto 0 0;
+  border: 0;
+  border-top: 1px solid #dce9e5;
+  border-radius: 0;
+  padding: 15px 0 0;
+  background: transparent;
+  color: #465969;
+  font: 16px/1.75 var(--reading-font);
+}
+.review-card blockquote svg { color: #106865; margin-top: 6px; }
+.review-neighbors {
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
   margin-top: 22px;
   padding-top: 22px;
-  border-top: 1px dashed #ccc4b2;
+  border-top: 1px solid #dce9e5;
 }
-.letter-neighbors a { flex: 1 1 158px; display: grid; gap: 5px; text-decoration: none; color: #175358; max-width: 100%; }
-.letter-neighbors a:hover strong { text-decoration: underline; }
-.letter-neighbors a.letter-inbox-link { display: inline-flex; align-items: center; flex: none; font-weight: 650; }
-.public-shell .article-detail[data-reading-size="large"] .astra-letter .astra-body p { font-size: 20px; }
+.review-neighbors a { flex: 1 1 158px; display: grid; gap: 5px; text-decoration: none; color: #175358; max-width: 100%; }
+.review-neighbors a:hover strong { text-decoration: underline; }
+.review-neighbors a.review-index-link { display: inline-flex; align-items: center; flex: none; font-weight: 650; }
+.public-shell .article-detail[data-reading-size="large"] .astra-review .astra-body p { font-size: 20px; }
 @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
-  .letter-collection .envelope { transition: transform .24s ease, box-shadow .24s ease; }
-  .letter-collection .envelope:hover { transform: translateY(-4px); }
-  .envelope-head img { transition: transform .22s ease; }
-  .envelope:hover img { transform: rotate(0) scale(1.04); }
+  .review-collection .review-card { transition: border-color .2s ease, box-shadow .2s ease; }
 }
 @media (max-width: 760px) {
-  .public-shell .letter-collection .envelope { padding: 12px 18px 14px; }
-  .envelope-head { min-height: 43px; }
-  .envelope-head img { width: 62px; height: 46px; }
-  .public-shell .envelope h2 { font-size: 22px; }
+  .public-shell .review-collection .review-card { padding: 18px; }
+  .public-shell .review-card h2 { font-size: 22px; }
 }
 @media (max-width: 370px) {
-  .astra-letter footer :is(a,button) svg { display: none; }
-  .astra-letter header.has-stamp .astra-stamp { width: 46px; height: 36px; }
+  .astra-review footer :is(a,button) svg { display: none; }
   .public-shell .article-detail .reading-toolbar .reading-responses a { font-size: 13px; }
 }

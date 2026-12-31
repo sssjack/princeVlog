@@ -175,9 +175,9 @@
   transition: transform .2s ease, background .2s ease;
 }
 .film-actions a.film-read { background: var(--reel-sun); color: var(--reel-night); }
-.film-actions .film-letter { border: 1px solid #fffd; background: #061d3259; }
+.film-actions .film-review { border: 1px solid #fffd; background: #061d3259; }
 .film-actions a:hover { transform: translateY(-2px); }
-.film-actions .film-letter:hover { background: #0a2541cb; }
+.film-actions .film-review:hover { background: #0a2541cb; }
 .film-actions .film-read:hover { background: #ffe699; }
 .film-location {
   position: absolute;

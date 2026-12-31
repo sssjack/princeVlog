@@ -3,6 +3,11 @@ import { createContext, useLayoutEffect } from 'react';
 export const ArticleResponses = createContext([]);
 const responses = new Set(['#sage', '#astra']);
 
+export function isReviewView(params) {
+  // Keep bookmarks from the original archive working.
+  return ['reviews', 'letters'].includes(params.get('view'));
+}
+
 function focusResponse(hash) {
   if (!responses.has(hash)) return;
   const target = document.getElementById(hash.slice(1));

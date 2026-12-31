@@ -5,6 +5,7 @@ import {
   ArrowUp,
   ArrowUpRight,
   BarChart3,
+  BookOpenText,
   Calendar,
   Camera,
   Check,
@@ -25,7 +26,6 @@ import {
   Layers,
   Lock,
   LogOut,
-  MailOpen,
   Map as MapIcon,
   Menu,
   MessageCircle,
@@ -61,8 +61,8 @@ import { RelicReading, findRelicPassage } from './island/RelicReading.jsx';
 import './island/visitor.css';
 import './island/visitorHeader.css';
 import { YearProjector } from './cinema/YearProjector.jsx';
-import { ArticleResponses, clearResponseAnchor, jumpToResponse, useReadingAnchor } from './cinema/readingAnchors.js';
-import { AstraLetter, useReviewedArticle } from './cinema/AstraLetter.jsx';
+import { ArticleResponses, clearResponseAnchor, isReviewView, jumpToResponse, useReadingAnchor } from './cinema/readingAnchors.js';
+import { AstraReview, useReviewedArticle } from './cinema/AstraReview.jsx';
 import './cinema/cinema.css';
 import './collection/collection.css';
 import { VisitorNotes } from './collection/VisitorNotes.jsx';
@@ -280,7 +280,7 @@ function Footer({ onSummonMascot }) {
         </div>
         <p>一座持续扩建的私人数字岛屿 · 2018 — {new Date().getFullYear()}</p>
         <nav className="footer-links" aria-label="更多内容">
-          <SiteLink to="/articles?view=letters">Astra 信箱</SiteLink>
+          <SiteLink to="/articles?view=reviews">Astra 评价</SiteLink>
           <SiteLink to="/bazaar">不正经集市</SiteLink>
           {treasureEnabled && <SiteLink to="/vault">迷雾收藏岛</SiteLink>}
           <SiteLink to="/moments">此刻</SiteLink>
@@ -735,7 +735,7 @@ function PublicLayout({ children, navigate, path }) {
                 </button>
               ))}
             </nav>
-            <button type="button" className="header-cmd-btn" onClick={() => setCmdOpen(true)} aria-label="全岛搜索与指令" aria-keyshortcuts="Control+K Meta+K" title="搜索文章、回信、相册和指令 (Ctrl/⌘ + K)">
+            <button type="button" className="header-cmd-btn" onClick={() => setCmdOpen(true)} aria-label="全岛搜索与指令" aria-keyshortcuts="Control+K Meta+K" title="搜索文章、评价、相册和指令 (Ctrl/⌘ + K)">
               <Search size={21} />
             </button>
             <button type="button" className="header-passport-btn" onClick={() => setPassportOpen(true)} aria-label="登岛集章护照" title="我的登岛集章护照">
@@ -1101,7 +1101,6 @@ function HomePage({ navigate, ctx, island }) {
     )}
     bootstrapState={ctx.bootstrap}
     onLibraryReady={ctx?.onLibraryReady}
-    onOpenStory={ctx?.openStory}
     onOpenCodex={() => ctx?.openCodex?.()}
     onLocateZone={ctx?.locateZone}
     onActiveZoneChange={ctx?.onActiveZoneChange}
@@ -1467,11 +1466,11 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
   useReadingAnchor(article);
   const sageLabel = article?.aiReview?.status === 'ready'
     ? (article.aiReview.model === '智者评注' ? '智者评注' : 'AI 点评') : '';
-  const hasLetter = Boolean(article?.astraReview);
+  const hasAstra = Boolean(article?.astraReview?.content);
   const responses = useMemo(() => [
     sageLabel && { id: 'sage', title: sageLabel },
-    hasLetter && { id: 'astra', title: 'Astra 回信' },
-  ].filter(Boolean), [sageLabel, hasLetter]);
+    hasAstra && { id: 'astra', title: 'Astra 评价' },
+  ].filter(Boolean), [sageLabel, hasAstra]);
   const parser = loadMarkdownTools();
   const marked = article ? React.use(parser).marked : null;
   const headings = useMemo(() => marked ? extractArticleHeadings(article.content, marked) : [], [article?.content, marked]);
@@ -1479,8 +1478,8 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
   const articleRelic = getRelicForArticleSlug(article?.slug)
     || (curated.isAnnual && getRelicForYear(curated.yearKey));
   const origin = window.history.state?.from;
-  const fromLetters = typeof origin === 'string' && new URLSearchParams(origin.split('?')[1]).get('view') === 'letters';
   const fromList = typeof origin === 'string' && /^\/articles(?:\?|$)/.test(origin);
+  const fromReviews = fromList && isReviewView(new URLSearchParams(origin.split('?')[1]));
   useEffect(() => {
     if (article?.title) document.title = `${article.title} · 人生群岛 | PrinceVlog`;
   }, [article?.title]);
@@ -1524,7 +1523,7 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
           if (!fromList || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
           event.preventDefault();
           window.history.back();
-        }}>← 返回{fromLetters ? 'Astra 信箱' : fromList ? '文章列表' : '思想森林'}</SiteLink>
+        }}>← 返回{fromReviews ? '评价列表' : fromList ? '文章列表' : '思想森林'}</SiteLink>
         <span className="exhibit-zone-tag" style={{ '--tag-color': curated.palette?.accent || '#15803d' }}>
           {curated.code} · {article.categoryName}
         </span>
@@ -1555,9 +1554,9 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
             </div>
           ) : null}
           <AiReviewBlock review={article.aiReview} />
-          {article.letterPending && <p role="status">Astra 正在写回信，写好后会显示在这里。</p>}
-          {article.astraReview && (
-            <AstraLetter review={article.astraReview} year={curated.isAnnual ? curated.yearKey : null}
+          {article.letterPending && <p role="status">Astra 正在撰写评价…</p>}
+          {hasAstra && (
+            <AstraReview review={article.astraReview}
               neighbors={data.letterNeighbors} sageLabel={sageLabel} Link={SiteLink} />
           )}
           <RelatedReading data={data} />
@@ -1796,7 +1795,7 @@ function ArticleTableOfContents({ headings }) {
           {responses.map(({ id, title }) => (
             <a className={`article-toc-item toc-response ${activeId === id ? 'active' : ''}`} key={id}
               aria-current={activeId === id ? 'location' : undefined} href={`#${id}`} onClick={jumpToResponse}>
-              {id === 'sage' ? <Feather size={15} /> : <MailOpen size={15} />}{title}
+              {id === 'sage' ? <Feather size={15} /> : <BookOpenText size={15} />}{title}
             </a>
           ))}
         </nav>

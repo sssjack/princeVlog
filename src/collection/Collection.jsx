@@ -168,7 +168,7 @@ export function StoryCard({ article, index = 0, variant = '', spanClass = '', ex
             </div>
           ) : null}
           <span className="story-card-foot">
-            <span>{article.isTeaser ? '预告' : `${article.readingMinutes || 1} 分钟阅读`}{article.astraTitle && ' · 附读后回信'}</span>
+            <span>{article.isTeaser ? '预告' : `${article.readingMinutes || 1} 分钟阅读`}{article.astraTitle && ' · 附 Astra 评价'}</span>
             <ArrowRight size={14} className="story-card-arrow" aria-hidden="true" />
           </span>
         </div>

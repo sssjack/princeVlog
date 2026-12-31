@@ -46,7 +46,7 @@ function toBool(value) {
   return value === true || value === 'true' || value === 1 || value === '1';
 }
 
-function publicLetter(article) {
+function publicAstraReview(article) {
   const review = currentAstraReview(article);
   if (!review) return null;
   const { title, quote, content, model, updatedAt } = review;
@@ -59,11 +59,11 @@ function readingMinutes(article) {
 }
 
 function publicArticleSummary(article) {
-  const letter = currentAstraReview(article);
+  const review = currentAstraReview(article);
   return {
     id: article.id,
-    astraTitle: letter?.title || '',
-    astraQuote: letter?.quote || '',
+    astraTitle: review?.title || '',
+    astraQuote: review?.quote || '',
     year: articleYear(article),
     readingMinutes: readingMinutes(article),
     isTeaser: article.content?.length < 100 && /敬请期待|未完待续/.test(article.content),
@@ -322,7 +322,7 @@ export async function createApp() {
     if (req.query.fields === 'review') {
       res.locals.skipVisit = true;
       return res.json({
-        review: publicLetter(article), busy: astra.isBusy(article.id), updatedAt: article.updatedAt
+        review: publicAstraReview(article), busy: astra.isBusy(article.id), updatedAt: article.updatedAt
       });
     }
     if (!await store.incrementArticleView(article.id)) return res.status(404).json({ error: '文章不存在' });
@@ -347,7 +347,7 @@ export async function createApp() {
       ...detail,
       readingMinutes: readingMinutes(detail),
       aiReview: publicArticleReview(detail),
-      astraReview: publicLetter(detail),
+      astraReview: publicAstraReview(detail),
       letterPending: !astraReview && astra.isBusy(detail.id)
     }, comments, trips, letterNeighbors,
       previous: index > 0 ? publicArticleSummary(articles[index - 1]) : null,
@@ -517,10 +517,10 @@ export async function createApp() {
   // Older dashboards can still request a review. Both routes write to the
   // separate Astra field, never to the archived critique.
   router.post(['/api/admin/articles/:id/astra-review', '/api/admin/articles/:id/ai-review'], adminOnly, asyncHandler(async (req, res) => {
-    if (!astra.enabled) return res.status(400).json({ error: 'Astra 回信尚未启用' });
+    if (!astra.enabled) return res.status(400).json({ error: 'Astra 评价尚未启用' });
     const article = await store.getArticle(req.params.id, { includeDrafts: true });
     if (!article) return res.status(404).json({ error: '文章不存在' });
-    if (!canReview(article)) return res.status(400).json({ error: '仅公开发布且有正文的文章可生成回信' });
+    if (!canReview(article)) return res.status(400).json({ error: '仅公开发布且有正文的文章可生成评价' });
     res.json({ ok: true, queued: astra.enqueue(article, { force: true }) });
   }));
 

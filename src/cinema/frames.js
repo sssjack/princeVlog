@@ -47,9 +47,9 @@ const chapters = {
     alt: '橘红色外套的登山者站在峨眉山顶，望向日出和云海', position: '74%'
   },
   2026: {
-    place: '下一幕', name: '待续', title: '这一页，先留白',
-    caption: '今年的年记还没写完。这里有一句短短的预告，和一封写给它的回信。',
-    alt: '湖畔的空白笔记本被风吹开'
+    place: '山东 · 济南', name: '面试', title: '面试第一，综合第四',
+    caption: '五月，我穿上人生第一套西服，去潍坊参加面试。到了十二月，两家人终于坐下来吃了第一顿饭。',
+    alt: '湖边的柳条垂在水面上，晚霞映着摊开的年记'
   }
 };
 
@@ -72,16 +72,18 @@ export function annualFrames(articles) {
     if (!article.slug || !isAnnualArticle(article) || article.status === 'draft' || article.visibility === 'private') continue;
     const year = String(article.year || '');
     if (!/^20\d{2}$/.test(year) || frames.has(year)) continue;
-    const teaser = year === '2026' && article.readingMinutes <= 1 && /敬请期待/.test(article.excerpt || '');
+    const teaser = Boolean(article.isTeaser);
     let frame = frameFor(year);
-    if (!frame.image || (year === '2026' && !teaser)) {
+    if (teaser) {
+      frame = { ...frame, name: '预告', title: article.title, caption: article.excerpt };
+    }
+    if (!frame.image) {
       frame = {
         year, name: '年记', title: article.subtitle || article.title,
         caption: article.excerpt, place: '年度记录',
         image: article.coverUrl || frameFor('2026').image, preview: article.coverUrl || frameFor('2026').preview
       };
     }
-    if (teaser && !article.astraTitle) frame.caption = '今年的年记还没写完，先在这里留一句短短的预告。';
     frames.set(year, { ...frame, article, teaser });
   }
   return [...frames.values()].sort((a, b) => a.year.localeCompare(b.year));

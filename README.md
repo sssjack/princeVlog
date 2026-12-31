@@ -1,21 +1,14 @@
 # PrinceVlog · 人生群岛
 
-[人生放映厅](https://www.clockwise.asia/princevlog/) · [老友信箱](https://www.clockwise.asia/princevlog/articles?view=letters) · [逛岛](https://www.clockwise.asia/princevlog/island) · [源代码](https://github.com/sssjack/princeVlog)
+[人生放映厅](https://www.clockwise.asia/princevlog/) · [评价列表](https://www.clockwise.asia/princevlog/articles?view=reviews) · [逛岛](https://www.clockwise.asia/princevlog/island) · [源代码](https://github.com/sssjack/princeVlog)
 
-PrinceVlog 收着 Prince 的年记、照片和生活片段。首页是一台按年份选片的放映机，点选 2025 年，可以从一次二十二小时的登山开始读。
+PrinceVlog 收录了 Prince 从 2018 到 2026 年的九篇年记、照片和生活片段。首页放映机可以按年份选片，第一次来访从最近一篇完整年记开始。
 
-一篇年记有两位读者。先读[原有的智者评注](https://www.clockwise.asia/princevlog/article/my-2025-year-review#sage)，再往下就是 [GPT-6.3 Astra 回信](https://www.clockwise.asia/princevlog/article/my-2025-year-review#astra)。两篇都直接展开。2025 年的信从考完驾照发给哥哥的那句话，写到七月开车带爸妈兜风，最后回到十二月的副驾驶。点信中的引句会高亮原文，按 Esc 或点「回到 Astra 回信」即可返回。
+## 读年记与评价
 
-## 读信
+[《这一年，我的2026》](https://www.clockwise.asia/princevlog/article/my-2026-year-review) 从潍坊面试写起。面试第一，综合第四。到了年底，两家人终于坐在同一张饭桌前。[文末评价](https://www.clockwise.asia/princevlog/article/my-2026-year-review#astra) 讨论这两件事里，作者如何看待输赢和决定权。
 
-[老友信箱](https://www.clockwise.asia/princevlog/articles?view=letters) 先展示长文的来信，接着是短笺。也可以从这里开始读。
-
-| 原文 | 回信 | 信里谈的事 |
-| --- | --- | --- |
-| 2018 | [你跟着妈妈上了一个多月的班](https://www.clockwise.asia/princevlog/article/zhe-yi-nian-wo-de-2018#astra) | 一个多月的三班倒，怎样改变了对母亲二十年工作的理解。 |
-| 2021 | [三个电话和一条短信](https://www.clockwise.asia/princevlog/article/zhe-yi-nian-wo-de-2021#astra) | 会给难题找解法的年轻人，怎么开口说想念。 |
-| 2023 | [教师节那句想念您](https://www.clockwise.asia/princevlog/article/zhe-yi-nian-wo-de-2023#astra) | 生日时被朋友惦记，教师节时把这份心意送给老师。 |
-| 2025 | [太阳落山时，你坐在副驾驶](https://www.clockwise.asia/princevlog/article/my-2025-year-review#astra) | 握方向盘和把方向盘交给别人，都是值得记下来的日子。 |
+[2025 年的评价](https://www.clockwise.asia/princevlog/article/my-2025-year-review#astra) 讨论两次选择双休的代价。旧文保留[智者评注](https://www.clockwise.asia/princevlog/article/my-2025-year-review#sage)，接着展示「GPT-6.3-Astra的评价」。点引文定位原句，按 Esc 或点「回到 Astra 评价」返回。旧的 `?view=letters` 收藏链接仍可打开评价列表。
 
 ## 参观路线
 
@@ -25,11 +18,11 @@ PrinceVlog 收着 Prince 的年记、照片和生活片段。首页是一台按�
 | --- | --- | --- |
 | 人生放映厅 | `/`、`/?frame=2024` | 用胶片、左右方向键或横滑选年。自动放映默认关闭，开启后移出视口或切到后台会暂停。链接中的年份优先于本机记忆。 |
 | 逛岛 | `/island` | 点建筑、滑动展卡或按方向键浏览六处展览。可以切换轻量地图，设备会记住选择。 |
-| 思想森林 | `/articles` | 按关键词、年份、分类或主题查找文章，切换到老友回信，查看最近阅读。 |
-| 老友信箱 | `/articles?view=letters` | 按信件标题、引句及文章线索查找，点击信封直达文末。 |
+| 思想森林 | `/articles` | 按关键词、年份、分类或主题查找文章，切换到 Astra 评价，查看最近阅读。 |
+| 评价列表 | `/articles?view=reviews` | 按标题、引句及文章线索查找，点击卡片直达文末。 |
 | 文章 | `/article/:slug` | Markdown 正文、分级目录、字号、阅读进度、恢复位置、相关内容和评论。 |
 | 原有评注 | `/article/:slug#sage` | 全文保留在 Astra 上方。沿用原评注的日期和署名。 |
-| 老友回信 | `/article/:slug#astra` | 定位原句、返回信纸、复制回信链接、跳转相邻年记或全部回信。 |
+| Astra 评价 | `/article/:slug#astra` | 定位原句、返回评价、复制评价链接、跳转相邻年记或全部评价。 |
 | 此刻 | `/moments` | 文字、可选图片和日期，按月份归档；最新一条展示在首页 |
 | 年度档案 | `/years`、`/year/:year` | 人生时间机器入口、当年统计条、年度主题、可展开的全部时间节点、关联文章、精选照片、“今天回看”与相邻年份跳转 |
 | 时间轴（时间灯塔） | `/timeline` | 从年终总结提取时间节点，阅读原文及展开年度总评 |
@@ -41,8 +34,8 @@ PrinceVlog 收着 Prince 的年记、照片和生活片段。首页是一台按�
 | 关于我（中央码头） | `/about` | 馆主个人档案、迁徙与成长卡片、社交入口和作品预览 |
 | 后台 | `/admin` | 内容维护、访问统计、工作副本、历史版本与数据备份 |
 
-- 阅读时可以从工具栏或长文目录分别跳到「智者评注」和「Astra 回信」。手机目录也能回到顶部。跳到评注或查看引文不会清掉正文书签。
-- 手机点顶部搜索，桌面按 `Ctrl/⌘ + K`。输入「2023 回信」直达当年的信。信箱页还支持按年份、分类和主题筛选。
+- 阅读时可以从工具栏或长文目录分别跳到「智者评注」和「Astra 评价」。手机目录也能回到顶部。跳到评注或查看引文不会清掉正文书签。
+- 手机点顶部搜索，桌面按 `Ctrl/⌘ + K`。输入「2023 评价」直达当年的评价。列表页还支持按年份、分类和主题筛选。
 - 岛上可寻找 10 件展品，收集旅行印章，下载当天的纪念票。纪念编号在本机随机生成。找找岛上的小动物，或用 `Shift + R` 换一条广播。声音默认关闭。
 - 相册支持原比例大图、键盘翻页、手机横滑和 Esc 退出。年份、字号、阅读位置、票根和收藏进度保存在当前浏览器中，清除站点数据会清除这些记录。
 
@@ -80,25 +73,23 @@ PrinceVlog 收着 Prince 的年记、照片和生活片段。首页是一台按�
 
 恢复时先停止服务并备份当前数据，将导出的 `data.json` 放回 `DATA_DIR`，照片放回 `UPLOAD_DIR`，保留原有环境配置后重新启动。不要通过覆盖整个发布目录来替代数据恢复。
 
-## 回信的生成与保存
+## Astra 评价的生成与保存
 
-回信使用 `gpt-6.3-astra`，署名依据服务端网关返回的模型标识。问答、时间轴和年度总评沿用 `APIYI_LLM_MODEL`。即使关闭生成，读者依然可以打开已保存的有效回信。
-
-1. 仅对已发布、公开且有正文的文章写信。具备有效密钥并启用回信时，启动和发布会串行补齐缺少的信。网关收到这篇文章的标题、副标题、摘要和完整正文。启用前请确认这些内容可以交给所配置的网关处理。
-2. 每封信从一件小事说起，联系作者当时的处境，给出有根据的看法。年记通常写 850 至 1200 字，欢迎页和预告只写短笺。本次更新逐篇核对了 8 篇完整年记和 2 篇短文。信件随站点数据保存，仓库不附带作者数据。
-3. 后台概览可查看覆盖率、补齐空缺。文章管理可单篇重写，写信时显示进度。重写失败会保留与当前原文相符的上一封。已有有效版本不会仅因服务重启或提示词更新而重新生成。
-4. 原评注保存在 `aiReview`，回信保存在 `astraReview`。旧版后台的生成入口也进入回信队列，避免覆盖原评注。单纯更换封面、分类或切换可见性会保留二者，私密和草稿状态下均不对外展示。标题、副标题、摘要或正文发生变化时，过期内容从前台撤下，公开发布后为新稿写信。
-5. 写入时重新核对稿件摘要值和公开状态。模型标识错误、输出截断或引文无法在正文中逐字核实时，拒绝发布新信。公开列表只返回标题和引文。轮询 `GET /api/public/articles/:slug?fields=review` 不计入文章阅读量，路径须加站点前缀。
+1. 启用 `ASTRA_REVIEWS_ENABLED` 并配置有效网关密钥后，服务在启动和发布时逐篇补齐评价。只处理公开、已发布且正文非空的文章。网关会收到本篇的标题、副标题、摘要和完整正文。
+2. 长评以原文中的选择、得失和具体叙述为据，检验年记里的判断。短文采用短评。后台可以查看覆盖率、补齐空缺或单篇重写。评价保存在站点数据中，仓库不附带作者数据。
+3. 新评价使用 `astraReview` 和 `essay-review-v1` 格式，旧书信格式不再显示。原有智者评注由 `aiReview` 独立保存。标题、副标题、摘要或正文变化后撤下过期版本。单改分类、封面或可见性时保留内容，草稿与私密文章不对外展示。
+4. 写入前校验正文摘要值、公开状态、引文和网关返回的 `gpt-6.3-astra` 模型标识。生成失败会保留同一稿件已有的有效评价。关闭自动生成不影响查阅已保存的评价。公开列表只返回评价标题和引文，轮询 `GET /api/public/articles/:slug?fields=review` 不增加阅读量。
+5. 年记标题支持「这一年--我的2025」与「这一年，我的2026」两种写法。时间轴识别带空格的中文日期，跳过明年计划。原文有分级标题时，由网站自动生成可导航的目录。
 
 ## 代码与性能
 
 | 位置 | 职责 |
 | --- | --- |
-| `src/cinema/`、`src/assets/cinema/` | 放映控制、年度插画和缩略图、回信与信箱。新增定制年份时更新 `frames.js` 及对应 WebP，普通新年份可使用文章封面。 |
+| `src/cinema/`、`src/assets/cinema/` | 放映控制、年度插画和缩略图、文章评价与列表。新增定制年份时更新 `frames.js` 及对应 WebP，普通新年份可使用文章封面。 |
 | `src/site.js`、`src/collection/` | 路由、可取消请求、搜索过滤、阅读和展览组件 |
 | `src/island/`、`src/admin/` | 地图、展品、后台编辑器。3D 视口、场景、后台样式与工作台按需加载。 |
 | `server/index.js`、`server/store.js` | Express 接口、鉴权与 JSON 串行写入。访客统计每 64 条或约 300 毫秒合并写入，后台接口不计访客。备份前先落盘。 |
-| `server/astraReview.js`、`server/aiReview.js` | 回信校验与队列、兼容旧版评注的请求层 |
+| `server/astraReview.js`、`server/aiReview.js` | 评价校验与队列、兼容旧版评注的请求层 |
 | `vite.config.js` | 首页仅预载 React 运行时。文章和编辑器共用按需加载的 Markdown 解析与清理模块。 |
 | `public/assets/` | 图标、本地字体与 Barlow、Ma Shan Zheng 的 OFL 许可 |
 
@@ -127,7 +118,7 @@ ASTRA_REVIEWS_ENABLED=false
 APIYI_LLM_API_URL=https://api.apiyi.com/v1/chat/completions
 ```
 
-本地示例关闭自动回信。测试真实回信时，需同时提供网关密钥并设置 `ASTRA_REVIEWS_ENABLED=true`。构建后启动服务。
+本地示例关闭自动评价。测试真实评价时，需同时提供网关密钥并设置 `ASTRA_REVIEWS_ENABLED=true`。构建后启动服务。
 
 ```bash
 npm run build
@@ -179,6 +170,6 @@ location ^~ /princevlog/ {
 ## 发布前验收
 
 1. 执行 `npm run build`。本机有测试目录时运行 `npm test`，测试目录和本地数据均不随发布包上传。
-2. 用桌面和窄屏检查换年、刷新记忆、信箱检索、引句跳转、返回回信、相邻年份和逛岛。确认原评注和新回信按顺序全文显示，无须展开。验证文章链接可直接刷新。读到长文中段后从信箱打开回信，点击引句并停留片刻，再返回信纸。重新打开文章时，“继续上次阅读”应保留原来的进度。
-3. 确认公开列表的信件数与后台覆盖率吻合，未登录请求 `/princevlog/api/admin/overview` 返回 401。
+2. 用桌面和窄屏检查换年、刷新记忆、评价检索、引句跳转、返回评价、相邻年份和逛岛。确认原评注和新评价按顺序全文显示，无须展开。验证文章链接可直接刷新。读到长文中段后从列表打开评价，点击引句并停留片刻，再返回评价。重新打开文章时，“继续上次阅读”应保留原来的进度。
+3. 确认公开列表的评价数与后台覆盖率吻合，未登录请求 `/princevlog/api/admin/overview` 返回 401。
 4. 独立发布目录中保留 `REVISION`。校验线上 HTML 对应构建产物，保留切换前的数据备份与上一版目录，便于回滚。

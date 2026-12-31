@@ -2,6 +2,12 @@ export const CONTENT_KINDS = ['moments', 'years', 'projects', 'trips'];
 export const isPublic = (item) =>
   item?.visibility !== 'private' && item?.status !== 'draft';
 
+// Earlier essays use two hyphens. Later titles may retain the author's comma.
+export function annualTitleYear(title) {
+  const match = String(title || '').trim().match(/^这一年(?:--|[，,]).*?(20\d{2})/);
+  return match ? Number(match[1]) : null;
+}
+
 export function articleYear(article) {
   return String(
     article.year ||

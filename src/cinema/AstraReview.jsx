@@ -1,10 +1,9 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowUp, ArrowUpRight, Check, CornerDownLeft, Feather, Link2, MailOpen, Quote, X } from 'lucide-react';
-import { frameFor } from './frames.js';
+import { ArrowUp, ArrowUpRight, BookOpenText, Check, CornerDownLeft, Feather, Link2, List, Quote, X } from 'lucide-react';
 import { request } from '../site.js';
 import { jumpToResponse, returnToArticle } from './readingAnchors.js';
-import './letter.css';
+import './reviews.css';
 
 export function useReviewedArticle(article, endpoint) {
   const [update, setUpdate] = useState(null);
@@ -70,7 +69,7 @@ function quoteRange(root, quote) {
   return null;
 }
 
-function CopyLetterLink() {
+function CopyReviewLink() {
   const [status, setStatus] = useState('');
   const input = useRef(null);
   const url = window.location.origin + window.location.pathname + '#astra';
@@ -92,27 +91,26 @@ function CopyLetterLink() {
   return (
     <>
       <button type="button" onClick={copy} aria-live="polite">
-        {status === 'done' ? <><Check size={15} />链接已复制</> : <><Link2 size={15} />复制回信链接</>}
+        {status === 'done' ? <><Check size={15} />链接已复制</> : <><Link2 size={15} />复制评价链接</>}
       </button>
-      {status === 'manual' && <input ref={input} aria-label="回信链接，请手动复制" readOnly value={url} onFocus={e => e.target.select()} />}
+      {status === 'manual' && <input ref={input} aria-label="评价链接，请手动复制" readOnly value={url} onFocus={e => e.target.select()} />}
     </>
   );
 }
 
-export function AstraLetter({ review, year, neighbors = [], Link, sageLabel }) {
-  const letter = useRef(null);
+export function AstraReview({ review, neighbors = [], Link, sageLabel }) {
+  const section = useRef(null);
   const [passage, setPassage] = useState(null);
   const [atSource, setAtSource] = useState(false);
-  const stamp = frameFor(year).preview;
 
-  function openLetter() {
+  function openReview() {
     setAtSource(false);
-    letter.current?.focus({ preventScroll: true });
-    letter.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    section.current?.focus({ preventScroll: true });
+    section.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
   }
 
   useLayoutEffect(() => {
-    const root = letter.current?.closest('.article-reading-main')?.querySelector('.markdown');
+    const root = section.current?.closest('.article-reading-main')?.querySelector('.markdown');
     setPassage(findPassage(root, review.quote));
   }, [review]);
 
@@ -131,7 +129,7 @@ export function AstraLetter({ review, year, neighbors = [], Link, sageLabel }) {
       window.scrollTo({ top: window.scrollY + rect.top + rect.height / 2 - window.innerHeight * .47, behavior: 'instant' });
     } else passage.scrollIntoView({ block: 'center', behavior: 'instant' });
     function close(event) {
-      if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) openLetter();
+      if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) openReview();
     }
     document.addEventListener('keydown', close);
     const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(([entry]) => {
@@ -149,14 +147,15 @@ export function AstraLetter({ review, year, neighbors = [], Link, sageLabel }) {
   }, [passage, atSource, review.quote]);
 
   return (
-    <section id="astra" className="astra-letter" ref={letter} tabIndex={-1} aria-labelledby="astra-heading">
-      <header className={stamp ? 'has-stamp' : ''}>
-        <div className="astra-byline"><MailOpen size={19} /> GPT-6.3 Astra 回信</div>
-        {stamp && <img className="astra-stamp" alt="" loading="lazy" src={stamp} width="90" height="66" />}
+    <section id="astra" className="astra-review" ref={section} tabIndex={-1} aria-labelledby="astra-heading">
+      <header>
+        <div className="astra-meta">
+          <span className="astra-byline"><BookOpenText size={19} aria-hidden="true" />GPT-6.3-Astra的评价</span>
+          {review.updatedAt && <time dateTime={review.updatedAt}>{new Date(review.updatedAt).toLocaleDateString('zh-CN', {
+            year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Shanghai'
+          })}</time>}
+        </div>
         <h2 id="astra-heading">{review.title}</h2>
-        {review.updatedAt && <time dateTime={review.updatedAt}>{new Date(review.updatedAt).toLocaleDateString('zh-CN', {
-          year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Shanghai'
-        })}</time>}
       </header>
       {passage && <button type="button" className="astra-quote" onClick={() => setAtSource(true)}>
         <Quote size={19} aria-hidden="true" />
@@ -167,23 +166,22 @@ export function AstraLetter({ review, year, neighbors = [], Link, sageLabel }) {
         {review.content.split(/\n+/).filter(Boolean).map((paragraph, i) => <p key={i}>{paragraph}</p>)}
       </div>
       <footer>
-        <span>由 GPT-6.3 Astra 根据本篇原文生成</span>
-        <CopyLetterLink />
+        <CopyReviewLink />
         {sageLabel && <a href="#sage" onClick={jumpToResponse}><Feather size={15} />{sageLabel}</a>}
         <button type="button" onClick={returnToArticle}><ArrowUp size={15} />回到原文</button>
       </footer>
-      <nav className="letter-neighbors" aria-label="继续读信">
+      <nav className="review-neighbors" aria-label="继续阅读评价">
         {neighbors.map(item => (
           <Link key={item.slug} to={`/article/${encodeURIComponent(item.slug)}#astra`}>
-            <time>{item.year} 年的回信</time>
+            <time>{item.year} 年评价</time>
             <strong>{item.title} ↗</strong>
           </Link>
         ))}
-        <Link className="letter-inbox-link" to="/articles?view=letters"><MailOpen size={17} /> 所有回信</Link>
+        <Link className="review-index-link" to="/articles?view=reviews"><List size={17} /> 全部评价</Link>
       </nav>
       {atSource && createPortal(
         <div className="astra-return">
-          <button type="button" onClick={openLetter}><CornerDownLeft size={17} /> 回到 Astra 回信</button>
+          <button type="button" onClick={openReview}><CornerDownLeft size={17} /> 回到 Astra 评价</button>
           <button type="button" aria-label="留在原文" title="留在原文" onClick={() => setAtSource(false)}><X size={17} /></button>
         </div>, document.body
       )}

@@ -1,4 +1,4 @@
-import { isPublic } from './content.js';
+import { annualTitleYear, isPublic } from './content.js';
 import crypto from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
@@ -30,8 +30,8 @@ function truncateText(value, maxLength) {
 
 function annualArticles(articles = []) {
   return articles
-    .filter((article) => isPublic(article) && /^这一年--.*?20\d{2}/.test(cleanText(article?.title)))
-    .sort((a, b) => cleanText(b.title).localeCompare(cleanText(a.title), 'zh-Hans-CN'));
+    .filter((article) => isPublic(article) && annualTitleYear(article?.title))
+    .sort((a, b) => annualTitleYear(b.title) - annualTitleYear(a.title));
 }
 
 function normalizeList(value) {

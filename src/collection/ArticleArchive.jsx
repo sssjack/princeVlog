@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MailOpen, ArrowRight, ChevronDown, Clock3, History, LayoutGrid, List, Search, Shuffle, SlidersHorizontal, X } from 'lucide-react';
-import { LetterCollection } from '../cinema/LetterCollection.jsx';
+import { ArrowRight, BookOpenText, ChevronDown, Clock3, History, LayoutGrid, List, Search, Shuffle, SlidersHorizontal, X } from 'lucide-react';
+import { ReviewCollection } from '../cinema/ReviewCollection.jsx';
+import { isReviewView } from '../cinema/readingAnchors.js';
 import { YEAR_CHRONICLE, getCuratedArticle } from '../island/yearChronicle.js';
 import { HiddenRelicButton } from '../island/HiddenRelicButton.jsx';
 import { useRecentReads } from '../island/treasure.js';
@@ -38,7 +39,7 @@ function searchParams(filters) {
   return params;
 }
 
-function SearchForm({ applied, options, onApply, onClear, letters }) {
+function SearchForm({ applied, options, onApply, onClear, reviews }) {
   const [filters, setFilters] = useState(applied);
   const [expanded, setExpanded] = useState(false);
   const trigger = useRef(null);
@@ -75,7 +76,7 @@ function SearchForm({ applied, options, onApply, onClear, letters }) {
       <label className="search-field">
         <Search size={19} aria-hidden="true" />
         <input type="search" aria-label="关键词" enterKeyHint="search"
-          placeholder={letters ? '搜索回信和原文' : '搜索标题、摘要和正文'}
+          placeholder={reviews ? '搜索评价和原文' : '搜索标题、摘要和正文'}
           value={filters.search}
           onChange={event => setFilters({ ...filters, search: event.target.value })} />
       </label>
@@ -166,7 +167,7 @@ export function SearchArticles({ soundEnabled = false, onNotify, onOpenTimeMachi
   const filters = useMemo(() => readFilters(query), [query]);
   const params = new URLSearchParams(query);
   const activeTheme = params.get('theme') || '';
-  const letters = params.get('view') === 'letters';
+  const reviews = isReviewView(params);
   const [rows, setRows] = useState(() => {
     try { return localStorage.getItem('pv-article-view') === 'list'; } catch { return false; }
   });
@@ -183,16 +184,16 @@ export function SearchArticles({ soundEnabled = false, onNotify, onOpenTimeMachi
     try { localStorage.setItem('pv-article-view', list ? 'list' : 'grid'); } catch { /* Session only */ }
   }
 
-  function apply(nextFilters, theme = '', mailbox = letters) {
+  function apply(nextFilters, theme = '', showReviews = reviews) {
     const next = searchParams(nextFilters);
     if (theme) next.set('theme', theme);
-    if (mailbox) next.set('view', 'letters');
+    if (showReviews) next.set('view', 'reviews');
     replaceSiteQuery('/articles', next);
   }
 
   const results = useMemo(() => {
     const records = state.data?.articles || [];
-    const all = letters
+    const all = reviews
       ? records.filter(article => article.astraTitle)
         .sort((a, b) => Number(a.readingMinutes === 1) - Number(b.readingMinutes === 1))
       : records;
@@ -207,7 +208,7 @@ export function SearchArticles({ soundEnabled = false, onNotify, onOpenTimeMachi
       themes: themes.filter(t => t.articles.length >= 2 || t === active),
       active,
     };
-  }, [state.data, activeTheme, letters]);
+  }, [state.data, activeTheme, reviews]);
   const { articles, themes, active } = results;
 
   function readRandom() {
@@ -224,14 +225,14 @@ export function SearchArticles({ soundEnabled = false, onNotify, onOpenTimeMachi
   const filtered = applied.length || active;
   return (
     <section className="page-shell collection-page archive-page">
-      <ExhibitHeading zoneId="forest" title={letters ? 'Astra 信箱' : '文字档案'}>
+      <ExhibitHeading zoneId="forest" title={reviews ? 'GPT-6.3-Astra的评价' : '文字档案'}>
         <HiddenRelicButton exhibitId="hidden-notebook" soundEnabled={soundEnabled} onNotify={onNotify} />
       </ExhibitHeading>
       <div role="group" className="archive-modes" aria-label="档案类型">
-        <button type="button" aria-pressed={!letters} onClick={() => apply(filters, activeTheme, false)}>全部文章</button>
-        <button type="button" aria-pressed={letters} onClick={() => apply(filters, activeTheme, true)}><MailOpen size={16} /> 老友回信</button>
+        <button type="button" aria-pressed={!reviews} onClick={() => apply(filters, activeTheme, false)}>全部文章</button>
+        <button type="button" aria-pressed={reviews} onClick={() => apply(filters, activeTheme, true)}><BookOpenText size={16} /> Astra 评价</button>
       </div>
-      <SearchForm letters={letters} applied={filters} options={options} onApply={apply} onClear={clear} />
+      <SearchForm reviews={reviews} applied={filters} options={options} onApply={apply} onClear={clear} />
       {applied.length > 0 && (
         <div className="applied-filters" role="group" aria-label="已选条件">
           {applied.map(([key, value]) => {
@@ -256,27 +257,27 @@ export function SearchArticles({ soundEnabled = false, onNotify, onOpenTimeMachi
             </div>
           )}
           <div className="archive-result-bar">
-            <p role="status">找到 {articles.length} {letters ? '封回信' : '篇文章'}</p>
+            <p role="status">找到 {articles.length} {reviews ? '篇评价' : '篇文章'}</p>
             <div className="archive-result-actions">
               {recent.items.length > 0 && <ReadingHistory recent={recent} />}
-              {!letters && articles.length > 1 && (
+              {!reviews && articles.length > 1 && (
                 <button type="button" className="archive-random-btn" onClick={readRandom}>
                   <Shuffle size={16} /> 随机读一篇
                 </button>
               )}
-              {!letters && !!articles.length && <div className="archive-display" role="group" aria-label="文章视图">
+              {!reviews && !!articles.length && <div className="archive-display" role="group" aria-label="文章视图">
                 <button type="button" aria-pressed={!rows} aria-label="卡片视图" title="卡片视图" onClick={() => setView(false)}><LayoutGrid size={17} /></button>
                 <button type="button" aria-pressed={rows} aria-label="列表视图" title="列表视图" onClick={() => setView(true)}><List size={18} /></button>
               </div>}
             </div>
           </div>
           {!articles.length ? (
-            <CollectionEmpty title={letters ? (filtered ? '没有匹配的回信' : '还没有收到回信') : filtered ? '没有匹配的文章' : '这里还没有公开文章'}
+            <CollectionEmpty title={reviews ? (filtered ? '没有匹配的评价' : '还没有公开的评价') : filtered ? '没有匹配的文章' : '这里还没有公开文章'}
               description={filtered ? '可以换个关键词，或移除上面的筛选条件。' : '先去时间灯塔读一段往事。'}>
               {filtered ? <button type="button" onClick={clear}>清除筛选 <ArrowRight size={16} /></button>
                 : <SiteLink to="/years">去时间灯塔 <ArrowRight size={16} /></SiteLink>}
             </CollectionEmpty>
-          ) : letters ? <LetterCollection articles={articles} Link={SiteLink} /> : rows ? <ArticleRows articles={articles} /> : (
+          ) : reviews ? <ReviewCollection articles={articles} Link={SiteLink} /> : rows ? <ArticleRows articles={articles} /> : (
             <div className="story-grid is-balanced">
               {articles.map((article, idx) => (
                 <StoryCard key={article.id} article={article} index={idx}

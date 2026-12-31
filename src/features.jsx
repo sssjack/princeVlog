@@ -7,7 +7,7 @@ import {
   Camera,
   Clock3,
   Feather,
-  MailOpen,
+  BookOpenText,
   Sparkles,
   History,
   MapPin,
@@ -24,7 +24,6 @@ import { HiddenRelicButton } from './island/HiddenRelicButton.jsx';
 import { getRelicForYear, useTreasureGame } from './island/treasure.js';
 import { MuseumRadio } from './island/MuseumRadio.jsx';
 import { DailyExhibit } from './island/DailyExhibit.jsx';
-import { RelicShowcase } from './island/RelicShowcase.jsx';
 import lighthouse from './assets/time-voyage.webp';
 import './homeHall.css';
 
@@ -87,7 +86,6 @@ export function HomeExperience({
   onLocateZone,
   onActiveZoneChange,
   onOpenTimeMachine,
-  onOpenStory,
   onLibraryReady,
 }) {
   const state = useLoad('/public/library');
@@ -206,7 +204,6 @@ export function HomeExperience({
       {hero}
 
       <div id="museum-hall" className="museum-hall">
-        {onOpenStory && <RelicShowcase onRead={onOpenStory} />}
         <section className="feature-hero feature-width" data-island-zone="dock">
           <div className="hero-copy">
             <div className="hero-masthead hero-stagger-1">
@@ -1210,7 +1207,7 @@ export function ReadingTools({ article, size = 0, onSize }) {
       setPercent(Math.round(value * 100));
       // Scrolling around the cover should not erase the last bookmark.
       if (event?.type !== 'scroll' || value < 0.02) return;
-      // A detour to the sentence cited in the letter should not move a bookmark.
+      // Following a quotation in the review should not move a bookmark.
       if (node.querySelector('.astra-source')) return;
       if (value >= 0.98 && ['#astra', '#sage'].includes(window.location.hash)) return;
       pending = value;
@@ -1249,10 +1246,10 @@ export function ReadingTools({ article, size = 0, onSize }) {
       </div>
       <div className="reading-toolbar">
         <span><Clock3 size={16} />约 {minutes} 分钟 · 已读 {percent}%</span>
-        {responses.length > 0 && <nav className="reading-responses" aria-label="文末评注与回信">
+        {responses.length > 0 && <nav className="reading-responses" aria-label="文末评注与评价">
           {responses.map(({ id, title }) => (
             <a key={id} className={`read-${id}`} href={`#${id}`} onClick={jumpToResponse}>
-              {id === 'sage' ? <Feather size={15} /> : <MailOpen size={15} />}{title}
+              {id === 'sage' ? <Feather size={15} /> : <BookOpenText size={15} />}{title}
             </a>
           ))}
         </nav>}

@@ -1,6 +1,5 @@
-import { isPublic } from './content.js';
-const ANNUAL_TITLE_PATTERN = /^这一年--.*?(20\d{2})/;
-const DATE_PATTERN = /(?:(20\d{2}|\d{2})年)?\s*(\d{1,2})月\s*(?:(\d{1,2})[日号]|(月初|上旬|上半月|初|月中|中旬|下旬|下半月|月底|末|份))?/;
+import { annualTitleYear, isPublic } from './content.js';
+const DATE_PATTERN = /(?:(20\d{2}|\d{2})\s*年)?\s*(\d{1,2})\s*月\s*(?:(\d{1,2})\s*[日号]|(月初|上旬|上半月|初|月中|中旬|下旬|下半月|月底|末|份))?/;
 const YEAR_ONLY_PATTERN = /^(20\d{2})\s*年?\s*[，,。：:\s-]+(?=\S)/;
 const QUALIFIER_DAYS = {
   月初: 5,
@@ -55,16 +54,10 @@ function headingFromLine(line) {
   };
 }
 
-function isContextSectionHeading(line) {
-  const heading = headingFromLine(line);
-  if (!heading) return false;
-  return CONTEXT_SECTION_PATTERN.test(heading.title)
-    || (/今年/.test(heading.title) && /世界/.test(heading.title));
-}
-
-function yearFromTitle(title) {
-  const match = cleanText(title).match(ANNUAL_TITLE_PATTERN);
-  return match ? Number(match[1]) : null;
+function skipTimelineSection(title) {
+  return CONTEXT_SECTION_PATTERN.test(title)
+    || (/今年/.test(title) && /世界/.test(title))
+    || /明年(?:的)?(?:计划|目标|展望)/.test(title);
 }
 
 function datePartsFromLine(line, fallbackYear) {
@@ -126,14 +119,15 @@ function isFeaturedEvent(detail) {
 
 function eventTitleFromLine(line, dateLabel) {
   const text = stripMarkdown(line);
-  const dateIndex = text.indexOf(dateLabel);
+  const dateText = text.match(DATE_PATTERN)?.[0].trim() || dateLabel;
+  const dateIndex = text.indexOf(dateText);
   const candidate = (() => {
     if (dateIndex < 0 || dateIndex > 8) return text;
     const beforeDate = cleanText(text.slice(0, dateIndex));
     if (beforeDate && !/^(这年|这年的|今年|同样是|到了这年的|到了|从|在|于)$/.test(beforeDate)) {
       return text;
     }
-    return text.slice(dateIndex + dateLabel.length);
+    return text.slice(dateIndex + dateText.length);
   })();
   const withoutLead = cleanText(candidate)
     .replace(/^[，,。：:；;\s-]+/, '')
@@ -144,7 +138,7 @@ function eventTitleFromLine(line, dateLabel) {
 }
 
 export function extractArticleTimelineEvents(article, { titleOverrides = {} } = {}) {
-  const articleYear = yearFromTitle(article?.title);
+  const articleYear = annualTitleYear(article?.title);
   if (!articleYear) return [];
 
   const lines = cleanText(article.content)
@@ -161,7 +155,7 @@ export function extractArticleTimelineEvents(article, { titleOverrides = {} } = 
       if (contextSectionLevel !== null && heading.level <= contextSectionLevel) {
         contextSectionLevel = null;
       }
-      if (isContextSectionHeading(line)) {
+      if (contextSectionLevel === null && skipTimelineSection(heading.title)) {
         contextSectionLevel = heading.level;
         continue;
       }
@@ -201,7 +195,7 @@ export function extractArticleTimelineEvents(article, { titleOverrides = {} } = 
 export function createAnnualTimeline(articles = [], { titleOverrides = {} } = {}) {
   const groups = new Map();
   for (const article of articles) {
-    const year = yearFromTitle(article?.title);
+    const year = annualTitleYear(article?.title);
     if (!year || !isPublic(article)) continue;
     const events = extractArticleTimelineEvents(article, { titleOverrides });
     if (events.length === 0) continue;
