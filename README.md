@@ -6,9 +6,9 @@ PrinceVlog 收录了 Prince 从 2018 到 2026 年的九篇年记、照片和生�
 
 ## 读年记与评价
 
-[《这一年，我的2026》](https://www.clockwise.asia/princevlog/article/my-2026-year-review) 从潍坊面试写起。面试第一，综合第四。到了年底，两家人终于坐在同一张饭桌前。[文末评价](https://www.clockwise.asia/princevlog/article/my-2026-year-review#astra) 讨论这两件事里，作者如何看待输赢和决定权。
+[《这一年，我的2026》](https://www.clockwise.asia/princevlog/article/my-2026-year-review) 从潍坊面试写起。沿着这一年的路，可以读到五台山的七十八公里、川西的风雪和十二月两家人的第一张合影。[读 2026 年长评](https://www.clockwise.asia/princevlog/article/my-2026-year-review#astra)。
 
-[2025 年的评价](https://www.clockwise.asia/princevlog/article/my-2025-year-review#astra) 讨论两次选择双休的代价。旧文保留[智者评注](https://www.clockwise.asia/princevlog/article/my-2025-year-review#sage)，接着展示「GPT-6.3-Astra的评价」。点引文定位原句，按 Esc 或点「回到 Astra 评价」返回。旧的 `?view=letters` 收藏链接仍可打开评价列表。
+[2025 年的长评](https://www.clockwise.asia/princevlog/article/my-2025-year-review#astra) 写到一张迟来的学位证，也写到为迎接萌萌忙碌起来的一家人。旧文保留[智者评注](https://www.clockwise.asia/princevlog/article/my-2025-year-review#sage)，接着展示「GPT-6.3-Astra的评价」。署名下直接读正文，点文末引文定位原句，按 Esc 或点「回到 Astra 评价」返回。旧的 `?view=letters` 收藏链接仍可打开评价列表。
 
 ## 参观路线
 
@@ -76,7 +76,7 @@ PrinceVlog 收录了 Prince 从 2018 到 2026 年的九篇年记、照片和生�
 ## Astra 评价的生成与保存
 
 1. 启用 `ASTRA_REVIEWS_ENABLED` 并配置有效网关密钥后，服务在启动和发布时逐篇补齐评价。只处理公开、已发布且正文非空的文章。网关会收到本篇的标题、副标题、摘要和完整正文。
-2. 长评以原文中的选择、得失和具体叙述为据，检验年记里的判断。短文采用短评。后台可以查看覆盖率、补齐空缺或单篇重写。评价保存在站点数据中，仓库不附带作者数据。
+2. 年记长评用第二人称回看这一年的人与事，结合真实经历谈成长、遗憾和来年可以尝试的具体做法。短文采用短评。后台可以查看覆盖率、补齐空缺或单篇重写。评价保存在站点数据中，仓库不附带作者数据。
 3. 新评价使用 `astraReview` 和 `essay-review-v1` 格式，旧书信格式不再显示。原有智者评注由 `aiReview` 独立保存。标题、副标题、摘要或正文变化后撤下过期版本。单改分类、封面或可见性时保留内容，草稿与私密文章不对外展示。
 4. 写入前校验正文摘要值、公开状态、引文和网关返回的 `gpt-6.3-astra` 模型标识。生成失败会保留同一稿件已有的有效评价。关闭自动生成不影响查阅已保存的评价。公开列表只返回评价标题和引文，轮询 `GET /api/public/articles/:slug?fields=review` 不增加阅读量。
 5. 年记标题支持「这一年--我的2025」与「这一年，我的2026」两种写法。时间轴识别带空格的中文日期，跳过明年计划。原文有分级标题时，由网站自动生成可导航的目录。

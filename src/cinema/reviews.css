@@ -59,7 +59,7 @@
   box-shadow: 0 6px 18px #46301c08;
 }
 .public-shell .article-reading-main .sage-notes::before { display: none; }
-.sage-notes header {
+.sage-notes header, .astra-review header {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -70,7 +70,8 @@
   color: #755b46;
   font: 500 13px/1.35 var(--mono-font);
 }
-.public-shell .sage-notes header h2 {
+.public-shell .sage-notes header h2,
+.public-shell .astra-review header h2 {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -80,15 +81,18 @@
   color: #493322;
 }
 .sage-notes header svg { color: var(--quill); }
-.public-shell .article-reading-main .sage-notes p {
+.public-shell .article-reading-main .sage-notes p,
+.public-shell .article-reading-main .astra-body p {
   margin: 0;
   white-space: pre-line;
   color: inherit;
   font: 500 clamp(17px,1.2vw,19px)/2 var(--reading-font);
   text-wrap: pretty;
 }
-.public-shell .article-reading-main .sage-notes p + p { margin-top: 1.2em; }
-.public-shell .article-detail[data-reading-size="large"] .sage-notes p { font-size: 20px; }
+.public-shell .article-reading-main .sage-notes p + p,
+.public-shell .article-reading-main .astra-body p + p { margin-top: 1.2em; }
+.public-shell .article-detail[data-reading-size="large"] .sage-notes p,
+.public-shell .article-detail[data-reading-size="large"] .astra-body p { font-size: 20px; }
 .public-shell .article-reading-main > .markdown { scroll-margin-top: 112px; }
 .public-shell .article-reading-main .astra-review {
   margin: 32px 0 0;
@@ -103,50 +107,34 @@
   box-shadow: 0 6px 18px #113c4108;
 }
 .astra-review:focus { outline: none; }
-.astra-meta, .astra-byline, .astra-review footer, .astra-quote small {
+.astra-review header { border-color: #c2d7d3; color: #50676c; }
+.public-shell .astra-review header h2 { color: #16344a; }
+.astra-review header svg { color: #115d59; flex: none; }
+.astra-review footer, .astra-quote small {
   display: flex;
   gap: 9px;
   align-items: center;
 }
-.astra-meta {
-  flex-wrap: wrap;
-  justify-content: space-between;
-  padding-bottom: 16px;
-  border-bottom: 1px solid #c2d7d3;
-}
-.astra-byline { color: #115d59; font-size: 15px; font-weight: 700; }
-.public-shell .astra-review h2 {
-  color: #102e42;
-  font: 800 clamp(24px,2.3vw,34px)/1.45 var(--reading-font);
-  margin: .7em 0 0;
-  text-wrap: balance;
-}
-.astra-review time { color: #50676c; font: 13px var(--mono-font); }
+.review-neighbors time { color: #50676c; font: 13px var(--mono-font); }
 .astra-review .astra-quote {
   width: 100%;
-  margin: 22px 0 0;
-  padding: 17px 19px;
+  min-height: 44px;
+  margin: 24px 0 0;
+  padding: 8px 0;
   display: grid;
-  gap: 12px;
-  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 9px;
+  grid-template-columns: 15px minmax(0, 1fr) auto;
   align-items: center;
   text-align: left;
-  background: #edf6f3;
+  background: transparent;
   border: 0;
-  border-left: 3px solid #277077;
-  border-radius: 0 6px 6px 0;
-  color: #12454e;
+  color: #50676c;
   cursor: pointer;
-  font: 600 16px/1.7 var(--reading-font);
+  font: 500 14px/1.75 var(--reading-font);
 }
-.astra-review .astra-quote:hover { background: #daeae1; }
-.astra-quote small { font: 600 13px var(--sans-font); gap: 3px; }
-.astra-body { margin-top: 24px; }
-.astra-body p {
-  margin: 0 0 1.15em;
-  font: 500 clamp(17px,1.2vw,19px)/2 var(--reading-font);
-  text-wrap: pretty;
-}
+.astra-quote small { color: #115d59; font: 600 13px var(--sans-font); gap: 3px; }
+.astra-quote:hover small { text-decoration: underline; text-underline-offset: 3px; }
+.astra-review .astra-quote + footer { margin-top: 8px; }
 .astra-review footer {
   justify-content: flex-end;
   flex-wrap: wrap;
@@ -227,18 +215,18 @@
   .public-shell .article-reading-layout.has-toc .article-reading-main > :is(.markdown,.astra-review,.sage-notes) { scroll-margin-top: 168px; }
   .public-shell .article-reading-main .sage-notes p,
   .public-shell .article-reading-main .astra-body p { font-size: 16.5px; line-height: 1.95; }
-  .public-shell .article-detail[data-reading-size="large"] .sage-notes p { font-size: 19px; }
-  .sage-notes header { margin-bottom: 17px; padding-bottom: 14px; }
-  .sage-notes header time { font-size: 12px; }
+  .public-shell .article-detail[data-reading-size="large"] .sage-notes p,
+  .public-shell .article-detail[data-reading-size="large"] .astra-body p { font-size: 19px; }
+  .sage-notes header, .astra-review header { margin-bottom: 17px; padding-bottom: 14px; }
+  .sage-notes header time, .astra-review time { font-size: 12px; }
   .public-shell .article-detail .reading-toolbar .reading-responses { order: 3; width: 100%; }
   .public-shell .article-detail .reading-toolbar .reading-responses a { flex: 1; font-size: 14px; padding: 5px; }
   .public-shell .article-detail .reading-toolbar .reading-size { margin-left: auto; }
   .public-shell .article-detail .reading-toolbar .reading-resume { order: 4; }
   .astra-review footer :is(a,button) { font-size: 13px; padding: 0 1px; }
-  .astra-meta { padding-bottom: 12px; gap: 6px; }
-  .astra-review .astra-byline { font-size: 14px; gap: 6px; }
-  .astra-review time { font-size: 12px; }
-  .astra-review .astra-quote { grid-template-columns: 18px minmax(0, 1fr); gap: 8px; padding: 13px; }
+  .public-shell .astra-review header h2 { gap: 8px; font-size: clamp(18px,5.4vw,22px); }
+  .astra-review .astra-quote { grid-template-columns: 15px minmax(0, 1fr); gap: 4px 8px; }
+  .astra-quote > svg { align-self: start; margin-top: 5px; }
   .astra-quote small { grid-column: 2; justify-self: end; min-height: 24px; }
   .astra-review footer { justify-content: flex-start; }
   .public-shell .reading-toolbar { gap: 8px; padding-inline: 12px; }
@@ -328,7 +316,6 @@
 .review-neighbors a { flex: 1 1 158px; display: grid; gap: 5px; text-decoration: none; color: #175358; max-width: 100%; }
 .review-neighbors a:hover strong { text-decoration: underline; }
 .review-neighbors a.review-index-link { display: inline-flex; align-items: center; flex: none; font-weight: 650; }
-.public-shell .article-detail[data-reading-size="large"] .astra-review .astra-body p { font-size: 20px; }
 @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
   .review-collection .review-card { transition: border-color .2s ease, box-shadow .2s ease; }
 }

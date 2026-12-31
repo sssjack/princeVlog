@@ -149,22 +149,19 @@ export function AstraReview({ review, neighbors = [], Link, sageLabel }) {
   return (
     <section id="astra" className="astra-review" ref={section} tabIndex={-1} aria-labelledby="astra-heading">
       <header>
-        <div className="astra-meta">
-          <span className="astra-byline"><BookOpenText size={19} aria-hidden="true" />GPT-6.3-Astra的评价</span>
-          {review.updatedAt && <time dateTime={review.updatedAt}>{new Date(review.updatedAt).toLocaleDateString('zh-CN', {
-            year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Shanghai'
-          })}</time>}
-        </div>
-        <h2 id="astra-heading">{review.title}</h2>
+        <h2 id="astra-heading" className="astra-byline"><BookOpenText size={21} aria-hidden="true" />GPT-6.3-Astra的评价</h2>
+        {review.updatedAt && <time dateTime={review.updatedAt}>{new Date(review.updatedAt).toLocaleDateString('zh-CN', {
+          year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Shanghai'
+        })}</time>}
       </header>
+      <div className="astra-body">
+        {review.content.split(/\r?\n+/).map(part => part.trim()).filter(Boolean).map((paragraph, i) => <p key={i}>{paragraph}</p>)}
+      </div>
       {passage && <button type="button" className="astra-quote" onClick={() => setAtSource(true)}>
-        <Quote size={19} aria-hidden="true" />
+        <Quote size={15} aria-hidden="true" />
         <span>{review.quote}</span>
         <small>定位原文 <ArrowUpRight size={15} /></small>
       </button>}
-      <div className="astra-body">
-        {review.content.split(/\n+/).filter(Boolean).map((paragraph, i) => <p key={i}>{paragraph}</p>)}
-      </div>
       <footer>
         <CopyReviewLink />
         {sageLabel && <a href="#sage" onClick={jumpToResponse}><Feather size={15} />{sageLabel}</a>}
