@@ -40,12 +40,10 @@ import {
   Send,
   Settings,
   Sliders,
-  Sparkles,
   Star,
   Trash2,
   Upload,
   UserRound,
-  Wand2,
   X,
 } from 'lucide-react';
 import { ArticleOptions, RevisionHistory, VisibilitySelect } from './LibraryEditor.jsx';
@@ -231,7 +229,7 @@ export function DashboardOverview({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [visitQuery, setVisitQuery] = useState('');
-  const [busyAi, setBusyAi] = useState('');
+  const [refreshingTimeline, setRefreshingTimeline] = useState(false);
 
   const loadAnalytics = useCallback(async () => {
     setLoading(true);
@@ -252,27 +250,8 @@ export function DashboardOverview({
     loadAnalytics();
   }, [loadAnalytics]);
 
-  async function triggerBackfill() {
-    setBusyAi('astra');
-    try {
-      const res = await studioApi('/admin/articles/astra-reviews/backfill', { method: 'POST' });
-      if (!res.configured) {
-        notify('Astra 评价未启用，请检查服务端配置', 'error');
-      } else if (res.queued === 0) {
-        notify(`暂无需要补齐的 Astra 评价`, 'success');
-      } else {
-        notify(`已将 ${res.queued} 篇公开文章加入 Astra 评价队列`, 'success');
-      }
-      onRefreshOverview?.();
-    } catch (e) {
-      notify(e.message, 'error');
-    } finally {
-      setBusyAi('');
-    }
-  }
-
   async function triggerTimelineRefresh() {
-    setBusyAi('timeline');
+    setRefreshingTimeline(true);
     try {
       await studioApi('/admin/ai/refresh-timeline', { method: 'POST' });
       notify('已触发年度时间轴 AI 洞察与标题重算，稍后刷新生效', 'success');
@@ -280,7 +259,7 @@ export function DashboardOverview({
     } catch (e) {
       notify(e.message, 'error');
     } finally {
-      setBusyAi('');
+      setRefreshingTimeline(false);
     }
   }
 
@@ -300,9 +279,6 @@ export function DashboardOverview({
 
   const unrepliedTotal = (overview?.badges?.unrepliedComments || 0) + (overview?.badges?.unrepliedMessages || 0);
   const draftCount = overview?.badges?.draftArticles || 0;
-  const { astraReady = 0, astraEligible = 0 } = overview?.aiReviewStats || {};
-  const missingReviews = Math.max(0, astraEligible - astraReady);
-  const aiPct = astraEligible ? Math.round((astraReady / astraEligible) * 100) : 0;
 
   const cards = [
     { label: '累计请求量', value: analytics.totalRequests, sub: `今日新增 ${analytics.todayRequests}` },
@@ -334,12 +310,6 @@ export function DashboardOverview({
             <FileText size={14} />
             {draftCount > 0 ? `${draftCount} 篇草稿待完善` : '无积压文章草稿'}
           </button>
-          {overview?.ai?.astraEnabled && missingReviews > 0 ? (
-            <button type="button" className="studio-todo-chip is-alert" onClick={triggerBackfill} disabled={!overview?.ai?.configured || Boolean(busyAi)}>
-              <Sparkles size={14} />
-              {missingReviews} 篇文章待生成 Astra 评价
-            </button>
-          ) : null}
         </div>
         <div className="studio-quick-actions">
           <button type="button" className="studio-chip-btn is-primary" onClick={() => onJumpTab('articles', { openCreate: true })}>
@@ -383,32 +353,20 @@ export function DashboardOverview({
           <div className="studio-ai-icon"><Bot size={20} /></div>
           <div>
             <strong>
-              {overview?.ai?.configured ? (overview.ai.astraEnabled ? 'GPT-6.3-Astra的评价' : '文章评价已停用') : 'AI 服务未配置'}
+              {overview?.ai?.configured ? 'AI 问答与时间轴' : 'AI 服务未配置'}
             </strong>
             <small>
               {overview?.ai?.configured
-                ? `问答及时间轴 · ${overview.ai.model} ｜ 年度洞察 ${overview.timelineInsightStatus === 'ready' ? '已就绪' : overview.timelineInsightStatus === 'failed' ? '异常' : '待生成'}`
-                : '请在服务器 .env 中配置 APIYI_LLM_API_KEY 以启用自动评价与问答'}
+                ? `${overview.ai.model} ｜ 年度洞察 ${overview.timelineInsightStatus === 'ready' ? '已就绪' : overview.timelineInsightStatus === 'failed' ? '异常' : '待生成'}`
+                : '请在服务器 .env 中配置 APIYI_LLM_API_KEY 以启用问答与年度洞察'}
             </small>
           </div>
         </div>
-        {overview?.ai?.configured && <><div className="studio-ai-meter">
-          <div className="studio-ai-meter-top">
-            <span>{overview.ai.astraEnabled ? '公开文章 · Astra 评价覆盖率' : 'Astra 自动评价已停用'}</span>
-            <strong>{astraReady} / {astraEligible} ({aiPct}%)</strong>
-          </div>
-          <div className="studio-progress-bar">
-            <i style={{ width: `${aiPct}%` }} />
-          </div>
-        </div>
-        <div className="studio-ai-actions">
-          <button type="button" className="studio-chip-btn" disabled={!overview.ai.astraEnabled || Boolean(busyAi) || !missingReviews} onClick={triggerBackfill}>
-            <Sparkles size={14} /> {busyAi === 'astra' ? '排队中…' : missingReviews ? '补齐 Astra 评价' : '已全部评价'}
+        {overview?.ai?.configured && (
+          <button type="button" className="studio-chip-btn" disabled={refreshingTimeline} onClick={triggerTimelineRefresh}>
+            <RefreshCw size={14} /> {refreshingTimeline ? '触发中…' : '重算年度洞察'}
           </button>
-          <button type="button" className="studio-chip-btn" disabled={!overview?.ai?.configured || Boolean(busyAi)} onClick={triggerTimelineRefresh}>
-            <RefreshCw size={14} /> {busyAi === 'timeline' ? '触发中…' : '重算年度洞察'}
-          </button>
-        </div></>}
+        )}
       </div>
 
       {/* Visualizations */}
@@ -454,7 +412,6 @@ export function DashboardOverview({
 /* ── 02. Articles Editorial Workbench ── */
 
 export function ArticlesWorkbench({
-  aiConfigured,
   initialIntent,
   onClearIntent,
   onChanged,
@@ -479,10 +436,6 @@ export function ArticlesWorkbench({
   };
 
   const [articles, setArticles] = useState([]);
-  const hasJobs = articles.some(item => item.reviewing);
-  const reviewCallbacks = useRef(null);
-  reviewCallbacks.current = { onChanged, notify };
-  const requested = useRef(new Map());
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -544,50 +497,6 @@ export function ArticlesWorkbench({
   useEffect(() => {
     loadData();
   }, [loadData]);
-
-  useEffect(() => {
-    if (!hasJobs) return;
-    const controller = new AbortController();
-    let timer;
-    let errors = 0;
-    async function refresh() {
-      if (!document.hidden) {
-        try {
-          const result = await studioApi('/admin/articles?fields=reviews', { signal: controller.signal });
-          if (controller.signal.aborted) return;
-          errors = 0;
-          const latest = new Map(result.articles.map(item => [item.id, item]));
-          let finished = false;
-          for (const [id, before] of requested.current) {
-            const state = latest.get(id);
-            if (state?.reviewing) continue;
-            requested.current.delete(id);
-            finished = true;
-            const changed = state?.status === 'ready' && state.updatedAt !== before;
-            reviewCallbacks.current.notify(changed ? '新评价已发布' : state?.status === 'ready'
-              ? '未能生成新评价，已保留原评价' : '暂未生成评价，请检查文章状态或稍后重试', changed ? 'success' : 'info');
-          }
-          setArticles(current => current.map(article => {
-            const state = latest.get(article.id);
-            if (!state) return article.reviewing ? { ...article, reviewing: false } : article;
-            const astraReview = state.status ? { ...article.astraReview, status: state.status, updatedAt: state.updatedAt } : null;
-            return { ...article, reviewing: state.reviewing, astraReview };
-          }));
-          if (finished || !result.articles.some(item => item.reviewing)) reviewCallbacks.current.onChanged?.();
-        } catch {
-          if (controller.signal.aborted) return;
-          errors += 1;
-          if (errors === 3) reviewCallbacks.current.notify('暂时无法更新评价状态，将自动重试', 'info');
-        }
-      }
-      timer = setTimeout(refresh, Math.min(30000, 5000 * (errors + 1)));
-    }
-    timer = setTimeout(refresh, 5000);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [hasJobs]);
 
   useEffect(() => {
     if (!initialIntent) return;
@@ -747,23 +656,6 @@ export function ArticlesWorkbench({
       await loadData();
       onChanged?.();
     } catch (e) {
-      notify(e.message, 'error');
-    }
-  }
-
-  async function handleRegenerateAi(article) {
-    if (article.reviewing) return;
-    if (article.astraReview?.status === 'ready' && !window.confirm('重写成功后将替换当前的 Astra 评价，原有智者评注不受影响。继续吗？')) return;
-    function setBusy(value) {
-      setArticles(current => current.map(item => item.id === article.id ? { ...item, reviewing: value } : item));
-    }
-    setBusy(true);
-    try {
-      const result = await studioApi(`/admin/articles/${article.id}/astra-review`, { method: 'POST' });
-      requested.current.set(article.id, article.astraReview?.updatedAt);
-      notify(result.queued ? `《${article.title}》已加入 Astra 评价队列` : '这篇文章已在评价队列中', 'info');
-    } catch (e) {
-      setBusy(false);
       notify(e.message, 'error');
     }
   }
@@ -936,14 +828,6 @@ export function ArticlesWorkbench({
                   </span>
                   {article.recommended ? <span className="studio-badge is-rec"><Star size={11} /> 推荐</span> : null}
                   <span className="studio-badge">{words.toLocaleString()} 字 · {article.viewCount || 0} 阅读</span>
-                  {isPub && isPublicVis && words > 0 && (aiConfigured || article.astraReview) && (
-                    <span className={`studio-badge ${article.astraReview?.status === 'ready' ? 'is-pub' : 'is-draft'}`}>
-                      {article.reviewing ? 'Astra 正在撰写评价…' : article.astraReview?.status === 'ready'
-                        ? <a href={`${BASE_PATH}/article/${encodeURIComponent(article.slug || article.id)}#astra`}
-                          target="_blank" rel="noreferrer" title="打开文末评价">查看 Astra 评价 ↗</a>
-                        : article.astraReview?.status === 'failed' ? '评价生成失败' : '待评价'}
-                    </span>
-                  )}
                 </div>
               </div>
               <div className="studio-row-actions">
@@ -1001,18 +885,6 @@ export function ArticlesWorkbench({
                 >
                   {isPublicVis ? <Eye size={14} /> : <EyeOff size={14} />}
                 </button>
-                {isPub && isPublicVis && words > 0 && aiConfigured ? (
-                  <button
-                    type="button"
-                    className="studio-icon-btn"
-                    disabled={article.reviewing}
-                    title={article.reviewing ? 'Astra 正在撰写评价' : '生成 Astra 评价'}
-                    aria-label={`为《${article.title}》生成 Astra 评价`}
-                    onClick={() => handleRegenerateAi(article)}
-                  >
-                    {article.reviewing ? <RefreshCw size={14} /> : <Wand2 size={14} />}
-                  </button>
-                ) : null}
                 <button type="button" className="studio-icon-btn" aria-label="编辑文章" title="编辑文章" onClick={() => openEdit(article)}>
                   <Edit3 size={14} />
                 </button>
@@ -2741,7 +2613,6 @@ export function CuratorSettingsCenter({ overview, notify, AdminSection, IconButt
                   </small>
                 </div>
               </div>
-              <div />
               <span className={`studio-badge ${overview?.ai?.configured ? 'is-pub' : 'is-private'}`}>
                 {overview?.ai?.configured ? 'ONLINE' : 'OFFLINE'}
               </span>

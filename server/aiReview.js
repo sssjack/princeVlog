@@ -4,7 +4,6 @@ import http from 'node:http';
 import https from 'node:https';
 import { DEFAULT_MODEL, getAiConfig, isAiConfigured } from './aiConfig.js';
 
-export const ASTRA_REVIEW_MODEL = 'gpt-6.3-astra';
 export const ARTICLE_REVIEW_FORMAT_VERSION = 'article-review-v1';
 const ARTICLE_REVIEW_MAX_TOKENS = 6000;
 const REQUEST_TIMEOUT_MS = 180_000;
@@ -153,7 +152,6 @@ export async function generateArticleReview(article, {
   model = getArticleReviewModel(env),
 } = {}) {
   if (!article || !isPublic(article)) throw new Error('Only public articles can be reviewed');
-  const astra = matchesModel(model, ASTRA_REVIEW_MODEL);
 
   const payload = {
     model,
@@ -167,19 +165,13 @@ export async function generateArticleReview(article, {
         content: getArticleReviewSource(article)
       }
     ],
-    reasoning_effort: astra ? 'medium' : 'none',
+    reasoning_effort: 'none',
     max_completion_tokens: ARTICLE_REVIEW_MAX_TOKENS
   };
 
   const { content, model: returnedModel } = await requestReviewCompletion(payload, { env, fetchImpl });
-  if ((astra || returnedModel) && !matchesModel(returnedModel, model)) {
+  if (returnedModel && !matchesModel(returnedModel, model)) {
     throw new Error('AI review model could not be verified');
-  }
-  if (astra) {
-    const minSize = cleanText(article.content).length >= 2000 ? 500 : 80;
-    if (content.replace(/\s/g, '').length < minSize || /^(?:```|#{1,6}\s)/m.test(content)) {
-      throw new Error('AI review did not meet editorial requirements');
-    }
   }
   return {
     status: 'ready',

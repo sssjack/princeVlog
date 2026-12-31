@@ -5,7 +5,6 @@ import {
   ArrowUp,
   ArrowUpRight,
   BarChart3,
-  BookOpenText,
   Calendar,
   Camera,
   Check,
@@ -61,8 +60,8 @@ import { RelicReading, findRelicPassage } from './island/RelicReading.jsx';
 import './island/visitor.css';
 import './island/visitorHeader.css';
 import { YearProjector } from './cinema/YearProjector.jsx';
-import { ArticleResponses, clearResponseAnchor, isReviewView, jumpToResponse, useReadingAnchor } from './cinema/readingAnchors.js';
-import { AstraReview, useReviewedArticle } from './cinema/AstraReview.jsx';
+import { SageLabel, clearSageAnchor, jumpToSage, useReadingAnchor } from './cinema/readingAnchors.js';
+import './cinema/reviews.css';
 import './cinema/cinema.css';
 import './collection/collection.css';
 import { VisitorNotes } from './collection/VisitorNotes.jsx';
@@ -180,7 +179,7 @@ function loadMarkdownTools() {
 
 function extractArticleHeadings(content, marked) {
   try {
-    const usedIds = new Map([['sage', 1], ['astra', 1], ['sage-title', 1], ['astra-heading', 1], ['main-content', 1]]);
+    const usedIds = new Map([['sage', 1], ['sage-title', 1], ['main-content', 1]]);
     return marked.lexer(content || '')
       .filter((token) => token.type === 'heading' && token.depth >= 1 && token.depth <= 6)
       .map((token, index) => {
@@ -280,7 +279,6 @@ function Footer({ onSummonMascot }) {
         </div>
         <p>一座持续扩建的私人数字岛屿 · 2018 — {new Date().getFullYear()}</p>
         <nav className="footer-links" aria-label="更多内容">
-          <SiteLink to="/articles?view=reviews">Astra 评价</SiteLink>
           <SiteLink to="/bazaar">不正经集市</SiteLink>
           {treasureEnabled && <SiteLink to="/vault">迷雾收藏岛</SiteLink>}
           <SiteLink to="/moments">此刻</SiteLink>
@@ -735,7 +733,7 @@ function PublicLayout({ children, navigate, path }) {
                 </button>
               ))}
             </nav>
-            <button type="button" className="header-cmd-btn" onClick={() => setCmdOpen(true)} aria-label="全岛搜索与指令" aria-keyshortcuts="Control+K Meta+K" title="搜索文章、评价、相册和指令 (Ctrl/⌘ + K)">
+            <button type="button" className="header-cmd-btn" onClick={() => setCmdOpen(true)} aria-label="全岛搜索与指令" aria-keyshortcuts="Control+K Meta+K" title="搜索文章、相册和指令 (Ctrl/⌘ + K)">
               <Search size={21} />
             </button>
             <button type="button" className="header-passport-btn" onClick={() => setPassportOpen(true)} aria-label="登岛集章护照" title="我的登岛集章护照">
@@ -1462,15 +1460,10 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
     try { return Number(localStorage.getItem('pv-reading-size')) === 1 ? 1 : 0; }
     catch { return 0; }
   });
-  const article = useReviewedArticle(data?.article, endpoint);
-  useReadingAnchor(article);
-  const sageLabel = article?.aiReview?.status === 'ready'
+  const article = data?.article;
+  const sageLabel = article?.aiReview?.status === 'ready' && article.aiReview.content
     ? (article.aiReview.model === '智者评注' ? '智者评注' : 'AI 点评') : '';
-  const hasAstra = Boolean(article?.astraReview?.content);
-  const responses = useMemo(() => [
-    sageLabel && { id: 'sage', title: sageLabel },
-    hasAstra && { id: 'astra', title: 'Astra 评价' },
-  ].filter(Boolean), [sageLabel, hasAstra]);
+  useReadingAnchor(Boolean(sageLabel));
   const parser = loadMarkdownTools();
   const marked = article ? React.use(parser).marked : null;
   const headings = useMemo(() => marked ? extractArticleHeadings(article.content, marked) : [], [article?.content, marked]);
@@ -1479,7 +1472,6 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
     || (curated.isAnnual && getRelicForYear(curated.yearKey));
   const origin = window.history.state?.from;
   const fromList = typeof origin === 'string' && /^\/articles(?:\?|$)/.test(origin);
-  const fromReviews = fromList && isReviewView(new URLSearchParams(origin.split('?')[1]));
   useEffect(() => {
     if (article?.title) document.title = `${article.title} · 人生群岛 | PrinceVlog`;
   }, [article?.title]);
@@ -1490,7 +1482,7 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
   const readingRef = useRef(null);
 
   useLayoutEffect(() => {
-    if (!relicId || ['#astra', '#sage'].includes(window.location.hash)) return undefined;
+    if (!relicId || window.location.hash === '#sage') return undefined;
     const passage = findRelicPassage(readingRef.current?.querySelector('.markdown'), relicId);
     if (!passage) return undefined;
     passage.classList.add('relic-passage');
@@ -1516,14 +1508,14 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
   if (error) return <MissingPage title="暂时无法打开文章" description={error} retry={retry} />;
 
   return (
-    <ArticleResponses.Provider value={responses}>
+    <SageLabel.Provider value={sageLabel}>
     <article className="article-detail" data-reading-size={size ? 'large' : 'normal'}>
       <div className="article-top-crumb exhibit-top-bar">
         <SiteLink className="article-back-link" to={fromList ? origin : '/articles'} onClick={event => {
           if (!fromList || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
           event.preventDefault();
           window.history.back();
-        }}>← 返回{fromReviews ? '评价列表' : fromList ? '文章列表' : '思想森林'}</SiteLink>
+        }}>← 返回{fromList ? '文章列表' : '思想森林'}</SiteLink>
         <span className="exhibit-zone-tag" style={{ '--tag-color': curated.palette?.accent || '#15803d' }}>
           {curated.code} · {article.categoryName}
         </span>
@@ -1554,11 +1546,6 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
             </div>
           ) : null}
           <AiReviewBlock review={article.aiReview} />
-          {article.letterPending && <p role="status">Astra 正在撰写评价…</p>}
-          {hasAstra && (
-            <AstraReview review={article.astraReview}
-              neighbors={data.letterNeighbors} sageLabel={sageLabel} Link={SiteLink} />
-          )}
           <RelatedReading data={data} />
           {settings?.features?.comments !== false ? (
             <section className="comment-section">
@@ -1569,14 +1556,14 @@ function ArticleDetailPage({ identifier, relicId, soundEnabled = false, onNotify
         </div>
       </div>
     </article>
-    </ArticleResponses.Provider>
+    </SageLabel.Provider>
   );
 }
 
 function ArticleTableOfContents({ headings }) {
   const disclosureRef = useDisclosureMenu({ media: '(max-width: 980px)' });
-  const responses = React.useContext(ArticleResponses);
-  const sections = useMemo(() => [...headings, ...responses], [headings, responses]);
+  const sageLabel = React.useContext(SageLabel);
+  const sections = useMemo(() => sageLabel ? [...headings, { id: 'sage', title: sageLabel }] : headings, [headings, sageLabel]);
   const [activeId, setActiveId] = useState(headings[0]?.id || '');
   const [expandAll, setExpandAll] = useState(false);
   const [overrides, setOverrides] = useState({});
@@ -1601,7 +1588,7 @@ function ArticleTableOfContents({ headings }) {
   );
 
   const activeGroupId = useMemo(() => {
-    if (activeId === 'sage' || activeId === 'astra') return '';
+    if (activeId === 'sage') return '';
     const found = groups.find(
       (group) => group.heading.id === activeId || group.children.some((child) => child.id === activeId)
     );
@@ -1684,7 +1671,7 @@ function ArticleTableOfContents({ headings }) {
   }, [headings, sections]);
 
   function jumpToHeading(id) {
-    clearResponseAnchor();
+    clearSageAnchor();
     const isNarrow = window.matchMedia('(max-width: 980px)').matches;
     const disclosure = isNarrow ? disclosureRef.current : null;
     if (disclosure && disclosure.open) disclosure.open = false;
@@ -1792,12 +1779,12 @@ function ArticleTableOfContents({ headings }) {
               </div>
             );
           })}
-          {responses.map(({ id, title }) => (
-            <a className={`article-toc-item toc-response ${activeId === id ? 'active' : ''}`} key={id}
-              aria-current={activeId === id ? 'location' : undefined} href={`#${id}`} onClick={jumpToResponse}>
-              {id === 'sage' ? <Feather size={15} /> : <BookOpenText size={15} />}{title}
+          {sageLabel && (
+            <a className={`article-toc-item toc-response ${activeId === 'sage' ? 'active' : ''}`}
+              aria-current={activeId === 'sage' ? 'location' : undefined} href="#sage" onClick={jumpToSage}>
+              <Feather size={15} />{sageLabel}
             </a>
-          ))}
+          )}
         </nav>
       </details>
     </aside>
@@ -2101,7 +2088,6 @@ function AdminApp({ navigate }) {
           )}
           {tab === 'articles' && (
             <ArticlesWorkbench
-              aiConfigured={Boolean(overview?.ai?.astraEnabled)}
               initialIntent={tabIntent}
               onClearIntent={clearIntent}
               onChanged={refreshOverview}

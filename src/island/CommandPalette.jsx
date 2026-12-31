@@ -5,7 +5,6 @@ import {
   Camera,
   FileText,
   House,
-  BookOpenText,
   MapPin,
   NotebookPen,
   Clock,
@@ -64,11 +63,6 @@ function SearchDialog({
     };
     const latest = (library?.articles || []).filter(article => article.slug && article.title);
     for (const article of latest) {
-      if (article.astraTitle) {
-        route('review-' + article.id, article.astraTitle, '评《' + article.title + '》',
-          '/article/' + encodeURIComponent(article.slug) + '#astra', BookOpenText, '评价',
-          [article.astraQuote, article.year, 'GPT-6.3-Astra的评价'].join(' '));
-      }
       route('article-' + article.id, article.title,
         [article.year, article.categoryName, article.subtitle || article.excerpt].filter(Boolean).join(' · '),
         '/article/' + encodeURIComponent(article.slug), FileText, '文章',
@@ -87,7 +81,6 @@ function SearchDialog({
     }
     route('home', '人生放映厅', '选一年，读一段故事', '/', House, '展区', '首页 主页 年记');
     route('map', '逛岛', '探索 3D 人生群岛', '/island', Compass, '展区', '地图 水獭');
-    route('reviews', 'Astra 评价', '按年份和主题查找文章评价', '/articles?view=reviews', BookOpenText, '展区', 'GPT-6.3-Astra的评价');
     route('years', '年度档案', '按年份翻阅记录', '/years', Clock, '展区', '年终 总结 年鉴');
     route('moments', '此刻', '按月份翻阅生活短记', '/moments', NotebookPen, '展区', '随手记');
     route('trips', '旅行故事', '沿途的文字和影像', '/trips', MapPin, '展区', '游记');
@@ -212,7 +205,7 @@ function SearchDialog({
   const filtered = useMemo(() => {
     const q = term.toLowerCase();
     if (!q) {
-      const shortcuts = ['zone-forest', 'reviews', 'map', 'zone-bay', 'years', 'zone-lighthouse', 'moments', 'projects',
+      const shortcuts = ['zone-forest', 'map', 'zone-bay', 'years', 'zone-lighthouse', 'moments', 'projects',
         'trips', 'zone-dock', 'zone-bazaar', 'act-codex', 'act-passport', 'act-ticket', 'act-soundscape'];
       return shortcuts.map(id => items.find(item => item.id === id)).filter(Boolean);
     }
@@ -287,8 +280,8 @@ function SearchDialog({
             onCompositionStart={() => { composing.current = true; }}
             onCompositionEnd={() => { composing.current = false; }}
             onKeyDown={handleKey}
-            placeholder="搜索文章、评价、相册或指令"
-            aria-label="搜索文章、评价、相册或指令"
+            placeholder="搜索文章、相册或指令"
+            aria-label="搜索文章、相册或指令"
             aria-expanded="true"
             aria-autocomplete="list"
             aria-controls="island-search-results"

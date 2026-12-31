@@ -4,7 +4,6 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { locationForIp } from './geo.js';
 import { CONTENT_KINDS, normalizeEntry, isPublic, articleYear, annualTitleYear } from './content.js';
-import { astraHash, canReview, currentAstraReview } from './astraReview.js';
 
 const MAX_VISITS = 10000;
 
@@ -452,10 +451,15 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
     return data.categories.find((category) => category.id === article.categoryId) || null;
   }
 
+  // Keep retired reviews only in the stored records and their backups.
+  function articleFields({ astraReview, ...fields }) {
+    return fields;
+  }
+
   function projectArticle(article) {
     const category = categoryFor(article);
     return {
-      ...article,
+      ...articleFields(article),
       categoryName: category?.name || '未分类',
       categorySlug: category?.slug || '',
       year: articleYear(article)
@@ -556,7 +560,7 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
       });
     },
 
-    async getRevisions(articleId) { return data.revisions[articleId] || []; },
+    async getRevisions(articleId) { return (data.revisions[articleId] || []).map(articleFields); },
     async getDraft(key) { return Object.prototype.hasOwnProperty.call(data.drafts, key) ? data.drafts[key] : null; },
     async saveDraft(key, form) {
       if (!/^(article|moments|years|projects|trips)-[a-zA-Z0-9-]+$/.test(key)) throw new Error('无效工作副本标识');
@@ -578,8 +582,6 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
     async getAdminOverview() {
       const publicArticles = data.articles.filter((a) => a.status === 'published' && isPublic(a));
       const aiReviewStats = {
-        astraReady: publicArticles.filter(currentAstraReview).length,
-        astraEligible: publicArticles.filter(canReview).length,
         ready: publicArticles.filter((a) => a.aiReview?.status === 'ready' && cleanText(a.aiReview?.content)).length,
         pending: publicArticles.filter((a) => !a.aiReview || a.aiReview.status === 'pending').length,
         failed: publicArticles.filter((a) => a.aiReview?.status === 'failed').length,
@@ -730,8 +732,7 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
         .filter((article) => recommended === undefined || article.recommended === toBool(recommended))
         .filter((article) => {
           if (!normalizedSearch) return true;
-          const review = currentAstraReview(article);
-          return [article.title, article.subtitle, article.excerpt, article.content, review?.title, review?.content]
+          return [article.title, article.subtitle, article.excerpt, article.content]
             .some(value => value?.toLowerCase().includes(normalizedSearch));
         })
         .filter(article => !year || articleYear(article) === String(year))
@@ -799,7 +800,6 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
         Object.assign(article, {
           ...nextArticle,
           aiReview: reviewSourceChanged ? pendingAiReview(article.aiReview, timestamp) : normalizeAiReview(article.aiReview, timestamp),
-          astraReview: reviewSourceChanged ? null : article.astraReview,
           updatedAt: timestamp
         });
         return projectArticle(article);
@@ -821,21 +821,6 @@ export function createStore(dbPath, { seedDemo = false } = {}) {
           updatedAt: timestamp
         });
         return projectArticle(article);
-      });
-    },
-
-    async saveAstraReview(articleId, review) {
-      return enqueueWrite(() => {
-        const article = data.articles.find((item) => item.id === articleId);
-        if (!canReview(article) || review.sourceHash !== astraHash(article)) return false;
-        if (review.status === 'failed') {
-          if (currentAstraReview(article)) return false;
-          article.astraReview = { status: 'failed', sourceHash: review.sourceHash, updatedAt: now() };
-        } else {
-          if (!currentAstraReview({ ...article, astraReview: review })) return false;
-          article.astraReview = { ...review };
-        }
-        return true;
       });
     },
 

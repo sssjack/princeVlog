@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, BookOpenText, ChevronLeft, ChevronRight, Clapperboard, MapPin, Pause, Play, RefreshCw } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Clapperboard, MapPin, Pause, Play, RefreshCw } from 'lucide-react';
 import { annualFrames, frameFor } from './frames.js';
 
 const DURATION = 7200;
@@ -142,9 +142,6 @@ export function YearProjector({ articles, error, covered, Link, onVisibilityChan
               <Link className="film-read" to={url || '/articles'}>
                 {current?.teaser ? '看预告' : current ? '读这一年' : '读文章'} <ArrowRight size={19} />
               </Link>
-              {current?.article.astraTitle && <Link className="film-review" to={url + '#astra'} title={current.article.astraTitle}>
-                <BookOpenText size={18} /> Astra 评价
-              </Link>}
             </div>
           </> : <p className="film-wait" role="status"><Clapperboard size={20} /> 正在装入年记…</p>}
         </div>
